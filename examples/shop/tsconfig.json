@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.base.json",
+  // Incremental builds write a cache, which must stay out of this folder.
+  "compilerOptions": { "incremental": true },
+  "include": ["src"]
+}

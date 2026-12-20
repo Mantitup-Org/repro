@@ -1,0 +1,100 @@
+//! The instructions that travel with a reproduction.
+
+use std::fmt;
+
+use crate::project::PackageManager;
+use crate::typescript::Diagnostic;
+
+pub struct Versions {
+    pub typescript: String,
+    pub node: String,
+}
+
+pub struct Readme<'a> {
+    pub target: &'a Diagnostic,
+    /// Errors from the original project that could not be removed.
+    pub other_errors: usize,
+    pub config: &'a str,
+    pub versions: &'a Versions,
+    pub package_manager: Option<PackageManager>,
+    /// How the clean replay went, as one or more sentences.
+    pub status: &'a str,
+}
+
+impl fmt::Display for Readme<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Versions { typescript, node } = self.versions;
+        let install = match self.package_manager {
+            Some(manager) => manager.install_command().to_owned(),
+            None => format!("npm install --no-save --ignore-scripts typescript@{typescript}"),
+        };
+        // Quote only when needed, so the usual command stays easy to read.
+        let quote = if self.config.contains(' ') { "\"" } else { "" };
+        writeln!(
+            f,
+            "# Reproduction of {code}
+
+Run these commands in this folder.
+
+```sh
+{install}
+npx tsc --noEmit --pretty false -p {quote}{config}{quote}
+```
+
+Expected error:
+
+```text
+{target}
+```
+",
+            code = self.target.code,
+            config = self.config,
+            target = self.target,
+        )?;
+        if self.other_errors > 0 {
+            writeln!(
+                f,
+                "The compiler also reports {} other error(s) that were in the original project.\n",
+                self.other_errors
+            )?;
+        }
+        writeln!(
+            f,
+            "Found with TypeScript {typescript} and Node.js {node}.\n\n**Status** · {}",
+            self.status
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gives_a_command_for_each_kind_of_project() {
+        let target = Diagnostic::parse("a.ts(1,2): error TS2322: No.").unwrap();
+        let versions = Versions {
+            typescript: "5.9.3".into(),
+            node: "24.0.0".into(),
+        };
+        let mut readme = Readme {
+            target: &target,
+            other_errors: 0,
+            config: "tsconfig.json",
+            versions: &versions,
+            package_manager: Some(PackageManager::Pnpm),
+            status: "Verified.",
+        };
+        let text = readme.to_string();
+        assert!(text.contains("pnpm install --frozen-lockfile"));
+        assert!(text.contains("npx tsc --noEmit --pretty false -p tsconfig.json\n"));
+        assert!(text.contains("a.ts(1,2): error TS2322: No.\n"));
+        assert!(!text.contains("other error"));
+
+        readme.package_manager = None;
+        readme.config = "my app/tsconfig.json";
+        let text = readme.to_string();
+        assert!(text.contains("typescript@5.9.3"));
+        assert!(text.contains("-p \"my app/tsconfig.json\""));
+    }
+}
