@@ -22,12 +22,15 @@ pub struct Readme<'a> {
     pub status: &'a str,
 }
 
-impl fmt::Display for Readme<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Versions { typescript, node } = self.versions;
+impl Readme<'_> {
+    /// Install the dependencies, then run the compiler.
+    pub fn commands(&self) -> [String; 2] {
         let install = match self.package_manager {
             Some(manager) => manager.install_command().to_owned(),
-            None => format!("npm install --no-save --ignore-scripts typescript@{typescript}"),
+            None => format!(
+                "npm install --no-save --ignore-scripts typescript@{}",
+                self.versions.typescript
+            ),
         };
         // Quote only when needed, so the usual command stays easy to read.
         let arguments: Vec<String> = self
@@ -38,6 +41,14 @@ impl fmt::Display for Readme<'_> {
                 false => (*arg).to_owned(),
             })
             .collect();
+        [install, format!("npx tsc {}", arguments.join(" "))]
+    }
+}
+
+impl fmt::Display for Readme<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Versions { typescript, node } = self.versions;
+        let [install, check] = self.commands();
         writeln!(
             f,
             "# Reproduction of {code}
@@ -46,7 +57,7 @@ Run these commands in this folder.
 
 ```sh
 {install}
-npx tsc {arguments}
+{check}
 ```
 
 Expected error:
@@ -56,7 +67,6 @@ Expected error:
 ```
 ",
             code = self.target.code,
-            arguments = arguments.join(" "),
             target = self.target,
         )?;
         if self.other_errors > 0 {

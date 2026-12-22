@@ -8,6 +8,10 @@ use std::time::{Duration, Instant};
 use crate::project::{Files, Workspace};
 use crate::typescript::{Compiler, Diagnostic, Span, Verdict};
 
+/// Called after every compiler run with the run count, the candidate and
+/// whether it was accepted. Progress displays use it.
+type Observer<'a> = Box<dyn FnMut(usize, &Files, bool) + 'a>;
+
 pub struct Trials<'a> {
     compiler: &'a Compiler,
     workspace: &'a mut Workspace,
@@ -24,6 +28,7 @@ pub struct Trials<'a> {
     pub stopped_early: bool,
     /// Files whose code could not be reduced, with the reason.
     pub unparsed: BTreeMap<String, String>,
+    observer: Option<Observer<'a>>,
 }
 
 impl<'a> Trials<'a> {
@@ -45,7 +50,13 @@ impl<'a> Trials<'a> {
             inconclusive: 0,
             stopped_early: false,
             unparsed: BTreeMap::new(),
+            observer: None,
         }
+    }
+
+    pub fn on_trial(mut self, observer: impl FnMut(usize, &Files, bool) + 'a) -> Self {
+        self.observer = Some(Box::new(observer));
+        self
     }
 
     pub fn out_of_time(&self) -> bool {
@@ -77,6 +88,9 @@ impl<'a> Trials<'a> {
             }
         };
         self.answers.insert(key, answer);
+        if let Some(observer) = &mut self.observer {
+            observer(self.count, sources, answer);
+        }
         Ok(answer)
     }
 

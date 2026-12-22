@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::path::Path;
 
-pub use files::{Files, canonical, write_files};
+pub use files::{Files, canonical, count_lines, write_files};
 pub use package_manager::PackageManager;
 pub use workspace::Workspace;
 

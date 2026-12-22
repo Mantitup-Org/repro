@@ -3,15 +3,22 @@
 mod args;
 mod demo;
 mod reduce;
+mod ui;
 
+use std::io::IsTerminal;
 use std::process::ExitCode;
 
 use args::Command;
+use ui::{Style, Ui};
 
 /// Exit codes: 0 for success, 1 for a failure, 2 for incorrect arguments.
 pub fn run(args: impl Iterator<Item = String>) -> ExitCode {
+    let ui = Ui::new();
     let result = match args::parse(args) {
         Ok(Command::Help) => {
+            if std::io::stdout().is_terminal() {
+                repro::say!("{}\n", ui::heading(Style::for_stdout(), "help", ""));
+            }
             repro::say!("{}", args::USAGE);
             return ExitCode::SUCCESS;
         }
@@ -19,17 +26,18 @@ pub fn run(args: impl Iterator<Item = String>) -> ExitCode {
             repro::say!("repro {}", env!("CARGO_PKG_VERSION"));
             return ExitCode::SUCCESS;
         }
-        Ok(Command::Demo) => demo::run(),
-        Ok(Command::Reduce(options)) => reduce::run(&options),
+        Ok(Command::Demo) => demo::run(&ui),
+        Ok(Command::Reduce(options)) => reduce::run(&options, &ui),
         Err(message) => {
-            repro::note!("{message}\n\n{}", args::USAGE);
+            ui.error(&message);
+            repro::note!("\n{}", args::USAGE);
             return ExitCode::from(2);
         }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            repro::note!("Error: {err}");
+            ui.error(err);
             ExitCode::FAILURE
         }
     }

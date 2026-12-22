@@ -1,27 +1,44 @@
 //! Reduce a TypeScript project to a small folder with the same error.
 
+mod summary;
+
 use std::fs;
-use std::io;
-use std::time::Duration;
+use std::io::{self, IsTerminal};
+use std::time::{Duration, Instant};
 
 use repro::export::{self, Packages, Readme, Replay, Versions};
-use repro::project::{Files, PackageManager, Project, Workspace, canonical};
+use repro::project::{PackageManager, Project, Workspace, canonical, count_lines};
 use repro::runner::{self, Limits};
 use repro::shrink::{Trials, shrink};
 use repro::typescript::{Check, Compiler, Diagnostic};
 
 use super::args::ReduceOptions;
+use super::ui::{Progress, Ui};
+use summary::Summary;
 
-pub fn run(options: &ReduceOptions) -> io::Result<()> {
+pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
+    ui.banner("reduce", format!("/   {}", options.project.display()));
     let compiler = open_project(options)?;
     let out = export::check_destination(&options.out, &compiler.root)?;
     let versions = Versions {
         typescript: compiler.version(&compiler.root)?,
         node: node_version()?,
     };
+    ui.ok(format!(
+        "TypeScript {} · Node.js {}",
+        versions.typescript, versions.node
+    ));
     let project = Project::load(&compiler)?;
+    ui.ok(format!(
+        "{} source files · {} lines · {}",
+        project.sources.len(),
+        count_lines(&project.sources),
+        compiler.config
+    ));
     for name in &project.withheld {
-        repro::note!("Left out {name} because it may contain credentials.");
+        ui.warn(format!(
+            "Left out {name} because it may contain credentials."
+        ));
     }
     let manager = PackageManager::detect(&project.fixed);
     if options.install && manager != Some(PackageManager::Npm) {
@@ -32,16 +49,36 @@ pub fn run(options: &ReduceOptions) -> io::Result<()> {
     workspace.link_packages(&compiler, &project.package_dirs)?;
     workspace.set_sources(&project.sources)?;
     let known = baseline(&compiler, &workspace)?;
+    ui.ok(format!(
+        "Two compiler runs agree · {}",
+        super::ui::count(known.len(), "error")
+    ));
     let target = choose(&known, options)?;
-    repro::note!("Keeping {target}");
+    let place = target.file.as_deref().unwrap_or("the configuration");
+    ui.info(format!("Keeping {} in {place}", target.code));
 
+    let started = Instant::now();
+    let mut progress = Progress::new(ui, project.sources.len(), count_lines(&project.sources));
     let time_limit = Duration::from_secs(options.time_limit);
-    let mut trials = Trials::new(&compiler, &mut workspace, target, &known, time_limit);
+    let mut trials = Trials::new(&compiler, &mut workspace, target, &known, time_limit).on_trial(
+        move |count, sources, accepted| {
+            let size = (sources.len(), count_lines(sources));
+            progress.update(count, accepted.then_some(size));
+        },
+    );
     let sources = shrink(&mut trials, project.sources.clone())?;
-    report(&project.sources, &sources, &trials);
+    let count = trials.count;
+    report(ui, &trials);
+    // This also clears the progress line.
+    drop(trials);
+    let elapsed = started.elapsed();
+    ui.ok(format!(
+        "Searched {count} candidates in {}",
+        super::ui::duration(elapsed)
+    ));
 
     let mut files = project.fixed.clone();
-    files.extend(sources);
+    files.extend(sources.clone());
     export::write(&out, &files)?;
     let packages = if options.install {
         Packages::Installed
@@ -49,6 +86,10 @@ pub fn run(options: &ReduceOptions) -> io::Result<()> {
         Packages::Linked(&project.package_dirs)
     };
     let replay = export::replay(&compiler, &out, files.keys(), packages, target, &known)?;
+    match &replay {
+        Replay::Verified(_) => ui.ok("Replayed twice in a clean folder"),
+        Replay::Unverified(reason) => ui.warn(format!("The clean folder failed: {reason}")),
+    }
     let (status, found) = match &replay {
         Replay::Verified(found) => (verified_status(options.install), found.as_slice()),
         Replay::Unverified(reason) => (format!("UNVERIFIED. {reason}"), known.as_slice()),
@@ -67,9 +108,29 @@ pub fn run(options: &ReduceOptions) -> io::Result<()> {
     };
     fs::write(out.join("README.md"), readme.to_string())?;
 
-    repro::say!("{}", out.display());
-    repro::note!("{status}");
-    repro::note!("Review the folder for private code, names and URLs before you share it.");
+    summary::print(
+        ui,
+        &Summary {
+            target: readme.target,
+            before: &project.sources,
+            after: &sources,
+            trials: count,
+            elapsed,
+            verified: match &replay {
+                Replay::Verified(_) => Ok(checked_with(options.install)),
+                Replay::Unverified(reason) => Err(reason.as_str()),
+            },
+            typescript: &versions.typescript,
+            out: &out,
+            commands: readme.commands(),
+        },
+    );
+    ui.blank();
+    ui.warn("Review the folder for private code, names and URLs before you share it.");
+    // Scripts read the folder from standard output. People see it above.
+    if !io::stdout().is_terminal() {
+        repro::say!("{}", out.display());
+    }
     match replay {
         Replay::Verified(_) => Ok(()),
         Replay::Unverified(_) => Err(io::Error::other("The reproduction is unverified")),
@@ -134,9 +195,9 @@ fn choose<'a>(known: &'a [Diagnostic], options: &ReduceOptions) -> io::Result<&'
             options.config
         ))),
         ([], _) => Err(io::Error::other(format!(
-            "The project does not report {}. It reports {} error(s).{}",
+            "The project does not report {}. It reports {}:{}",
             options.diagnostic,
-            known.len(),
+            super::ui::count(known.len(), "error"),
             numbered(known.iter().take(10))
         ))),
         ([only], None) => Ok(only),
@@ -160,36 +221,28 @@ fn numbered<'a>(found: impl Iterator<Item = &'a Diagnostic>) -> String {
         .collect()
 }
 
-fn report(before: &Files, after: &Files, trials: &Trials) {
-    repro::note!(
-        "{} -> {} files, {} -> {} lines, {} trials.",
-        before.len(),
-        after.len(),
-        count_lines(before),
-        count_lines(after),
-        trials.count
-    );
+fn report(ui: &Ui, trials: &Trials) {
     if trials.stopped_early {
-        repro::note!(
-            "Time ran out, so a smaller result may exist. Raise --time-limit to continue."
-        );
+        ui.warn("Time ran out, so a smaller result may exist. Raise --time-limit to continue.");
     }
     if trials.inconclusive > 0 {
-        repro::note!(
+        ui.warn(format!(
             "{} trials timed out or crashed and were rejected.",
             trials.inconclusive
-        );
+        ));
     }
     for (name, reason) in &trials.unparsed {
-        repro::note!("Kept the code in {name} as it was: {reason}");
+        ui.warn(format!("Kept the code in {name} as it was: {reason}"));
     }
 }
 
-fn count_lines(files: &Files) -> usize {
-    files
-        .values()
-        .map(|content| String::from_utf8_lossy(content).lines().count())
-        .sum()
+/// A short form of `verified_status` for the terminal.
+fn checked_with(installed: bool) -> &'static str {
+    if installed {
+        "clean folder · fresh npm ci"
+    } else {
+        "clean folder · packages linked from your project · fresh install not tested"
+    }
 }
 
 fn verified_status(installed: bool) -> String {

@@ -52,6 +52,8 @@ repro reduce <project> --diagnostic <code> --out <folder> [options]
 | `--time-limit <seconds>` | Stop searching and export the best result so far. The default is 600. |
 | `--timeout <seconds>` | The longest a single compiler run may take. The default is 60. |
 
+In a terminal, Repro shows its progress on one line and ends with a summary: the size before and after, the error and the files that remain. Set `NO_COLOR=1` to turn colors off, or `CLICOLOR_FORCE=1` to keep them in a log. Scripts can read the output folder from standard output.
+
 Without `--install`, the clean check reuses the packages already installed in your project. The exported README says which check was used. If the check fails, the folder is still written, its README says **UNVERIFIED** and the command exits with code `1`.
 
 ## How Repro decides what to keep
@@ -109,6 +111,7 @@ Each folder has one job and its unit tests sit beside the code.
 | [src/shrink/](src/shrink) | Proposes candidates and remembers the answers. |
 | [src/export/](src/export) | Writes the result, replays it and creates its README. |
 | [src/cli/](src/cli) | Reads arguments and connects the parts. Each command has its own file. |
+| [src/cli/ui/](src/cli/ui) | Colors, the logo, sections, bars and the progress line. |
 | [tests/](tests) | Runs the finished program from the outside. |
 
 Two common changes are small. A new package manager needs an entry in [package_manager.rs](src/project/package_manager.rs). A new command needs a file in `src/cli` and a case in [args.rs](src/cli/args.rs).

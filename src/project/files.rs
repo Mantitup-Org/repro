@@ -9,6 +9,13 @@ use std::sync::Arc;
 /// File contents by project-relative path with forward slashes.
 pub type Files = BTreeMap<String, Arc<[u8]>>;
 
+pub fn count_lines(files: &Files) -> usize {
+    files
+        .values()
+        .map(|content| String::from_utf8_lossy(content).lines().count())
+        .sum()
+}
+
 pub fn write_files(dir: &Path, files: &Files) -> io::Result<()> {
     files
         .iter()

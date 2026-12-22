@@ -6,8 +6,12 @@ use std::process::{Command, Stdio};
 const DEMO: &str = include_str!("../../examples/checkout.cjs");
 const TARGET: &str = "TypeError: Cannot read properties of undefined (reading 'code')";
 
-pub fn run() -> io::Result<()> {
+use super::ui::Ui;
+
+pub fn run(ui: &Ui) -> io::Result<()> {
+    ui.banner("demo", "/   examples/checkout.cjs");
     verify(DEMO, "Original example")?;
+    ui.ok("The original fails twice with the same TypeError");
     let lines: Vec<_> = DEMO.split_inclusive('\n').collect();
     let original = lines.len();
     let mut trials = 0;
@@ -17,11 +21,12 @@ pub fn run() -> io::Result<()> {
     })?;
     let result = reduced.concat();
     verify(&result, "Reduced example")?;
-    repro::note!("{TARGET} in formatCoupon");
-    repro::note!(
-        "{original} -> {} lines, {trials} deletion trials. Verified twice before and after.",
+    ui.ok(format!(
+        "{original} → {} lines in {trials} deletion trials · verified twice before and after",
         reduced.len()
-    );
+    ));
+    ui.info(format!("{TARGET} in formatCoupon"));
+    ui.blank();
     repro::say!("{}", result.trim_end());
     Ok(())
 }
