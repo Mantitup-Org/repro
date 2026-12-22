@@ -7,15 +7,20 @@ import { useEffect, useRef, useState } from "react";
 const fallbackOffset = 320;
 /** Scroll this many pixels the same way before the header reacts, to ignore jitter. */
 const tolerance = 6;
+/** Within this many pixels of the top, the header is transparent and page-wide. */
+const topZone = 8;
 
 /**
- * The sticky header. Once the reader scrolls down past the hero it slides
- * away, and it comes back as soon as they scroll up. It stays put while the
- * mobile menu is open or something inside it has focus.
+ * The sticky header. At the top of the page it is transparent and as wide as
+ * the page; once the reader scrolls it becomes a narrower floating bar. After
+ * the hero it slides away on the way down and comes back on the way up. It
+ * stays put while the mobile menu is open or something inside it has focus.
  */
 export function HeaderFrame({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const [hidden, setHidden] = useState(false);
+  // The page loads at the top, so the server renders the transparent header.
+  const [atTop, setAtTop] = useState(true);
 
   useEffect(() => {
     let lastY = window.scrollY;
@@ -30,6 +35,7 @@ export function HeaderFrame({ children }: { children: ReactNode }) {
     function update() {
       frame = 0;
       const y = window.scrollY;
+      setAtTop(y <= topZone);
       const header = ref.current;
       const held = !!header && (header.matches(":focus-within") || !!header.querySelector("details[open]"));
 
@@ -51,6 +57,8 @@ export function HeaderFrame({ children }: { children: ReactNode }) {
       if (!frame) frame = requestAnimationFrame(update);
     }
 
+    // A reload can open the page part way down.
+    update();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
@@ -67,8 +75,9 @@ export function HeaderFrame({ children }: { children: ReactNode }) {
     <header
       ref={ref}
       data-hidden={hidden || undefined}
+      data-top={atTop || undefined}
       onFocus={() => setHidden(false)}
-      className="sticky top-0 z-40 px-3 pt-3 transition-transform duration-300 ease-out will-change-transform data-hidden:-translate-y-[calc(100%+0.5rem)] motion-reduce:transition-none sm:px-5"
+      className="group sticky top-0 z-40 px-3 pt-3 transition-transform duration-300 ease-out will-change-transform data-hidden:-translate-y-[calc(100%+0.5rem)] motion-reduce:transition-none sm:px-5"
     >
       {children}
     </header>

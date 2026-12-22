@@ -163,6 +163,14 @@
 
 :root {
   color-scheme: light;
+  /* The header's height with the gap above it. Sticky parts of the page sit below it. */
+  --header-height: 4.25rem;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --header-height: 4.75rem;
+  }
 }
 
 /* next/font sets this variable on <html>. */
