@@ -12,24 +12,24 @@ use args::Command;
 pub fn run(args: impl Iterator<Item = String>) -> ExitCode {
     let result = match args::parse(args) {
         Ok(Command::Help) => {
-            println!("{}", args::USAGE);
+            repro::say!("{}", args::USAGE);
             return ExitCode::SUCCESS;
         }
         Ok(Command::Version) => {
-            println!("repro {}", env!("CARGO_PKG_VERSION"));
+            repro::say!("repro {}", env!("CARGO_PKG_VERSION"));
             return ExitCode::SUCCESS;
         }
         Ok(Command::Demo) => demo::run(),
         Ok(Command::Reduce(options)) => reduce::run(&options),
         Err(message) => {
-            eprintln!("{message}\n\n{}", args::USAGE);
+            repro::note!("{message}\n\n{}", args::USAGE);
             return ExitCode::from(2);
         }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            eprintln!("Error: {err}");
+            repro::note!("Error: {err}");
             ExitCode::FAILURE
         }
     }

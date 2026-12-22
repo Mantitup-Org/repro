@@ -21,7 +21,7 @@ pub fn run(options: &ReduceOptions) -> io::Result<()> {
     };
     let project = Project::load(&compiler)?;
     for name in &project.withheld {
-        eprintln!("Left out {name} because it may contain credentials.");
+        repro::note!("Left out {name} because it may contain credentials.");
     }
     let manager = PackageManager::detect(&project.fixed);
     if options.install && manager != Some(PackageManager::Npm) {
@@ -33,7 +33,7 @@ pub fn run(options: &ReduceOptions) -> io::Result<()> {
     workspace.set_sources(&project.sources)?;
     let known = baseline(&compiler, &workspace)?;
     let target = choose(&known, options)?;
-    eprintln!("Keeping {target}");
+    repro::note!("Keeping {target}");
 
     let time_limit = Duration::from_secs(options.time_limit);
     let mut trials = Trials::new(&compiler, &mut workspace, target, &known, time_limit);
@@ -67,9 +67,9 @@ pub fn run(options: &ReduceOptions) -> io::Result<()> {
     };
     fs::write(out.join("README.md"), readme.to_string())?;
 
-    println!("{}", out.display());
-    eprintln!("{status}");
-    eprintln!("Review the folder for private code, names and URLs before you share it.");
+    repro::say!("{}", out.display());
+    repro::note!("{status}");
+    repro::note!("Review the folder for private code, names and URLs before you share it.");
     match replay {
         Replay::Verified(_) => Ok(()),
         Replay::Unverified(_) => Err(io::Error::other("The reproduction is unverified")),
@@ -161,7 +161,7 @@ fn numbered<'a>(found: impl Iterator<Item = &'a Diagnostic>) -> String {
 }
 
 fn report(before: &Files, after: &Files, trials: &Trials) {
-    eprintln!(
+    repro::note!(
         "{} -> {} files, {} -> {} lines, {} trials.",
         before.len(),
         after.len(),
@@ -170,16 +170,18 @@ fn report(before: &Files, after: &Files, trials: &Trials) {
         trials.count
     );
     if trials.stopped_early {
-        eprintln!("Time ran out, so a smaller result may exist. Raise --time-limit to continue.");
+        repro::note!(
+            "Time ran out, so a smaller result may exist. Raise --time-limit to continue."
+        );
     }
     if trials.inconclusive > 0 {
-        eprintln!(
+        repro::note!(
             "{} trials timed out or crashed and were rejected.",
             trials.inconclusive
         );
     }
     for (name, reason) in &trials.unparsed {
-        eprintln!("Kept the code in {name} as it was: {reason}");
+        repro::note!("Kept the code in {name} as it was: {reason}");
     }
 }
 

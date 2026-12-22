@@ -1,16 +1,26 @@
 //! A disposable copy of a project that can be changed freely.
 
-use std::fs;
+use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Once;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use super::files::{Files, canonical, write_file, write_files};
 use crate::typescript::Compiler;
 
+/// A new lock file is unlocked for a moment, so younger ones are left alone.
+const LOCK_GRACE: Duration = Duration::from_secs(60);
+
 /// A temporary project directory, deleted when dropped.
+///
+/// A run that is killed cannot clean up, so each directory has a lock file
+/// beside it. The operating system releases the lock when the process ends,
+/// and the next run deletes directories whose lock is free.
 pub struct Workspace {
     dir: PathBuf,
+    lock: (PathBuf, File),
     fixed: Files,
     sources: Files,
 }
@@ -18,7 +28,9 @@ pub struct Workspace {
 impl Workspace {
     pub fn new(fixed: &Files) -> io::Result<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(0);
+        static SWEEP: Once = Once::new();
         let base = canonical(&std::env::temp_dir())?;
+        SWEEP.call_once(|| remove_abandoned(&base));
         let id = std::process::id();
         let dir = loop {
             let count = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -30,8 +42,13 @@ impl Workspace {
                 Err(err) => return Err(err),
             }
         };
+        let lock_path = PathBuf::from(format!("{}.lock", dir.to_string_lossy()));
+        let lock = File::create(&lock_path)?;
+        lock.try_lock()
+            .map_err(|err| io::Error::other(err.to_string()))?;
         let workspace = Self {
             dir,
+            lock: (lock_path, lock),
             fixed: fixed.clone(),
             sources: Files::new(),
         };
@@ -89,7 +106,44 @@ impl Drop for Workspace {
     fn drop(&mut self) {
         // This removes links themselves and leaves their targets alone.
         if let Err(err) = fs::remove_dir_all(&self.dir) {
-            eprintln!("Could not delete {}: {err}", self.dir.display());
+            crate::note!("Could not delete {}: {err}", self.dir.display());
+            return;
+        }
+        let _ = fs::remove_file(&self.lock.0);
+    }
+}
+
+/// Delete the directories of runs that ended without cleaning up.
+fn remove_abandoned(base: &Path) {
+    let Ok(entries) = fs::read_dir(base) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(dir) = name
+            .strip_suffix(".lock")
+            .filter(|n| n.starts_with("repro-"))
+        else {
+            continue;
+        };
+        let age = entry.metadata().and_then(|m| m.modified()).ok();
+        if age
+            .and_then(|time| time.elapsed().ok())
+            .is_none_or(|age| age < LOCK_GRACE)
+        {
+            continue;
+        }
+        let Ok(lock) = File::options().write(true).open(entry.path()) else {
+            continue;
+        };
+        // A run that is still going holds the lock.
+        if lock.try_lock().is_err() {
+            continue;
+        }
+        let _ = fs::remove_dir_all(base.join(dir));
+        if !base.join(dir).exists() {
+            drop(lock);
+            let _ = fs::remove_file(entry.path());
         }
     }
 }
@@ -118,8 +172,40 @@ mod tests {
         assert!(!dir.join("src/a.ts").exists());
         assert!(!dir.join("cache.tsbuildinfo").exists());
         assert_eq!(fs::read_to_string(dir.join("src/b.ts")).unwrap(), "3");
+        let lock = PathBuf::from(format!("{}.lock", dir.to_string_lossy()));
+        assert!(lock.exists());
         drop(workspace);
         assert!(!dir.exists());
+        assert!(!lock.exists());
+    }
+
+    #[test]
+    fn removes_only_the_directories_of_runs_that_ended() {
+        let base = Workspace::new(&Files::new()).unwrap();
+        let old = std::time::SystemTime::now() - LOCK_GRACE * 2;
+        let make = |name: &str, age| {
+            fs::create_dir(base.path().join(name)).unwrap();
+            let lock = File::create(base.path().join(format!("{name}.lock"))).unwrap();
+            lock.set_modified(age).unwrap();
+            lock
+        };
+        drop(make("repro-1-0", old));
+        let running = make("repro-2-0", old);
+        running.lock().unwrap();
+        drop(make("repro-3-0", std::time::SystemTime::now()));
+        fs::create_dir(base.path().join("unrelated")).unwrap();
+
+        remove_abandoned(base.path());
+        let left: Vec<String> = fs::read_dir(base.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert!(!left.contains(&"repro-1-0".to_owned()), "{left:?}");
+        assert!(!left.contains(&"repro-1-0.lock".to_owned()), "{left:?}");
+        for kept in ["repro-2-0", "repro-2-0.lock", "repro-3-0", "unrelated"] {
+            assert!(left.contains(&kept.to_owned()), "{kept} in {left:?}");
+        }
+        drop(running);
     }
 
     #[test]

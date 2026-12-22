@@ -17,12 +17,12 @@ pub fn run() -> io::Result<()> {
     })?;
     let result = reduced.concat();
     verify(&result, "Reduced example")?;
-    eprintln!("{TARGET} in formatCoupon");
-    eprintln!(
+    repro::note!("{TARGET} in formatCoupon");
+    repro::note!(
         "{original} -> {} lines, {trials} deletion trials. Verified twice before and after.",
         reduced.len()
     );
-    print!("{result}");
+    repro::say!("{}", result.trim_end());
     Ok(())
 }
 

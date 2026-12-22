@@ -10,6 +10,7 @@ pub mod project;
 mod reduce;
 pub mod runner;
 pub mod shrink;
+mod terminal;
 pub mod typescript;
 
 pub use reduce::reduce;
