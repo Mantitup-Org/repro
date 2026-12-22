@@ -7,45 +7,62 @@ import { pathToFileURL } from "node:url";
 
 const [task, root, ...args] = process.argv.slice(1);
 
-async function loadTypeScript() {
+// Each TypeScript line offers a different way to parse one file.
+async function loadParser(config) {
   const require = createRequire(path.join(root, "package.json"));
   const classic = require("typescript");
   if (typeof classic.createSourceFile === "function") {
     return {
-      parse: (name, text) => classic.createSourceFile(name, text, classic.ScriptTarget.Latest),
-      readConfig: (name, text) => classic.parseConfigFileTextToJson(name, text).config,
+      parse: (file, text) => classic.createSourceFile(file, text, classic.ScriptTarget.Latest),
       enumKind: classic.SyntaxKind.EnumDeclaration,
       close() {},
     };
   }
-  // TypeScript 7 moved its parser out of the main entry point.
-  const load = (name) => import(pathToFileURL(require.resolve(name)).href);
-  try {
-    const [{ API }, { SyntaxKind }] = await Promise.all([
-      load("typescript/sync"),
-      load("typescript/ast"),
-    ]);
-    const api = new API();
-    return {
-      parse: (name, text) => api.createSourceFile(name, text).sourceFile,
-      readConfig: (name, text) => api.parseConfigFileTextToJson(name, text).config,
-      enumKind: SyntaxKind.EnumDeclaration,
-      close: () => api.close(),
-    };
-  } catch (error) {
-    console.error(`This TypeScript version has no parser Repro can use: ${error.message}`);
-    process.exit(1);
-  }
+  // 7.0 published its API under "unstable". 7.1 renamed it.
+  const load = async (name) => {
+    for (const entry of [`typescript/${name}`, `typescript/unstable/${name}`]) {
+      try {
+        return await import(pathToFileURL(require.resolve(entry)).href);
+      } catch (error) {
+        if (error.code !== "ERR_PACKAGE_PATH_NOT_EXPORTED") throw error;
+      }
+    }
+    throw new Error(`TypeScript ${classic.version} has no parser Repro can use`);
+  };
+  const [{ API }, { SyntaxKind }] = await Promise.all([load("sync"), load("ast")]);
+  const api = new API({ cwd: root });
+  const parse =
+    typeof api.createSourceFile === "function"
+      ? (file, text) => api.createSourceFile(file, text).sourceFile
+      : (file) => {
+          // 7.0 only parses files that belong to an open project.
+          const snapshot = api.updateSnapshot({ openProjects: [config] });
+          const source = snapshot.getProject(config)?.program.getSourceFile(file);
+          if (!source) throw new Error(`${file} is not part of ${config}`);
+          return source;
+        };
+  return { parse, enumKind: SyntaxKind.EnumDeclaration, close: () => api.close() };
+}
+
+// Configuration files are JSON with comments and trailing commas.
+function readConfig(file) {
+  const keepStrings = (match, string) => string ?? "";
+  const json = fs
+    .readFileSync(file, "utf8")
+    .replace(/^\uFEFF/, "")
+    .replace(/("(?:\\.|[^"\\])*")|\/\/.*|\/\*[\s\S]*?\*\//g, keepStrings)
+    .replace(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, keepStrings);
+  return JSON.parse(json);
 }
 
 // Print the configuration file and every local one it extends or references.
-function configs(ts, start) {
+function configs(start) {
   const seen = new Set();
   const visit = (file) => {
     if (seen.has(file)) return;
     seen.add(file);
     console.log(file);
-    const config = ts.readConfig(file, fs.readFileSync(file, "utf8"));
+    const config = readConfig(file);
     for (const name of [config?.extends ?? []].flat()) {
       // Anything else names a package, which stays in node_modules.
       if (!/^\.\.?([\\/]|$)/.test(name) && !path.isAbsolute(name)) continue;
@@ -62,18 +79,18 @@ function configs(ts, start) {
 
 // Print "depth start end" in UTF-8 bytes for each statement or type member.
 // Enum members are left out because removing one would also need its comma.
-function outline(ts, file) {
+function outline(parser, file) {
   const text = fs.readFileSync(file, "utf8");
   const spans = [];
   const visit = (node, depth) => {
-    const list = node.statements ?? (node.kind === ts.enumKind ? undefined : node.members);
+    const list = node.statements ?? (node.kind === parser.enumKind ? undefined : node.members);
     const removable = new Set(list ?? []);
     for (const item of removable) spans.push([depth, item.pos, item.end]);
     node.forEachChild((child) => {
       visit(child, removable.has(child) || list ? depth + 1 : depth);
     });
   };
-  visit(ts.parse(file, text), 0);
+  visit(parser.parse(file, text), 0);
   const bytes = (end) => Buffer.byteLength(text.slice(0, end));
   for (const [depth, start, end] of spans) console.log(depth, bytes(start), bytes(end));
 }
@@ -93,11 +110,14 @@ function link(from, to) {
 
 if (task === "link") {
   link(root, args[0]);
+} else if (task === "configs") {
+  configs(args[0]);
 } else {
-  const ts = await loadTypeScript();
+  const [file, config] = args;
+  const parser = await loadParser(config);
   try {
-    ({ configs, outline })[task](ts, args[0]);
+    outline(parser, file);
   } finally {
-    ts.close();
+    parser.close();
   }
 }

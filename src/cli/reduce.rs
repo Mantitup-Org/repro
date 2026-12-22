@@ -60,7 +60,7 @@ pub fn run(options: &ReduceOptions) -> io::Result<()> {
             .find(|d| d.same_error(target))
             .unwrap_or(target),
         other_errors: found.iter().filter(|d| !d.same_error(target)).count(),
-        config: &compiler.config,
+        check_args: &compiler.check_args(),
         versions: &versions,
         package_manager: manager,
         status: &status,
@@ -95,11 +95,12 @@ fn open_project(options: &ReduceOptions) -> io::Result<Compiler> {
             )));
         }
     }
-    Ok(Compiler {
-        config: options.config.clone(),
-        limits: Limits::seconds(options.timeout),
+    Ok(Compiler::new(
         root,
-    })
+        &options.config,
+        &options.diagnostic,
+        Limits::seconds(options.timeout),
+    ))
 }
 
 /// Two runs on unchanged code must agree before any result can be trusted.

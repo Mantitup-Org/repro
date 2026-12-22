@@ -14,7 +14,8 @@ pub struct Readme<'a> {
     pub target: &'a Diagnostic,
     /// Errors from the original project that could not be removed.
     pub other_errors: usize,
-    pub config: &'a str,
+    /// The compiler arguments that were used for every check.
+    pub check_args: &'a [&'a str],
     pub versions: &'a Versions,
     pub package_manager: Option<PackageManager>,
     /// How the clean replay went, as one or more sentences.
@@ -29,7 +30,14 @@ impl fmt::Display for Readme<'_> {
             None => format!("npm install --no-save --ignore-scripts typescript@{typescript}"),
         };
         // Quote only when needed, so the usual command stays easy to read.
-        let quote = if self.config.contains(' ') { "\"" } else { "" };
+        let arguments: Vec<String> = self
+            .check_args
+            .iter()
+            .map(|arg| match arg.contains(' ') {
+                true => format!("\"{arg}\""),
+                false => (*arg).to_owned(),
+            })
+            .collect();
         writeln!(
             f,
             "# Reproduction of {code}
@@ -38,7 +46,7 @@ Run these commands in this folder.
 
 ```sh
 {install}
-npx tsc --noEmit --pretty false -p {quote}{config}{quote}
+npx tsc {arguments}
 ```
 
 Expected error:
@@ -48,7 +56,7 @@ Expected error:
 ```
 ",
             code = self.target.code,
-            config = self.config,
+            arguments = arguments.join(" "),
             target = self.target,
         )?;
         if self.other_errors > 0 {
@@ -80,19 +88,19 @@ mod tests {
         let mut readme = Readme {
             target: &target,
             other_errors: 0,
-            config: "tsconfig.json",
+            check_args: &["--noEmit", "-p", "tsconfig.json"],
             versions: &versions,
             package_manager: Some(PackageManager::Pnpm),
             status: "Verified.",
         };
         let text = readme.to_string();
         assert!(text.contains("pnpm install --frozen-lockfile"));
-        assert!(text.contains("npx tsc --noEmit --pretty false -p tsconfig.json\n"));
+        assert!(text.contains("npx tsc --noEmit -p tsconfig.json\n"));
         assert!(text.contains("a.ts(1,2): error TS2322: No.\n"));
         assert!(!text.contains("other error"));
 
         readme.package_manager = None;
-        readme.config = "my app/tsconfig.json";
+        readme.check_args = &["-p", "my app/tsconfig.json"];
         let text = readme.to_string();
         assert!(text.contains("typescript@5.9.3"));
         assert!(text.contains("-p \"my app/tsconfig.json\""));

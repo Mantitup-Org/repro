@@ -8,12 +8,20 @@ use crate::runner::{self, Limits, Outcome};
 
 const HELPER: &str = include_str!("helper.mjs");
 
+/// Errors that only exist because `noUnusedLocals` or `noUnusedParameters` is on.
+const UNUSED_CODES: &[&str] = &[
+    "TS6133", "TS6138", "TS6192", "TS6196", "TS6198", "TS6199", "TS6205",
+];
+
 pub struct Compiler {
     /// Project-relative path of the configuration file.
     pub config: String,
     pub limits: Limits,
     /// The original project. Its path is removed from compiler messages.
     pub root: PathBuf,
+    /// Deleting a usage leaves something unused. Unless that is the error being
+    /// kept, those checks are off so they cannot block useful deletions.
+    allow_unused: bool,
 }
 
 /// A removable piece of source code, in bytes.
@@ -26,10 +34,28 @@ pub struct Span {
 }
 
 impl Compiler {
+    pub fn new(root: PathBuf, config: &str, target_code: &str, limits: Limits) -> Self {
+        Self {
+            config: config.to_owned(),
+            limits,
+            root,
+            allow_unused: !UNUSED_CODES.contains(&target_code),
+        }
+    }
+
+    /// The arguments of every check. Exports document the same ones.
+    pub fn check_args(&self) -> Vec<&str> {
+        let mut args = vec!["--noEmit", "--pretty", "false"];
+        if self.allow_unused {
+            args.extend(["--noUnusedLocals", "false", "--noUnusedParameters", "false"]);
+        }
+        args.extend(["-p", &self.config]);
+        args
+    }
+
     /// Type-check the project in `dir`.
     pub fn check(&self, dir: &Path) -> io::Result<Check> {
-        let args = ["--noEmit", "--pretty", "false", "-p", &self.config];
-        Ok(match self.tsc(dir, &args)? {
+        Ok(match self.tsc(dir, &self.check_args())? {
             Outcome::Finished {
                 code,
                 stdout,
@@ -65,7 +91,7 @@ impl Compiler {
     /// The configuration file and the local ones it extends or references.
     pub fn config_files(&self) -> io::Result<Vec<PathBuf>> {
         let config = self.root.join(&self.config);
-        let outcome = self.helper("configs", &self.root, &config)?;
+        let outcome = self.helper("configs", &self.root, &[config])?;
         let stdout = outcome
             .success()
             .map_err(|reason| io::Error::other(format!("Cannot read {}: {reason}", self.config)))?;
@@ -75,7 +101,7 @@ impl Compiler {
     /// The statements and type members in `file`. `Err` explains why the file
     /// could not be parsed, which only means its code is left as it is.
     pub fn outline(&self, dir: &Path, file: &str) -> io::Result<Result<Vec<Span>, String>> {
-        let outcome = self.helper("outline", dir, &dir.join(file))?;
+        let outcome = self.helper("outline", dir, &[dir.join(file), dir.join(&self.config)])?;
         Ok(outcome.success().and_then(|stdout| {
             stdout
                 .lines()
@@ -86,7 +112,7 @@ impl Compiler {
 
     /// Make the packages in `from` available in the new directory `to`.
     pub fn link_packages(&self, from: &Path, to: &Path) -> io::Result<()> {
-        let outcome = self.helper("link", from, to)?;
+        let outcome = self.helper("link", from, &[to.to_owned()])?;
         outcome
             .success()
             .map(drop)
@@ -101,10 +127,11 @@ impl Compiler {
         runner::run(&mut node, self.limits)
     }
 
-    fn helper(&self, task: &str, root: &Path, argument: &Path) -> io::Result<Outcome> {
+    fn helper(&self, task: &str, root: &Path, rest: &[PathBuf]) -> io::Result<Outcome> {
         let mut node = runner::command("node", &[]);
         node.args(["--input-type=module", "--eval", HELPER, "--", task])
-            .args([root, argument]);
+            .arg(root)
+            .args(rest);
         runner::run(&mut node, self.limits)
     }
 
@@ -127,4 +154,20 @@ fn parse_span(line: &str) -> Option<Span> {
         end: numbers.next()??,
     };
     numbers.next().is_none().then_some(span)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unused_code_only_matters_when_it_is_the_target() {
+        let has_override = |code: &str| {
+            Compiler::new(PathBuf::new(), "tsconfig.json", code, Limits::seconds(1))
+                .check_args()
+                .contains(&"--noUnusedLocals")
+        };
+        assert!(has_override("TS2322"));
+        assert!(!has_override("TS6133"));
+    }
 }

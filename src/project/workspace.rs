@@ -130,11 +130,12 @@ mod tests {
             ("node_modules/.cache/old", "cache"),
         ]))
         .unwrap();
-        let compiler = Compiler {
-            config: "tsconfig.json".into(),
-            limits: Limits::seconds(30),
-            root: project.path().to_owned(),
-        };
+        let compiler = Compiler::new(
+            project.path().to_owned(),
+            "tsconfig.json",
+            "TS2322",
+            Limits::seconds(30),
+        );
         let mut workspace = Workspace::new(&Files::new()).unwrap();
         workspace
             .link_packages(&compiler, &[String::new()])

@@ -1,9 +1,10 @@
 //! Run `repro reduce` the way a developer would.
 //!
-//! The ignored tests use a real compiler. Install it once, then include them:
+//! The ignored tests use a real compiler. Install both examples once, then include them:
 //!
 //! ```text
 //! npm ci --ignore-scripts --prefix examples/shop
+//! npm ci --ignore-scripts --prefix examples/storefront
 //! cargo test -- --include-ignored
 //! ```
 
@@ -18,8 +19,13 @@ use repro::typescript::Compiler;
 
 const TARGET: &str = "error TS2322: Type 'string' is not assignable to type 'number'.";
 
+fn example(name: &str) -> PathBuf {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+    canonical(&examples.join(name)).unwrap()
+}
+
 fn shop() -> PathBuf {
-    canonical(&Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/shop")).unwrap()
+    example("shop")
 }
 
 /// Every file below `dir` except installed packages.
@@ -93,6 +99,35 @@ fn exports_a_smaller_project_that_works_elsewhere() {
     assert!(report.trim_end().ends_with(TARGET), "{report}");
 }
 
+/// A React app made with Vite. Its configuration forbids unused code, which
+/// must not stop Repro from deleting the last use of something.
+#[test]
+#[ignore = "needs `npm ci` in examples/storefront"]
+fn reduces_a_react_app_to_the_files_behind_the_error() {
+    let app = example("storefront");
+    let before = read_tree(&app);
+    let temporary = empty();
+    let out = temporary.path().join("small");
+    let output = reduce(&app, &out, &["--project", "tsconfig.app.json"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(read_tree(&app), before, "the original was modified");
+    let exported = read_tree(&out);
+    let sources: Vec<&str> = exported
+        .keys()
+        .filter(|name| name.starts_with("src/"))
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        sources,
+        [
+            "src/components/CartSummary.tsx",
+            "src/components/Price.tsx",
+            "src/lib/money.ts",
+            "src/types.ts"
+        ]
+    );
+}
+
 #[test]
 #[ignore = "needs `npm ci` in examples/shop"]
 fn asks_which_error_and_respects_the_time_limit() {
@@ -104,11 +139,7 @@ fn asks_which_error_and_respects_the_time_limit() {
             .into(),
     );
     let project = Workspace::new(&files).unwrap();
-    let compiler = Compiler {
-        config: "tsconfig.json".to_owned(),
-        limits: Limits::seconds(60),
-        root: shop(),
-    };
+    let compiler = Compiler::new(shop(), "tsconfig.json", "TS2322", Limits::seconds(60));
     project.link_packages(&compiler, &[String::new()]).unwrap();
     let temporary = empty();
     let out = temporary.path().join("small");

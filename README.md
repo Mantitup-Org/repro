@@ -17,9 +17,26 @@ cargo run --quiet -- reduce examples/shop --diagnostic TS2322 --out ../shop-repr
 
 The output folder holds the remaining source, the original configuration, the manifest, the lockfile and a short README. That README lists the commands to run, the expected error, the tool versions and whether the clean check passed.
 
+### Try it on a React app
+
+[The storefront](examples/storefront/src) is a small React app made with Vite. It runs in the browser, but a formatted price is passed to a component that expects a number.
+
+```powershell
+npm ci --ignore-scripts --prefix examples/storefront
+npm run dev --prefix examples/storefront
+```
+
+Open the address that Vite prints to see the app. Press `Ctrl+C` to stop it, then reduce the error.
+
+```powershell
+cargo run --quiet -- reduce examples/storefront --project tsconfig.app.json --diagnostic TS2322 --out ../storefront-repro
+```
+
+Repro reduced it from **13 files to 4** and from **240 lines to 63** in about 45 seconds with TypeScript 7.0.2. The hooks, filters, header and product list are gone. The cart, the price component and the types they need remain.
+
 ## Use it on your project
 
-Install the project's dependencies first. Repro runs the TypeScript version in the project's own `node_modules`. It has been tested with TypeScript 5.9 and 7.1.
+Install the project's dependencies first. Repro runs the TypeScript version in the project's own `node_modules`. It has been tested with TypeScript 5.9, 7.0 and 7.1.
 
 ```text
 repro reduce <project> --diagnostic <code> --out <folder> [options]
@@ -53,6 +70,8 @@ Without `--install`, the clean check reuses the packages already installed in yo
 
 If the search finishes in time, no single remaining file, statement or type member can be removed on its own. A different order of deletions might still give a smaller result. Repro does not find the root cause or suggest a fix.
 
+Repro turns off `noUnusedLocals` and `noUnusedParameters` while it works, because every useful deletion leaves something unused. The command in the exported README does the same. Both stay on if the error you chose is about unused code.
+
 ### Current limits
 
 - Code is deleted, never rewritten. A function that must return a value keeps its `return` statement and whatever that needs.
@@ -73,6 +92,7 @@ If the search finishes in time, no single remaining file, statement or type memb
 ```powershell
 cargo test                        # fast tests, no npm packages needed
 npm ci --ignore-scripts --prefix examples/shop
+npm ci --ignore-scripts --prefix examples/storefront
 cargo test -- --include-ignored   # also runs the real compiler
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
