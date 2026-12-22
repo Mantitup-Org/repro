@@ -1,0 +1,12 @@
+{
+  "name": "repro-dev-tools",
+  "private": true,
+  "description": "Tools for working on this repository. Not published; the npm packages are in npm/.",
+  "scripts": {
+    "prepare": "husky && npm run git-settings",
+    "git-settings": "git config pull.ff only && git config merge.conflictStyle zdiff3 && git config fetch.prune true"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
+}

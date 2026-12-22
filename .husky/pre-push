@@ -1,0 +1,88 @@
+# Runs before every push. See "Git hooks" in CONTRIBUTING.md.
+#
+# Git passes the remote's name in $1 and one line per branch being pushed:
+#   <local ref> <local commit> <remote ref> <remote commit>
+
+remote="$1"
+pattern='^((feat|fix|perf|test|refactor|docs|site|ci|chore)/[a-z0-9][a-z0-9-]*|dependabot/.+)$'
+failed=0
+main_commit=""
+
+while read -r local_ref local_commit remote_ref remote_commit; do
+  # Tags and other refs are not checked.
+  case "$remote_ref" in
+    refs/heads/*) ;;
+    *) continue ;;
+  esac
+  branch=${remote_ref#refs/heads/}
+
+  # 1. Nobody pushes to main, including deleting or force-pushing it.
+  if [ "$branch" = "main" ]; then
+    echo "✗ Pushing to main is not allowed. Changes reach main through a pull request."
+    echo ""
+    echo "  Put your commits on a branch and push that instead:"
+    echo "    git switch -c <type>/<what-it-does>"
+    echo "    git push -u origin <type>/<what-it-does>"
+    failed=1
+    continue
+  fi
+
+  # Deleting a branch: nothing else to check. A deletion's commit is all zeros.
+  case "$local_commit" in
+    *[!0]*) ;;
+    *) continue ;;
+  esac
+
+  # 2. The branch name follows CONTRIBUTING.md, the same rule CI checks.
+  if ! printf '%s\n' "$branch" | grep -Eq "$pattern"; then
+    echo "✗ The branch \"$branch\" should be named <type>/<what-it-does>,"
+    echo "  such as fix/merge-drops-default-export. The types are listed in CONTRIBUTING.md."
+    echo ""
+    echo "  Rename it and push again:"
+    echo "    git branch -m <type>/<what-it-does>"
+    failed=1
+    continue
+  fi
+
+  # 3. The branch must merge into the latest main without conflicts. Fetch
+  #    main once per push, from upstream when this is a fork's clone.
+  if [ -z "$main_commit" ]; then
+    base="$remote"
+    git remote get-url upstream >/dev/null 2>&1 && base="upstream"
+    if git fetch --quiet "$base" main 2>/dev/null; then
+      main_commit=$(git rev-parse FETCH_HEAD)
+    else
+      echo "! Could not fetch main from $base, so conflicts were not checked."
+      main_commit="unknown"
+    fi
+  fi
+  [ "$main_commit" = "unknown" ] && continue
+
+  # merge-tree tries the merge without touching your files. It exits with 0
+  # when the merge is clean and 1 when it conflicts; it prints the merged tree,
+  # then each conflicted file.
+  status=0
+  conflicts=$(git merge-tree --write-tree --name-only --no-messages "$main_commit" "$local_commit" 2>/dev/null) || status=$?
+  # Any other exit, or exit 1 with nothing printed, means the check itself
+  # failed, for example because this Git is older than 2.38.
+  if [ "$status" -gt 1 ] || { [ "$status" -eq 1 ] && [ -z "$conflicts" ]; }; then
+    echo "! Could not check \"$branch\" for conflicts with main. The check needs Git 2.38 or later."
+    continue
+  fi
+  if [ "$status" -eq 1 ]; then
+    echo "✗ \"$branch\" conflicts with the latest main in these files:"
+    printf '%s\n' "$conflicts" | tail -n +2 | sort -u | sed 's/^/    /'
+    echo ""
+    echo "  Bring your branch up to date, fix the conflicts, then push again:"
+    echo "    git fetch $base"
+    echo "    git rebase $base/main"
+    echo "    (fix each file, git add it, then: git rebase --continue)"
+    echo "    git push --force-with-lease"
+    echo ""
+    echo "  If main already has an earlier version of this branch, because its"
+    echo "  pull request was squash-merged, start a new branch from main instead."
+    failed=1
+  fi
+done
+
+exit $failed

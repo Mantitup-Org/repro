@@ -1,0 +1,34 @@
+# Runs before every commit. See "Git hooks" in CONTRIBUTING.md.
+
+branch=$(git symbolic-ref --short -q HEAD || true)
+
+# 1. Nobody commits to main. Work on a branch and open a pull request.
+if [ "$branch" = "main" ]; then
+  echo "✗ You are on main. Nobody commits to main directly."
+  echo ""
+  echo "  Move your work to a new branch, then commit there:"
+  echo "    git switch -c <type>/<what-it-does>"
+  echo ""
+  echo "  The types are listed in CONTRIBUTING.md, for example fix/merge-drops-default-export."
+  exit 1
+fi
+
+# 2. No leftover conflict markers. Git leaves these in a file when a merge or
+#    rebase conflicts, and they are easy to commit by mistake.
+cr=$(printf '\r')
+markers="^\+(<<<<<<<( |$|$cr)|=======($|$cr)|>>>>>>>( |$|$cr))"
+files=$(git diff --cached --name-only --diff-filter=ACMR -G '^(<<<<<<<|=======|>>>>>>>)' |
+  while IFS= read -r file; do
+    if git diff --cached -U0 -- "$file" | grep -Eq "$markers"; then
+      echo "    $file"
+    fi
+  done)
+
+if [ -n "$files" ]; then
+  echo "✗ These files still contain conflict markers (<<<<<<<, ======= or >>>>>>>):"
+  echo "$files"
+  echo ""
+  echo "  Open each one, keep the code you want, delete the marker lines,"
+  echo "  then add the files again with git add."
+  exit 1
+fi
