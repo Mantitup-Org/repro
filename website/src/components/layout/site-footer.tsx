@@ -11,6 +11,25 @@ import { BackToTop } from "./back-to-top";
 
 const linkClasses = "text-body text-muted transition-colors hover:text-ink";
 
+/** "A Mantitup product", with the maker's name linking to its site. */
+function MadeBy() {
+  const [before, after = ""] = footer.madeBy.split("{maker}");
+  return (
+    <>
+      {before}
+      <a
+        href={site.maker.url}
+        target="_blank"
+        rel="noreferrer"
+        className="font-semibold text-ink-soft underline decoration-border-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-accent"
+      >
+        {site.maker.name}
+      </a>
+      {after}
+    </>
+  );
+}
+
 export function SiteFooter() {
   return (
     <footer className="mt-8 overflow-hidden">
@@ -76,6 +95,8 @@ export function SiteFooter() {
               name: site.name,
               license: site.license,
             })}
+            {" · "}
+            <MadeBy />
           </p>
           <BackToTop className="-ml-3 self-start sm:ml-0 sm:self-auto" />
         </div>
