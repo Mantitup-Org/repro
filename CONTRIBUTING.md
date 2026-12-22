@@ -1,0 +1,126 @@
+# Contributing to Repro
+
+Thank you for helping. This page explains how a change gets from your computer into Repro: the branch, the checks and the pull request.
+
+For a bug fix or a small improvement, open a pull request. For a new kind of failure, a new command or anything that changes the output, open an issue first so we can agree on the approach before you write the code.
+
+## One branch per change
+
+Nobody pushes to `main`, including maintainers. Every change gets its own branch, named after the fix or feature it holds:
+
+```text
+<type>/<what-it-does>
+```
+
+| Type | For | Example |
+| --- | --- | --- |
+| `fix` | A bug in Repro | `fix/merge-drops-default-export` |
+| `feat` | Something new Repro can do | `feat/pnpm-lockfile` |
+| `perf` | The same result, faster | `perf/reuse-tsc-server` |
+| `test` | Tests only | `test/vitest-workspace` |
+| `refactor` | Code that moves or changes shape, with the same behavior | `refactor/split-oracle-kinds` |
+| `docs` | The README, the docs pages or the agent skill | `docs/scan-non-interactive` |
+| `site` | The website, apart from its docs pages | `site/why-section` |
+| `ci` | Workflows and release scripts | `ci/cache-cargo` |
+| `chore` | Dependencies and housekeeping | `chore/update-next` |
+
+Use lowercase letters, digits and hyphens after the slash. When the change closes an issue, you can put its number first: `fix/42-merge-drops-default-export`. A pull request from a branch with another name fails the **Branch name** check.
+
+Keep a branch to one change. Two fixes are two branches and two pull requests, even when they are small.
+
+## The workflow
+
+1. **Get the code.** Fork the repository on GitHub and clone your fork. If you have write access, clone `Mantitup-Org/repro` directly.
+
+   ```sh
+   git clone https://github.com/<you>/repro.git
+   cd repro
+   git remote add upstream https://github.com/Mantitup-Org/repro.git
+   ```
+
+2. **Start from an up-to-date `main`.**
+
+   ```sh
+   git switch main
+   git pull upstream main
+   git switch -c fix/merge-drops-default-export
+   ```
+
+3. **Make the change, with a test.** A bug fix comes with a test that fails without it. Unit tests sit beside the code; tests that run the finished program are in `tests/`.
+
+4. **Run the checks** below until they pass.
+
+5. **Push your branch and open a pull request** against `main`.
+
+   ```sh
+   git push -u origin fix/merge-drops-default-export
+   ```
+
+6. **Keep it current.** If `main` moves on, update your branch with `git pull --rebase upstream main` and push again with `git push --force-with-lease`. Don't merge `main` into your branch.
+
+## Checks
+
+Pull requests run these on GitHub, and the same commands work on your machine.
+
+For Repro itself:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+`cargo test` needs no npm packages. To also run the real TypeScript compiler, Vitest and Vite, install the example projects once and include the ignored tests:
+
+```sh
+npm ci --ignore-scripts --prefix examples/shop
+npm ci --ignore-scripts --prefix examples/storefront
+npm ci --ignore-scripts --prefix examples/pricing
+npm ci --ignore-scripts --prefix examples/gallery
+cargo test -- --include-ignored
+```
+
+Run them when you change how Repro checks or shrinks a project.
+
+For the website, from `website/`:
+
+```sh
+npm ci
+npm run typecheck
+npm run build
+```
+
+## Commits
+
+Write the subject as a short sentence in the imperative, with a capital letter and no full stop, the way the history already reads:
+
+```text
+Keep the default export when files are merged
+Add pnpm lockfiles to dependency removal
+```
+
+Explain the reason in the body when it is not obvious from the change. Small commits that each build are easier to review than one large one.
+
+## Pull requests
+
+A pull request is ready for review when:
+
+- it holds one change, from a branch named as above
+- the checks pass
+- a fix includes a test that fails without it
+- the description says what changed and why, and links the issue it closes, with `Closes #42`
+- the docs say the same as the code. A change to an option, an exit code or the output also updates the README, the page in `website/src/content/docs` and the agent skill in `agents/skills/repro/SKILL.md`
+
+A maintainer reviews it. When it is approved and the checks pass, it is squash-merged into `main` and the branch is deleted.
+
+## Where things are
+
+The [Contributing section of the README](README.md#contributing) lists what each folder does and where the most common changes go. The website has its own [README](website/README.md), which covers its structure, its data and types, and its design rules.
+
+## Reporting a security problem
+
+Do not open a public issue for a security problem, such as a way to make Repro run code or read files it should not. Use **Report a vulnerability** on the repository's Security tab instead, so it can be fixed before it is public.
+
+## License
+
+Repro is licensed under the MIT License or the Apache License 2.0, at your choice. Unless you state otherwise, any contribution you submit for inclusion in Repro is licensed under both, as defined in the Apache License 2.0, without additional terms or conditions.

@@ -176,6 +176,8 @@ Most of the time goes into checks, so Repro saves them in three ways.
 
 ## Contributing
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first: every change gets its own branch, named after what it fixes or adds, and reaches `main` through a pull request. These are the checks it must pass:
+
 ```powershell
 cargo test                        # fast tests, no npm packages needed
 npm ci --ignore-scripts --prefix examples/shop
