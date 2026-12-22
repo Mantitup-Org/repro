@@ -15,7 +15,7 @@ interface CardProps {
   className?: string;
 }
 
-const frame = "flex flex-col gap-3 rounded-lg border border-border bg-white p-6";
+const frame = "flex flex-col gap-3 rounded-lg border border-border bg-panel p-6";
 
 export function Card({ title, description, icon, eyebrow, href, children, className }: CardProps) {
   const body = (

@@ -70,19 +70,19 @@ export function FailureKinds() {
                     setSelected(next);
                     document.getElementById(`${id}-tab-${next}`)?.focus();
                   }}
-                  className="group relative flex gap-4 rounded-xl p-5 text-left transition-colors hover:bg-white/50"
+                  className="group relative flex gap-4 rounded-xl p-5 text-left transition-colors hover:bg-panel/50"
                 >
                   {active && (
                     <motion.span
                       layoutId={`${id}-highlight`}
                       transition={{ duration: 0.4, ease }}
-                      className="absolute inset-0 rounded-xl border border-border bg-white"
+                      className="absolute inset-0 rounded-xl border border-border bg-panel"
                     />
                   )}
                   <span
                     className={cn(
                       "relative flex size-12 flex-none items-center justify-center rounded-lg transition-colors duration-300",
-                      active ? "bg-accent text-ink" : "border border-border bg-white text-muted group-hover:text-ink",
+                      active ? "bg-accent text-on-accent" : "border border-border bg-panel text-muted group-hover:text-ink",
                     )}
                   >
                     <Icon size={24} aria-hidden />
@@ -107,7 +107,7 @@ export function FailureKinds() {
             role="tabpanel"
             id={`${id}-panel`}
             aria-labelledby={`${id}-tab-${selected}`}
-            className="relative min-h-[460px] overflow-hidden rounded-xl border border-border bg-white"
+            className="relative min-h-[460px] overflow-hidden rounded-xl border border-border bg-panel"
           >
             <AnimatePresence mode="wait" initial={false}>
               <motion.div

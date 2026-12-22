@@ -10,9 +10,9 @@ const base =
   "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full transition-colors";
 
 const variants: Record<Variant, string> = {
-  primary: "border border-accent bg-accent text-ink hover:border-accent-hover hover:bg-accent-hover",
-  secondary: "border border-border-strong bg-white text-ink hover:border-ink",
-  ghost: "text-muted hover:bg-white hover:text-ink",
+  primary: "border border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover",
+  secondary: "border border-border-strong bg-panel text-ink hover:border-ink",
+  ghost: "text-muted hover:bg-panel hover:text-ink",
 };
 
 const sizes: Record<Size, string> = {

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const types = {
-  note: { icon: InfoCircleIcon, box: "border-border bg-white", tint: "text-muted" },
+  note: { icon: InfoCircleIcon, box: "border-border bg-panel", tint: "text-muted" },
   tip: { icon: LightbulbIcon, box: "border-accent-line bg-accent-soft", tint: "text-accent-ink" },
   warning: { icon: DangerTriangleIcon, box: "border-warning-line bg-warning-soft", tint: "text-warning-ink" },
 };
