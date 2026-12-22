@@ -229,6 +229,10 @@ Automatic reduction has a long history. [Zeller and Hildebrandt's paper on delta
 
 ## License
 
-Repro is available under the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE). You may choose either one.
+Repro is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may use, study, change and share it. If you distribute a changed version, or let people use it over a network, you must release that version under the same license with its complete source code, and keep the [NOTICE](NOTICE) file and the copyright notices.
 
-Unless you state otherwise, any contribution you submit for inclusion in Repro is licensed under both, as defined in the Apache License 2.0, without additional terms or conditions.
+Code published before Repro moved to the AGPL was released under the MIT License or the Apache License 2.0, and stays available under those terms.
+
+The license covers the code, not the name. You are welcome to fork Repro, but a modified version must use another name and logo. [TRADEMARKS.md](TRADEMARKS.md) explains what is allowed.
+
+For a license to use Repro in a closed-source product, open an issue to contact Mantitup.
