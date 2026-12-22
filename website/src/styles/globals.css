@@ -4,6 +4,8 @@
 /* Dark styles follow the .dark class on <html>, which the theme switch sets. */
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant header-hidden (&:where([data-header-hidden] *));
+/* Pages that open with a hero (the element marked data-hero), such as the home page. */
+@custom-variant hero-page (&:where(:root:has([data-hero]) *));
 
 /* A wide but short screen, such as a 1280 × 720 laptop. */
 @custom-variant short (@media (min-width: 64rem) and (max-height: 820px));

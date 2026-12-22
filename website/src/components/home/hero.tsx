@@ -24,13 +24,16 @@ export function Hero() {
         <Reveal delay={0.18} className="mt-10 max-w-full">
           <Command command={hero.command} />
         </Reveal>
-        <Reveal delay={0.24} className="mt-5 flex flex-wrap justify-center gap-3">
-          <ButtonLink href={hero.primary.href} trailingIcon={<ArrowRightIcon size={16} aria-hidden />}>
-            {hero.primary.label}
-          </ButtonLink>
-          <ButtonLink href={hero.secondary.href} variant="secondary">
-            {hero.secondary.label}
-          </ButtonLink>
+        <Reveal delay={0.24} className="mt-5">
+          {/* The header shows its own Get started button once these have scrolled past it. */}
+          <div data-hero-cta className="flex flex-wrap justify-center gap-3">
+            <ButtonLink href={hero.primary.href} trailingIcon={<ArrowRightIcon size={16} aria-hidden />}>
+              {hero.primary.label}
+            </ButtonLink>
+            <ButtonLink href={hero.secondary.href} variant="secondary">
+              {hero.secondary.label}
+            </ButtonLink>
+          </div>
         </Reveal>
       </Container>
     </section>
