@@ -86,13 +86,15 @@ Components hold no hardcoded data. The text and numbers a page shows live in `sr
 
 The tokens in `src/styles/globals.css` enforce them, by removing the Tailwind defaults that would break them.
 
-- Every section sits on one neutral light grey page (`canvas`), with no dividers between sections; panels are white. Anything on the page that must stand out, such as a selected tab, a panel or inline code, is white with a `border` line. `surface` fills belong inside white panels. The header is a floating, frosted bar. Ink text and one yellow-orange accent (`accent`, `accent-soft`, `accent-ink`, `accent-line`).
+- Every section sits on one neutral light grey page (`canvas`), with no dividers between sections; panels are `panel` (white in the light theme). Anything on the page that must stand out, such as a selected tab, a panel or inline code, is `panel` with a `border` line. `surface` fills belong inside white panels. The header is a floating, frosted bar. Ink text and one yellow-orange accent (`accent`, `accent-soft`, `accent-ink`, `accent-line`).
 - No gradients and no shadows. Borders separate panels; `surface` and `surface-strong` are the only fills.
 - Buttons, badges and chips are pills (`rounded-full`). Panels use `rounded-lg` (8px) or `rounded-xl` (12px), small elements `rounded-md` (6px).
 - Manrope for text (`font-sans`), Poppins for headings (`font-display`, applied to `h1` to `h4`). Code uses Berkeley Mono when it is installed, otherwise the system monospace font.
 - Home page sections open with `SectionIntro`: a centred label, title and introduction.
 - Type uses the named scale only: `text-hero`, `text-display`, `text-headline`, `text-body-lg`, `text-body`, `text-body-sm`, `text-label-lg`, `text-label`, `text-label-sm` and `text-code`, with `-mobile` sizes below the `sm` breakpoint.
 - Small technical labels, such as section eyebrows, are uppercase monospace: use the `Eyebrow` component.
+- Light, dark and system themes. Colours are tokens in `src/styles/globals.css`, and `:root.dark` gives each one its dark value, a soft charcoal rather than black. Use the tokens, never `white` or `black`: `bg-panel` for a white panel, `text-on-accent` (and `stroke-on-accent` in drawings) for anything on the yellow accent. The terminal stays dark in both themes. Use `dark:` only for the rare case a token cannot cover.
+- The theme button in the header steps through System, Light and Dark; System is the default. A script in `<head>` (`src/lib/theme.ts`) applies the choice before the page paints and writes it on `<html>` as `data-theme-preference`, which picks the button's icon.
 - Icons come from Solar, in the linear style: `import { BugIcon } from "@solar-icons/react/linear"`. Larger drawings live in `src/components/illustrations`.
 
 ## Motion
@@ -101,4 +103,6 @@ Animation uses Framer Motion, and stays off for people who ask their system for 
 
 - `Reveal` fades something up the first time it scrolls into view. `RevealGroup` and `RevealItem` do the same for a list, one item after another.
 - The "How it works" section (`components/home/process.tsx`) pins itself while you scroll and plays its four steps, then lets the page go on. Its text and data are in `src/data/process.ts`.
+- Lenis smooths wheel scrolling (`components/motion/smooth-scroll.tsx`). The page still scrolls natively, so sticky parts and scroll-linked animation work as usual; boxes that scroll on their own scroll natively, and readers who ask for reduced motion get plain scrolling. To scroll from code, use `scrollToTop` from that file rather than `window.scrollTo`.
+- The header slides away once you scroll down past the hero (the element marked `data-hero`, or 320px on pages without one) and comes back as soon as you scroll up. While it is hidden, `<html>` has `data-header-hidden`, and the `header-hidden:` variant lets other sticky parts, such as the docs sidebar, move up with it.
 - Components that animate are client components; the content they wrap can still be rendered on the server.

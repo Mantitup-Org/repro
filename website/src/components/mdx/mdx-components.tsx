@@ -36,7 +36,7 @@ function Anchor({ href = "", children, ...props }: ComponentPropsWithoutRef<"a">
 /** Wide tables scroll instead of widening the page. */
 function Table(props: ComponentPropsWithoutRef<"table">) {
   return (
-    <div className="my-6 overflow-x-auto rounded-lg border border-border bg-white">
+    <div className="my-6 overflow-x-auto rounded-lg border border-border bg-panel">
       <table {...props} />
     </div>
   );

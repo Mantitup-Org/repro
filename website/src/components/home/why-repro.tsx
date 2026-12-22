@@ -29,7 +29,7 @@ export function WhyRepro() {
 
         <Reveal
           delay={0.1}
-          className="mx-auto mt-14 max-w-5xl overflow-hidden rounded-xl border border-border bg-white"
+          className="mx-auto mt-14 max-w-5xl overflow-hidden rounded-xl border border-border bg-panel"
         >
           <div className={grid}>
             <div className="hidden md:block" />

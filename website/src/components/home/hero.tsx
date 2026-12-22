@@ -10,7 +10,7 @@ import { Reveal } from "@/components/motion/reveal";
 /** The headline, the command to try and the ways in. The terminal follows it. */
 export function Hero() {
   return (
-    <section>
+    <section data-hero>
       <Container className="flex flex-col items-center pb-14 pt-20 text-center sm:pt-28 lg:pt-36">
         <Reveal>
           <Eyebrow>{hero.eyebrow}</Eyebrow>

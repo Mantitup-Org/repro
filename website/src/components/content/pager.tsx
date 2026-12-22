@@ -63,8 +63,8 @@ function PagerLink({
     >
       <span
         className={cn(
-          "flex size-9 flex-none items-center justify-center rounded-full border border-border bg-white text-muted transition-[color,background-color,border-color,transform] duration-150",
-          "group-hover:border-ink group-hover:bg-ink group-hover:text-white",
+          "flex size-9 flex-none items-center justify-center rounded-full border border-border bg-panel text-muted transition-[color,background-color,border-color,transform] duration-150",
+          "group-hover:border-ink group-hover:bg-ink group-hover:text-panel",
           next ? "group-hover:translate-x-0.5" : "group-hover:-translate-x-0.5",
         )}
       >

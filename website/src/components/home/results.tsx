@@ -45,7 +45,7 @@ export function Results() {
           ))}
         </Reveal>
 
-        <Reveal delay={0.14} className="mt-14 rounded-xl border border-border bg-white">
+        <Reveal delay={0.14} className="mt-14 rounded-xl border border-border bg-panel">
           <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <p className="text-label text-ink">{resultsSection.panelTitle}</p>
@@ -57,7 +57,7 @@ export function Results() {
                 aria-hidden
               >
                 <span className="flex items-center gap-2">
-                  <span className="size-3 rounded-full border-2 border-subtle bg-white" />
+                  <span className="size-3 rounded-full border-2 border-subtle bg-panel" />
                   {words.before}
                 </span>
                 <span className="flex items-center gap-2">
@@ -182,7 +182,7 @@ function Chart() {
                 {...motionProps}
               />
               <span
-                className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-subtle bg-white"
+                className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-subtle bg-panel"
                 style={{ left: at(result.before.lines) }}
               />
               <span
@@ -192,7 +192,7 @@ function Chart() {
                 {result.before.lines}
               </span>
               <motion.span
-                className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-2 ring-white"
+                className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-2 ring-panel"
                 initial={{ left: at(result.before.lines) }}
                 whileInView={{ left: at(result.after.lines) }}
                 {...motionProps}
@@ -244,7 +244,7 @@ function Tooltip({ result }: { result: ExampleResult }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 4 }}
       transition={{ duration: 0.15 }}
-      className="pointer-events-none absolute bottom-full z-10 mb-1 w-max max-w-[18rem] rounded-md bg-ink px-3 py-2.5 text-body-sm text-white"
+      className="pointer-events-none absolute bottom-full z-10 mb-1 w-max max-w-[18rem] rounded-md bg-ink px-3 py-2.5 text-body-sm text-panel"
       style={{ left: `max(0px, min(${at(result.after.lines)}, calc(100% - 18rem)))` }}
     >
       <p className="font-mono text-code text-terminal-muted">

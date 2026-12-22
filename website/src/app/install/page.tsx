@@ -37,7 +37,7 @@ export default function InstallPage() {
         </Callout>
       </div>
       <aside className="space-y-3 lg:pt-28">
-        <div className="rounded-lg border border-border bg-white p-6">
+        <div className="rounded-lg border border-border bg-panel p-6">
           <h2 className="text-label-lg">{installPage.requirements}</h2>
           <ul className="mt-4 space-y-3 text-body-sm text-ink-soft">
             {requirements.map((item) => (

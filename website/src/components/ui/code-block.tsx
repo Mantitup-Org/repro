@@ -17,7 +17,7 @@ export function CodeBlock({
 }) {
   const label = title ?? (language ? (codeLabels[language] ?? language) : codeFallbackLabel);
   return (
-    <div className={cn("not-prose my-6 overflow-hidden rounded-lg border border-border bg-white", className)}>
+    <div className={cn("not-prose my-6 overflow-hidden rounded-lg border border-border bg-panel", className)}>
       <div className="flex h-9 items-center justify-between border-b border-border pl-4 pr-1">
         <span className="font-mono text-code uppercase text-muted">{label}</span>
         <CopyButton text={code} />

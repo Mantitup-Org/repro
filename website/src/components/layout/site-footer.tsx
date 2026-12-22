@@ -1,4 +1,4 @@
-import { ArrowRightIcon, ArrowRightUpIcon, ArrowUpIcon } from "@solar-icons/react/linear";
+import { ArrowRightIcon, ArrowRightUpIcon } from "@solar-icons/react/linear";
 import Link from "next/link";
 
 import { footerGroups } from "@/config/navigation";
@@ -7,6 +7,7 @@ import { footer } from "@/data/layout";
 import { fill } from "@/lib/format";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
+import { BackToTop } from "./back-to-top";
 
 const linkClasses = "text-body text-muted transition-colors hover:text-ink";
 
@@ -76,9 +77,7 @@ export function SiteFooter() {
               license: site.license,
             })}
           </p>
-          <ButtonLink href="#" variant="ghost" size="sm" className="-ml-3 self-start sm:ml-0 sm:self-auto" trailingIcon={<ArrowUpIcon size={14} aria-hidden />}>
-            {footer.backToTop}
-          </ButtonLink>
+          <BackToTop className="-ml-3 self-start sm:ml-0 sm:self-auto" />
         </div>
       </Container>
     </footer>

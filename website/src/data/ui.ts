@@ -48,3 +48,13 @@ export const contentLabels = {
   next: "Next",
   edit: "Edit this page on GitHub",
 };
+
+/** The theme button in the header. Each press moves to the next theme. */
+export const themeLabels = {
+  group: "Theme",
+  light: "Light",
+  dark: "Dark",
+  system: "System",
+  /** Read out and shown on hover, e.g. "Theme: System. Switch to Light". */
+  button: "{group}: {current}. Switch to {next}",
+};

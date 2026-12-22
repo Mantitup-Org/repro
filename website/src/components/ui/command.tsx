@@ -6,7 +6,7 @@ export function Command({ command, className }: { command: string; className?: s
   return (
     <div
       className={cn(
-        "inline-flex h-12 max-w-full items-center gap-3 rounded-md border border-border bg-white pl-5 pr-2 font-mono text-[15px]",
+        "inline-flex h-12 max-w-full items-center gap-3 rounded-md border border-border bg-panel pl-5 pr-2 font-mono text-[15px]",
         className,
       )}
     >

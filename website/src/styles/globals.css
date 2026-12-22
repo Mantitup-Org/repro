@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Dark styles follow the .dark class on <html>, which the theme switch sets. */
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant header-hidden (&:where([data-header-hidden] *));
+
 /* A wide but short screen, such as a 1280 × 720 laptop. */
 @custom-variant short (@media (min-width: 64rem) and (max-height: 820px));
 
@@ -13,6 +17,10 @@
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
+  /* Panels, cards and controls that sit on the canvas. White in the light theme. */
+  --color-panel: #ffffff;
+  /* Text on the accent color, dark in both themes. */
+  --color-on-accent: #17171a;
   /* The page behind everything: a neutral light grey, so white panels stand out. */
   --color-canvas: #ececee;
   --color-surface: #f8f8f9;
@@ -117,6 +125,44 @@
 
   --container-page: 1160px;
   --container-reading: 720px;
+}
+
+/*
+ * The dark theme replaces the same tokens, so components need no dark
+ * variants. The accent and the terminal stay as they are.
+ */
+:root.dark {
+  color-scheme: dark;
+  /* A soft charcoal, not black: easier on the eyes and panels still stand out. */
+  --color-panel: #26262c;
+  --color-canvas: #1c1c21;
+  --color-surface: #2d2d34;
+  --color-surface-strong: #36363e;
+  --color-border: #3a3a42;
+  --color-border-strong: #4b4b55;
+  --color-ink: #f2f2f4;
+  --color-ink-soft: #d7d7dc;
+  --color-muted: #a9a9b2;
+  --color-subtle: #95959f;
+
+  --color-accent-hover: #ffb52e;
+  --color-accent-soft: #352a17;
+  --color-accent-line: #6b5020;
+  --color-accent-ink: #f7b84b;
+
+  --color-warning-soft: #36261a;
+  --color-warning-line: #6d4424;
+  --color-warning-ink: #f5a05c;
+  --color-success: #5fcf95;
+  --color-danger: #ff7b6c;
+
+  /* The terminal stays a shade darker than the page, as it is in light mode. */
+  --color-terminal: #16161a;
+  --color-terminal-line: #303037;
+}
+
+:root {
+  color-scheme: light;
 }
 
 /* next/font sets this variable on <html>. */

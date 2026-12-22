@@ -112,7 +112,7 @@ export function OutputPreview() {
             })}
           </ol>
 
-          <div className="overflow-hidden rounded-xl border border-border bg-white">
+          <div className="overflow-hidden rounded-xl border border-border bg-panel">
             <div className="grid md:grid-cols-[240px_minmax(0,1fr)]">
               <nav
                 aria-label={outputSection.treeLabel}
@@ -228,7 +228,7 @@ function FileRow({
       {active && (
         <motion.span
           layoutId="output-file"
-          className="absolute inset-0 rounded-md border border-border bg-white"
+          className="absolute inset-0 rounded-md border border-border bg-panel"
           transition={{ duration: 0.3, ease }}
         />
       )}

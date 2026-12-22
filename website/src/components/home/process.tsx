@@ -224,8 +224,8 @@ function Stage({
   const view = step < 2 ? "files" : step === 2 ? "checks" : "result";
 
   return (
-    <div className="flex h-[340px] flex-col overflow-hidden rounded-xl border border-border bg-white sm:h-[400px] lg:h-[460px] short:h-[400px]">
-      <div className="flex flex-none items-center gap-3 border-b border-border bg-white px-5 py-3">
+    <div className="flex h-[340px] flex-col overflow-hidden rounded-xl border border-border bg-panel sm:h-[400px] lg:h-[460px] short:h-[400px]">
+      <div className="flex flex-none items-center gap-3 border-b border-border bg-panel px-5 py-3">
         <FolderCodeIcon size={18} className="text-accent-ink" />
         <span className="font-mono text-code text-ink">
           {step === 3 ? processResult.folder : processSection.project}
@@ -303,7 +303,7 @@ function FileView({
                 className={cn(
                   "flex items-center gap-2.5 rounded-md border px-3 py-1.5 font-mono text-code",
                   file.failing
-                    ? "border-danger/30 bg-white text-ink"
+                    ? "border-danger/30 bg-panel text-ink"
                     : "border-transparent bg-surface text-ink-soft",
                 )}
               >
@@ -336,7 +336,7 @@ function CheckView({ within }: { within: number }) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, ease }}
-              className="flex items-center gap-3 rounded-lg border border-border bg-white px-3 py-2.5"
+              className="flex items-center gap-3 rounded-lg border border-border bg-panel px-3 py-2.5"
             >
               <span
                 className={cn(
@@ -395,7 +395,7 @@ function ResultView({ within }: { within: number }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease }}
           className={cn(
-            "gap-3 rounded-lg border border-border bg-white p-3",
+            "gap-3 rounded-lg border border-border bg-panel p-3",
             row.wide ? "hidden sm:flex" : "flex",
           )}
         >
@@ -439,7 +439,7 @@ function Pill({
         "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-label-sm",
         tone === "accent" && on
           ? "border-accent-line bg-accent-soft text-accent-ink"
-          : "border-border bg-white text-ink-soft",
+          : "border-border bg-panel text-ink-soft",
       )}
     >
       {on && <CheckIcon size={12} />}

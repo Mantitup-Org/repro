@@ -30,7 +30,7 @@ export function ContentNav({ basePath, groups }: { basePath: string; groups: Con
                     className={cn(
                       "block rounded-md px-3 py-1.5 text-label transition-colors",
                       active
-                        ? "bg-white text-ink ring-1 ring-inset ring-border"
+                        ? "bg-panel text-ink ring-1 ring-inset ring-border"
                         : "font-normal text-muted hover:text-ink",
                     )}
                   >
