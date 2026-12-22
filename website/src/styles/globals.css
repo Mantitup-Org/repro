@@ -9,20 +9,6 @@
 @custom-variant short (@media (min-width: 64rem) and (max-height: 820px));
 
 /*
- * A thin scrollbar that is invisible until the pointer or keyboard focus is
- * in the box. It keeps its space, so nothing moves when it appears.
- */
-@utility scrollbar-subtle {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-
-  &:hover,
-  &:focus-within {
-    scrollbar-color: var(--color-border-strong) transparent;
-  }
-}
-
-/*
  * Design tokens. Tailwind's default colors, type scale, weights, radii and
  * shadows are removed, so only these exist: a white page, ink text, one
  * yellow-orange accent, borders instead of shadows, and pill-shaped
