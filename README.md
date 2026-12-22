@@ -1,14 +1,113 @@
+<div align="center">
+
+<img src="website/src/app/icon.svg" alt="" width="72" height="72">
+
 # Repro
 
-**Goal** · Give a maintainer a small example they can run to see the same bug you saw.
+**Turn a big bug into a tiny reproduction.**
 
-Point Repro at a JavaScript or TypeScript project and choose one failure: a compiler error, an uncaught error, a failing test or a failing build. While that failure stays the same, Repro removes files, code and dependencies, replaces function bodies with stubs and moves what is left into a single file. You get a new folder that has already been checked in a clean directory. Your project is never modified.
+Repro shrinks a JavaScript or TypeScript project to the few lines that still show your bug,<br>
+checks the result in a clean folder and hands you a folder a maintainer can run in seconds.
+
+[![CI](https://github.com/Mantitup-Org/repro/actions/workflows/ci.yml/badge.svg)](https://github.com/Mantitup-Org/repro/actions/workflows/ci.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f5a100)](LICENSE)
+[![Written in Rust](https://img.shields.io/badge/written%20in-Rust-17171a)](Cargo.toml)
+[![Website](https://img.shields.io/badge/docs-repro.mantitup.tech-f5a100)](https://repro.mantitup.tech)
+
+[**Website**](https://repro.mantitup.tech) · [**Docs**](https://repro.mantitup.tech/docs) · [**Quick start**](#quick-start) · [**How it works**](#how-it-works) · [**Contributing**](CONTRIBUTING.md)
+
+</div>
+
+---
+
+```text
+$ repro scan examples/gallery --all
+✓ TypeScript · tsconfig.json · 1 error
+✓ npm run build · 1 error
+
+2 failures found
+   1. [TypeScript]     src/card.ts(1,10): error TS2724: '"./dates"' has no exported member named 'formatDate'.
+   2. [npm run build]  [MISSING_EXPORT] "formatDate" is not exported by "src/dates.ts"
+
+◆ Keeping TS2724 in src/card.ts
+✓ 4 jobs · compiler kept loaded · each round confirmed by tsc
+✓ Searched 30 candidates in 4.4 s
+✓ Removed 2 dependencies from package.json
+✓ Replayed twice in a clean folder
+
+Before  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━     6 files     59 lines
+After   ━─────────────────────────────     2 files      2 lines   -96.6% lines
+```
+
+Point Repro at a project and choose one failure: a **compiler error**, an **uncaught error**, a **failing test** or a **failing build**. While that failure stays exactly the same, Repro removes files, code and dependencies, replaces function bodies with stubs and moves what is left into a single file. You get a new folder that has already been checked in a clean directory. **Your project is never modified.**
+
+## Contents
+
+- [Why Repro](#why-repro)
+- [Results](#results)
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Use it on your project](#use-it-on-your-project)
+- [How it works](#how-it-works)
+- [Safety and privacy](#safety-and-privacy)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Why Repro
+
+A small example only helps if it fails the way your project does. Repro never writes new code: it takes yours away until only the failure is left, and proves it at every step.
+
+| | Written from scratch | Reduced by Repro |
+| --- | --- | --- |
+| **The code** | New code that looks like your bug | Your own code, minus what the bug does not need |
+| **The failure** | May fail differently, or not at all | The same error code, file and message at every step |
+| **Checked** | By eye, if at all | Replayed twice in a clean folder |
+| **Run it again** | Different every time you ask | The same project gives the same result |
+| **Your code** | Often pasted into an online service | Stays on your computer |
+
+Repro is not an AI, and it works well with one: an assistant given 30 lines has far less to guess than one given the whole project.
+
+## Results
+
+Every example in [examples/](examples) has one bug. These are the numbers from running Repro on them, on Windows with Node.js 24.
+
+<table>
+  <tr>
+    <td align="center"><b>81%</b><br><sub>fewer lines<br>584 → 112 across 5 examples</sub></td>
+    <td align="center"><b>38 → 8</b><br><sub>files left<br>most bugs end in one file</sub></td>
+    <td align="center"><b>8</b><br><sub>dependencies removed<br>from package.json</sub></td>
+    <td align="center"><b>11–100 s</b><br><sub>per bug<br>builds and tests take longest</sub></td>
+  </tr>
+</table>
+
+| Example | Failure | Before | After | Time |
+| --- | --- | --- | --- | --- |
+| [storefront](examples/storefront/src) | TypeScript error in a React app | 13 files · 240 lines | **1 file · 30 lines** | ~25 s |
+| [shop](examples/shop/src) | TypeScript error | 4 files · 55 lines | **1 file · 18 lines** | ~11 s |
+| [orders](examples/orders/src) | Uncaught error in Node.js | 7 files · 97 lines | **1 file · 20 lines** | ~12 s |
+| [pricing](examples/pricing) | Failing Vitest test | 7 files · 122 lines | **1 file · 32 lines** | ~75 s |
+| [gallery](examples/gallery/src) | Failing Vite build | 7 files · 70 lines | **4 files · 12 lines** | ~100 s |
+
+Times are wall-clock and rounded, for the whole reduction. Repro was also tried on a small Next.js 16.5 app whose page imported a function that did not exist. With `--build "npx next build --webpack"` it went from 5 files and 50 lines to 3 files and 2 lines, and removed React, React DOM and `clsx` from the dependencies. Each Next.js build took about 25 seconds, so the search took about 7 minutes.
+
+## Install
+
+You need **Node.js** on your path, and **Rust 1.85 or later** with Cargo to build Repro. Repro uses no third-party Rust crates.
+
+```sh
+cargo install --git https://github.com/Mantitup-Org/repro --locked
+repro --help
+```
+
+To run it from a clone instead, use `cargo run --quiet --` followed by the same arguments, as the examples below do.
 
 ## Quick start
 
-You need Rust with Cargo, and Node.js on your path. Repro uses no third-party Rust crates. The example project installs its own TypeScript compiler.
+The example project installs its own TypeScript compiler.
 
-```powershell
+```sh
+git clone https://github.com/Mantitup-Org/repro.git
+cd repro
 npm ci --ignore-scripts --prefix examples/shop
 cargo run --quiet -- reduce examples/shop --diagnostic TS2322 --out ../shop-repro
 ```
@@ -21,7 +120,7 @@ The output folder holds the remaining source, the original configuration, the ma
 
 If you don't know which failure to reduce, let Repro look first.
 
-```powershell
+```sh
 cargo run --quiet -- scan examples/gallery
 ```
 
@@ -43,14 +142,14 @@ On the gallery example it found two failures, a TypeScript error and the Vite bu
 
 [The storefront](examples/storefront/src) is a small React app made with Vite. It runs in the browser, but a formatted price is passed to a component that expects a number.
 
-```powershell
+```sh
 npm ci --ignore-scripts --prefix examples/storefront
 npm run dev --prefix examples/storefront
 ```
 
 Open the address that Vite prints to see the app. Press `Ctrl+C` to stop it, then reduce the error.
 
-```powershell
+```sh
 cargo run --quiet -- reduce examples/storefront --project tsconfig.app.json --diagnostic TS2322 --out ../storefront-repro
 ```
 
@@ -58,21 +157,15 @@ Repro reduced it from **13 files to 1** and from **240 lines to 30** in about 25
 
 ### Other kinds of failure
 
-Each example has one bug. The times are from Windows with Node.js 24.
+The orders example needs no packages. For the others, run `npm ci --ignore-scripts --prefix examples/<name>` first.
 
-| Failure | Example | Command | Result |
-| --- | --- | --- | --- |
-| Uncaught error | [orders](examples/orders/src), plain Node.js | `--run "node src/index.js"` | 7 files and 97 lines to 1 file and 20 lines, in about 12 seconds |
-| Failing Vitest test | [pricing](examples/pricing) | `--test "discount code"` | 7 files and 122 lines to 1 file and 32 lines, in about 75 seconds. `typescript` was removed from the dependencies. |
-| Failing Vite build | [gallery](examples/gallery/src) | `--build "npx vite build"` | 7 files and 70 lines to 4 files and 12 lines, in about 100 seconds. `nanoid` and `typescript` were removed. |
-
-Repro was also tried on a small Next.js 16.5 app whose page imported a function that did not exist. With `--build "npx next build --webpack"` it went from 5 files and 50 lines to 3 files and 2 lines, and removed React, React DOM and `clsx` from the dependencies. Each Next.js build took about 25 seconds, so the search took about 7 minutes.
-
-The orders example needs no packages. For the others, run `npm ci --ignore-scripts --prefix examples/<name>` first. For example:
-
-```powershell
+```sh
 cargo run --quiet -- reduce examples/orders --run "node src/index.js" --out ../orders-repro
+cargo run --quiet -- reduce examples/pricing --test "discount code" --out ../pricing-repro
+cargo run --quiet -- reduce examples/gallery --build "npx vite build" --out ../gallery-repro
 ```
+
+`typescript` was removed from the pricing example's dependencies, and `nanoid` and `typescript` from the gallery's.
 
 ## Use it on your project
 
@@ -94,15 +187,18 @@ With `reduce`, choose exactly one failure:
 
 Repro shows the matching failures and asks you to choose one with `--pick` when the choice is unclear. Commands run in the system shell (`cmd` on Windows, `sh` elsewhere), from the top of a copy of the project.
 
-| Option | Purpose |
+<details>
+<summary><b>All options</b></summary>
+
+<br>
+
+| Option for `reduce` | Purpose |
 | --- | --- |
 | `--out <folder>` | A new or empty folder outside the project. |
 | `--pick <number>` | Choose one of several matching failures. Repro prints the numbered list. |
 | `--project <file>` | The TypeScript configuration file. Vite projects usually need `tsconfig.app.json`. |
 
-These options work with both `scan` and `reduce`:
-
-| Option | Purpose |
+| Option for both | Purpose |
 | --- | --- |
 | `--install` | Verify with a fresh `npm ci --ignore-scripts`. This uses the network and needs an npm lockfile. |
 | `--keep-dependencies` | Leave `package.json` and the lockfile as they are. |
@@ -111,15 +207,17 @@ These options work with both `scan` and `reduce`:
 | `--timeout <seconds>` | The longest a single check may take. The default is 60. Raise it for slow builds. |
 | `--jobs <number>` | How many candidates to check at once, each in its own copy of the project. The default is half the processor cores, at most 4. |
 
+</details>
+
 In a terminal, Repro shows its progress on one line and ends with a summary: the size before and after, the failure and the files that remain. Set `NO_COLOR=1` to turn colors off, or `CLICOLOR_FORCE=1` to keep them in a log. Scripts can read the output folder from standard output.
 
 Without `--install`, the clean check reuses the packages already installed in your project. The exported README says which check was used. If the check fails, the folder is still written, its README says **UNVERIFIED** and the command exits with code `1`.
 
 ### With an AI agent
 
-Coding agents such as Claude Code, Cursor and Codex can run Repro for you. [agents/](agents) has a skill that tells them when to use it, which commands to run and how to read the result, with steps to install it.
+Coding agents such as Claude Code, Cursor and Codex can run Repro for you. [agents/](agents) has a skill that tells them when to use it, which commands to run and how to read the result, with steps to install it. The website has [a prompt to copy](https://repro.mantitup.tech/docs/ai-agents).
 
-## How Repro decides what to keep
+## How it works
 
 1. **Capture the failure.** The check runs twice on a copy of the project, and both runs must agree. For a test, only the chosen test runs from then on.
 2. **Propose a smaller version.** Repro starts with the file where the failure is reported, or the file the command runs, and moves outward through its imports. In each file it tries four kinds of change, in this order:
@@ -131,13 +229,13 @@ Coding agents such as Claude Code, Cursor and Codex can run Repro for you. [agen
    When a file stops importing something, Repro tries removing every file the failure no longer reaches in one step. Then it tries removing each remaining file, and putting the remaining code into one file. It repeats this until nothing changes.
 3. **Check the candidate.** The same check runs on the smaller project.
 
-| Check result | Decision |
-| --- | --- |
-| The same failure. Line numbers and folders may differ. | Keep the change |
-| The failure is gone | Undo the change |
-| A failure appears that the original did not have, such as a missing import | Undo the change. Builds are the exception, because most build tools stop at the first error. |
-| The check crashes, times out or prints too much | Undo the change and report it |
-| Node cannot start | Stop and report the problem |
+   | Check result | Decision |
+   | --- | --- |
+   | The same failure. Line numbers and folders may differ. | Keep the change |
+   | The failure is gone | Undo the change |
+   | A failure appears that the original did not have, such as a missing import | Undo the change. Builds are the exception, because most build tools stop at the first error. |
+   | The check crashes, times out or prints too much | Undo the change and report it |
+   | Node cannot start | Stop and report the problem |
 
 4. **Remove dependencies.** Once the code is small, Repro tries removing each dependency from `package.json`. Each copy then sees only the installed packages the smaller manifest needs, including what those packages use. An npm lockfile is pruned to match. Projects that use pnpm, Yarn or Bun keep their dependencies, because Repro cannot update those lockfiles yet. The package that runs the check, such as `typescript` or `vitest`, always stays.
 
@@ -147,7 +245,10 @@ Repro reads code with the TypeScript parser installed in the project. Without on
 
 For TypeScript errors, Repro turns off `noUnusedLocals` and `noUnusedParameters` while it works, because every useful deletion leaves something unused. The command in the exported README does the same. Both stay on if the error you chose is about unused code.
 
-### Speed
+<details>
+<summary><b>Speed: why most reductions take seconds</b></summary>
+
+<br>
 
 Most of the time goes into checks, so Repro saves them in three ways.
 
@@ -155,7 +256,12 @@ Most of the time goes into checks, so Repro saves them in three ways.
 - **Several checks at once.** With `--jobs`, candidates are checked side by side in separate copies. Repro still uses the first one that works, in the order it would have tried them, so the result is the same as with `--jobs 1`.
 - **Tools that stay loaded.** Starting `tsc` with TypeScript 5, or Vitest, takes about a second. Repro keeps one per copy in memory instead. A loaded TypeScript compiler checks an unchanged library in milliseconds, and a loaded Vitest runs one test again in about a quarter of a second. A loaded tool is used only if its report on the original project matches a fresh run exactly. At the end of each round, a fresh run checks the result. If they ever disagree, Repro goes back to the last confirmed result and continues with fresh runs alone. On the pricing example this cut the time from 3 minutes 11 seconds to 1 minute 13 seconds.
 
-### Current limits
+</details>
+
+<details>
+<summary><b>Current limits</b></summary>
+
+<br>
 
 - Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions, so a call and its declaration lose a parameter only if one step removes both.
 - Uncaught errors are read from Node.js output. Errors in a browser are not supported.
@@ -166,9 +272,32 @@ Most of the time goes into checks, so Repro saves them in three ways.
 - Every source file must be inside the project folder.
 - Windows is tested. The Linux and macOS code has been compiled but not run.
 
+</details>
+
+<details>
+<summary><b>The bundled demo</b></summary>
+
+<br>
+
+`cargo run --quiet -- demo` shows the algorithm on its own. It reduces [a short JavaScript program](examples/checkout.cjs) from **15 lines to 5** in 64 trials, while Node.js keeps reporting the same `TypeError` from the same function.
+
+```js
+const cart = { total: 25, items: ["tea"] };
+function formatCoupon(order) {
+  const code = order.coupon.code;
+}
+console.log(formatCoupon(cart));
+```
+
+To see the first check at work, add `coupon: { code: "SAVE" }` to the cart in the original and run the demo again. Repro stops before it deletes anything because the error has gone away.
+
+</details>
+
 ## Safety and privacy
 
-- **`--run`, `--test` and `--build` run the project's code and scripts with your permissions**, many times. Use them only on code you trust, or inside a separate sandbox. `--diagnostic` only type-checks your code, but it does run the compiler installed in the project.
+> [!WARNING]
+> **`--run`, `--test` and `--build` run the project's code and scripts with your permissions**, many times. Use them only on code you trust, or inside a separate sandbox. `--diagnostic` only type-checks your code, but it does run the compiler installed in the project.
+
 - Repro works on a temporary copy. Installed packages are linked into it one by one, so caches and build output cannot reach your project.
 - For TypeScript errors, only files the compiler reads are copied, plus configuration, manifests and lockfiles. In the other modes, the whole project is copied except installed packages, build output such as `dist` and `.next`, links and files larger than 4 MiB. Files with names such as `.env` or `credentials.json` are always left out. Links that lead outside the project are rejected.
 - Child processes receive a short list of environment variables. Add more with `--env`. They are stopped, along with anything they started, when a limit is reached.
@@ -176,18 +305,19 @@ Most of the time goes into checks, so Repro saves them in three ways.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) first: every change gets its own branch, named after what it fixes or adds, and reaches `main` through a pull request. These are the checks it must pass:
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: every change gets its own branch, named after what it fixes or adds, such as `fix/merge-drops-default-export`, and reaches `main` through a pull request. These are the checks it must pass:
 
-```powershell
-cargo test                        # fast tests, no npm packages needed
-npm ci --ignore-scripts --prefix examples/shop
-npm ci --ignore-scripts --prefix examples/storefront
-npm ci --ignore-scripts --prefix examples/pricing
-npm ci --ignore-scripts --prefix examples/gallery
-cargo test -- --include-ignored   # also runs the real compiler, Vitest and Vite
+```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
+cargo test                        # fast tests, no npm packages needed
+cargo test -- --include-ignored   # also the real compiler, Vitest and Vite, after npm ci in the examples
 ```
+
+<details>
+<summary><b>Where things are</b></summary>
+
+<br>
 
 Each folder has one job and its unit tests sit beside the code.
 
@@ -204,24 +334,12 @@ Each folder has one job and its unit tests sit beside the code.
 | [src/cli/](src/cli) | Reads arguments and connects the parts. Each command has its own file. |
 | [src/cli/ui/](src/cli/ui) | Colors, the logo, sections, bars and the progress line. |
 | [tests/](tests) | Runs the finished program from the outside. `reduce.rs` covers TypeScript errors, `modes.rs` the other failures and `scan.rs` the scan. |
-
-The documentation website lives in [website/](website). It uses Next.js, Tailwind CSS and MDX, and its [README](website/README.md) explains how to run it and add a page.
+| [website/](website) | The website and docs, in Next.js, Tailwind CSS and MDX. Its [README](website/README.md) explains how to run it and add a page. |
+| [agents/](agents) | The skill that teaches AI coding agents to use Repro. |
 
 Some common changes are small. A new package manager needs an entry in [package_manager.rs](src/project/package_manager.rs). A new test runner needs a case in [test_runner.rs](src/oracle/test_runner.rs), and a new kind of check for `scan` a case in [detect.rs](src/oracle/detect.rs). A new kind of failure needs a file in `src/oracle`, a case in its `Kind` and an option in [args.rs](src/cli/args.rs).
 
-### The bundled demo
-
-`cargo run --quiet -- demo` shows the algorithm on its own. It reduces [a short JavaScript program](examples/checkout.cjs) from **15 lines to 5** in 64 trials, while Node.js keeps reporting the same `TypeError` from the same function.
-
-```js
-const cart = { total: 25, items: ["tea"] };
-function formatCoupon(order) {
-  const code = order.coupon.code;
-}
-console.log(formatCoupon(cart));
-```
-
-To see the first check at work, add `coupon: { code: "SAVE" }` to the cart in the original and run the demo again. Repro stops before it deletes anything because the error has gone away.
+</details>
 
 ## Background
 
@@ -236,3 +354,8 @@ Code published before Repro moved to the AGPL was released under the MIT License
 The license covers the code, not the name. You are welcome to fork Repro, but a modified version must use another name and logo. [TRADEMARKS.md](TRADEMARKS.md) explains what is allowed.
 
 For a license to use Repro in a closed-source product, open an issue to contact Mantitup.
+
+<div align="center">
+<br>
+<sub>Made by <a href="https://github.com/Mantitup-Org">Mantitup</a> and the Repro contributors.</sub>
+</div>

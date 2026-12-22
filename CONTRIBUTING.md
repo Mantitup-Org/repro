@@ -111,7 +111,7 @@ A pull request is ready for review when:
 - the description says what changed and why, and links the issue it closes, with `Closes #42`
 - the docs say the same as the code. A change to an option, an exit code or the output also updates the README, the page in `website/src/content/docs` and the agent skill in `agents/skills/repro/SKILL.md`
 
-A maintainer reviews it. When it is approved and the checks pass, it is squash-merged into `main` and the branch is deleted.
+A maintainer reviews it. When it is approved and the checks pass, it is squash-merged into `main`. The branch is kept, so its commits stay available. Don't reuse a merged branch: start follow-up work on a new branch from `main`, because a squash merge leaves the old branch's commits out of `main` and they would show up again in the next pull request.
 
 ## Where things are
 
