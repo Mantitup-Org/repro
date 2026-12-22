@@ -82,7 +82,7 @@ export function Process() {
       </Container>
 
       <div ref={track} className="relative h-[400vh]">
-        <div className="sticky top-[4.25rem] flex h-[calc(100svh-4.25rem)] flex-col justify-center overflow-hidden">
+        <div className="sticky top-(--header-height) flex h-[calc(100svh-var(--header-height))] flex-col justify-center overflow-hidden">
           <Container className="w-full">
             <div aria-hidden>
               <ol className="grid grid-cols-4 gap-3 sm:gap-6">
