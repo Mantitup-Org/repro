@@ -10,6 +10,10 @@ export const installPage = {
     title: "Install",
     description: "Install Repro with Cargo or build it from source. An npm package is planned.",
   },
+  npm: {
+    title: "Coming soon to npm",
+    body: "We are publishing Repro to npm soon. Then you can install it with npm and run it without installing Rust on your computer. Until then, install it with Cargo as shown below.",
+  },
   available: "Available",
   planned: "Coming soon",
   check: {

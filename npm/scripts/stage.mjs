@@ -34,7 +34,7 @@ import {
 } from "./shared.mjs";
 
 const MARKER = ".repro-npm-stage";
-const LICENSES = ["LICENSE-MIT", "LICENSE-APACHE"];
+const LICENSES = ["LICENSE", "NOTICE"];
 
 const options = parseArgs(process.argv.slice(2), ["allow-missing"]);
 if (!options.artifacts) {
@@ -125,7 +125,7 @@ function stageMain(included) {
   writeJson(join(dir, "package.json"), {
     ...mainPackage,
     version,
-    // npm only adds a file named LICENSE by itself, so these are listed.
+    // npm adds LICENSE by itself but not NOTICE, so both are listed.
     files: [...mainPackage.files, ...LICENSES],
     optionalDependencies: Object.fromEntries(included.map((platform) => [packageName(platform), version])),
   });

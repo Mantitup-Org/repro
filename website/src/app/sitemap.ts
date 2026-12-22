@@ -4,6 +4,9 @@ import { site } from "@/config/site";
 import { allItems, hrefFor } from "@/lib/content";
 import { docsCollection, guidesCollection } from "@/lib/collections";
 
+/** Written once at build time, as the static export requires. */
+export const dynamic = "force-static";
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const pages = ["/", "/install", "/docs", "/guides"];
   for (const collection of [docsCollection, guidesCollection]) {

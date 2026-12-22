@@ -123,4 +123,14 @@ Do not open a public issue for a security problem, such as a way to make Repro r
 
 ## License
 
-Repro is licensed under the MIT License or the Apache License 2.0, at your choice. Unless you state otherwise, any contribution you submit for inclusion in Repro is licensed under both, as defined in the Apache License 2.0, without additional terms or conditions.
+Repro is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+
+By submitting a contribution, you agree that:
+
+- you wrote it, or you have the right to submit it
+- it is licensed under the AGPL-3.0-only, like the rest of Repro
+- Mantitup may also license your contribution under other terms, including commercial licenses, so that Repro can be offered to companies that cannot use the AGPL
+
+You keep the copyright in your work.
+
+The name "Repro" and its logo are covered by [TRADEMARKS.md](TRADEMARKS.md), not by the license.

@@ -35,7 +35,11 @@ Options for both:
   --env <name>            Pass this environment variable to commands (repeatable)
   --time-limit <seconds>  Stop searching and keep the best result [600]
   --timeout <seconds>     Longest single check [60]
-  --jobs <number>         Candidates to try at once [half the CPU cores, up to 4]";
+  --jobs <number>         Candidates to try at once [half the CPU cores, up to 4]
+
+Repro is free software under the GNU AGPL v3.0, and comes with no warranty.
+Copyright (c) 2026 Mantitup and the Repro contributors.
+Source code: https://github.com/Mantitup-Org/repro";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
