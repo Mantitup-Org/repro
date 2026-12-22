@@ -1,0 +1,10 @@
+# Runs before a merge creates a commit. See "Git hooks" in CONTRIBUTING.md.
+
+# Nobody merges into main on their own computer. Pull requests do that on GitHub.
+if [ "$(git symbolic-ref --short -q HEAD || true)" = "main" ]; then
+  echo "✗ You are merging into main. Changes reach main only through a pull request."
+  echo ""
+  echo "  Stop this merge with: git merge --abort"
+  echo "  To update main from GitHub, use: git pull"
+  exit 1
+fi

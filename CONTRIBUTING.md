@@ -38,7 +38,15 @@ Keep a branch to one change. Two fixes are two branches and two pull requests, e
    git remote add upstream https://github.com/Mantitup-Org/repro.git
    ```
 
-2. **Start from an up-to-date `main`.**
+2. **Turn on the Git hooks**, once per clone. This needs Node.js. From the top of the repository:
+
+   ```sh
+   npm install
+   ```
+
+   See [Git hooks](#git-hooks) for what they check.
+
+3. **Start from an up-to-date `main`.**
 
    ```sh
    git switch main
@@ -46,17 +54,40 @@ Keep a branch to one change. Two fixes are two branches and two pull requests, e
    git switch -c fix/merge-drops-default-export
    ```
 
-3. **Make the change, with a test.** A bug fix comes with a test that fails without it. Unit tests sit beside the code; tests that run the finished program are in `tests/`.
+4. **Make the change, with a test.** A bug fix comes with a test that fails without it. Unit tests sit beside the code; tests that run the finished program are in `tests/`.
 
-4. **Run the checks** below until they pass.
+5. **Run the checks** below until they pass.
 
-5. **Push your branch and open a pull request** against `main`.
+6. **Push your branch and open a pull request** against `main`.
 
    ```sh
    git push -u origin fix/merge-drops-default-export
    ```
 
-6. **Keep it current.** If `main` moves on, update your branch with `git pull --rebase upstream main` and push again with `git push --force-with-lease`. Don't merge `main` into your branch.
+7. **Keep it current.** If `main` moves on, update your branch with `git pull --rebase upstream main` and push again with `git push --force-with-lease`. Don't merge `main` into your branch.
+
+## Git hooks
+
+`npm install` at the top of the repository sets up [Husky](https://typicode.github.io/husky/) hooks in `.husky/`. They stop the common mistakes before they reach GitHub:
+
+| When | The hook refuses |
+| --- | --- |
+| `git commit` | A commit on `main` |
+| `git commit` | Files that still contain conflict markers: `<<<<<<<`, `=======` or `>>>>>>>` |
+| `git merge` | A merge into `main` |
+| `git push` | A push to `main`, including deleting or force-pushing it |
+| `git push` | A branch whose name does not follow [One branch per change](#one-branch-per-change) |
+| `git push` | A branch that conflicts with the latest `main` |
+
+The last check fetches `main`, from `upstream` when you have one, and tries the merge without touching your files. If it finds conflicts, it lists the files and the commands to fix them: rebase onto `main`, resolve each file, then push with `git push --force-with-lease`. If the branch's pull request was already squash-merged, start a new branch from `main` instead of rebasing the old one.
+
+`npm install` also sets three Git settings for this clone only:
+
+- `pull.ff only`: `git pull` never makes a merge commit. When your branch and the remote have both moved, it stops so you can rebase instead.
+- `merge.conflictStyle zdiff3`: conflicts also show the original lines, which makes them easier to resolve.
+- `fetch.prune true`: branches deleted on GitHub disappear from your list.
+
+The conflict check needs Git 2.38 or later; with an older Git it is skipped with a warning. The hooks are a convenience on your machine; the rules on GitHub enforce the same things for everyone. `HUSKY=0` turns the hooks off for one command, and `git commit --no-verify` or `git push --no-verify` skips them, but only do that when you have a reason to.
 
 ## Checks
 
