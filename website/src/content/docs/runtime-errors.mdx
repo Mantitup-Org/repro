@@ -1,0 +1,40 @@
+```sh
+repro reduce ./my-app --run "node src/index.js" --out ../my-app-repro
+```
+
+`--run` keeps an uncaught error from a command. A candidate counts as the same failure when Node.js prints the same error message, thrown by a function with the same name. File paths and line numbers may change.
+
+The command runs in the system shell, `cmd` on Windows and `sh` elsewhere, from the top of a copy of the project. It can be anything that ends up running Node.js, such as `node src/index.js`, `npx tsx src/main.ts` or `npm run seed`.
+
+## Example
+
+The [orders example](https://github.com/Mantitup-Org/repro/tree/main/examples/orders) is plain Node.js with no packages. It crashes in `discountFor`:
+
+```text
+TypeError: Cannot read properties of undefined (reading 'code')
+    at discountFor (src/discounts.js:11:29)
+    at totals (src/totals.js:15:20)
+    at line (src/report.js:5:31)
+```
+
+```sh
+repro reduce examples/orders --run "node src/index.js" --out ../orders-repro
+```
+
+Repro reduced it from **7 files and 97 lines to 1 file and 20 lines** in about 12 seconds.
+
+## With scan
+
+`scan` never starts a command on its own, because a `start` or `dev` script usually runs a server that never stops. Name the commands to try:
+
+```sh
+repro scan ./my-app --run "node src/index.js" --run "node scripts/import.js"
+```
+
+<Callout type="warning" title="This runs your code">
+  `--run` runs the project's code with your permissions, many times. Use it only on code you trust, or inside a sandbox. See [Safety and privacy](/docs/safety).
+</Callout>
+
+<Callout type="note">
+  Only errors printed by Node.js are read. Errors that happen in a browser are not supported yet.
+</Callout>

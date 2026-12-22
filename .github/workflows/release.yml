@@ -1,0 +1,119 @@
+# Builds Repro for every platform in npm/repro/platforms.json and publishes
+# the npm packages.
+#
+# Release: set the version in Cargo.toml, commit, then push a tag such as
+# v0.1.0. Running the workflow by hand builds everything and does a dry run,
+# unless "publish" is ticked.
+#
+# Needs an NPM_TOKEN secret: an npm automation token that may publish the
+# @mantitup packages.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to npm (otherwise a dry run)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: node npm/scripts/plan.mjs
+
+  build:
+    name: build ${{ matrix.os }}-${{ matrix.cpu }}
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install musl
+        if: contains(matrix.target, 'linux-musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Collect the program
+        shell: bash
+        run: |
+          name=repro
+          if [ "${{ matrix.os }}" = "win32" ]; then name=repro.exe; fi
+          mkdir -p "dist/${{ matrix.artifact }}"
+          cp "target/${{ matrix.target }}/release/$name" "dist/${{ matrix.artifact }}/$name"
+
+      - name: Check it runs
+        if: matrix.runsOnRunner
+        shell: bash
+        run: |
+          name=repro
+          if [ "${{ matrix.os }}" = "win32" ]; then name=repro.exe; fi
+          version="$("dist/${{ matrix.artifact }}/$name" --version)"
+          echo "$version"
+          test "$version" = "repro ${{ needs.plan.outputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # For npm provenance.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: repro-*
+          path: artifacts
+
+      - name: Stage the packages
+        run: node npm/scripts/stage.mjs --artifacts artifacts --out npm/dist
+
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node npm/scripts/publish.mjs --dir npm/dist --dry-run
+          else
+            node npm/scripts/publish.mjs --dir npm/dist
+          fi

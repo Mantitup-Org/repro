@@ -1,0 +1,37 @@
+```sh
+repro reduce ./my-app --test "discount code" --out ../my-app-repro
+```
+
+`--test` keeps one failing Vitest or Jest test. Give its name, or part of it. A candidate counts as the same failure when the same test fails with the same message. After the first check, only that test runs.
+
+If the text matches more than one failing test, Repro lists them and asks you to choose with `--pick`.
+
+## Vitest and Jest
+
+Repro finds the test runner in the project's dependencies.
+
+- **Vitest** stays loaded between checks, so running the test again takes about a quarter of a second. See [Speed](/docs/speed).
+- **Jest** starts again for every check, so reductions take longer.
+
+## Example
+
+The [pricing example](https://github.com/Mantitup-Org/repro/tree/main/examples/pricing) has five tests. One of them fails:
+
+```text
+FAIL  tests/cart.test.ts > cart totals > applies a discount code
+AssertionError: expected 239 to be 240 // Object.is equality
+```
+
+```sh
+repro reduce examples/pricing --test "discount code" --out ../pricing-repro
+```
+
+Repro reduced it from **7 files and 122 lines to 1 file and 32 lines** in about 75 seconds, and removed `typescript` from the dependencies. Keeping Vitest loaded cut the time from 3 minutes 11 seconds to 1 minute 13 seconds.
+
+## Bugs without an error
+
+A bug that shows no error, such as a wrong total, cannot be kept as it is. Write a test that fails because of it, then reduce that test.
+
+<Callout type="warning" title="This runs your code">
+  Tests run the project's code with your permissions, many times. See [Safety and privacy](/docs/safety).
+</Callout>

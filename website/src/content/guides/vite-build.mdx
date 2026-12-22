@@ -1,0 +1,47 @@
+The gallery example builds with Vite. One file imports a function that does not exist, so the production build stops. In this guide you reduce the build error and see why some files stay.
+
+## 1. See the error
+
+```sh
+npm ci --ignore-scripts --prefix examples/gallery
+npm run build --prefix examples/gallery
+```
+
+```text
+[MISSING_EXPORT] "formatDate" is not exported by "src/dates.ts".
+```
+
+## 2. Reduce it
+
+```sh
+repro reduce examples/gallery --build "npx vite build" --out ../gallery-repro
+```
+
+Or let `scan` find it, together with the TypeScript error behind the same mistake:
+
+```sh
+repro scan examples/gallery --all
+```
+
+## 3. Read the result
+
+The build went from **7 files and 70 lines to 4 files and 12 lines**, and `nanoid` and `typescript` were removed.
+
+```text
+src/card.ts    10 lines
+index.html      1 line
+src/main.ts     1 line
+src/dates.ts    0 lines
+```
+
+More files stay than for a type error, because the build needs a path to the bad import. `index.html` loads `main.ts`, which imports `card.ts`, which imports from `dates.ts`. Remove any step and Vite never reaches the error.
+
+`dates.ts` is empty, and that is the bug: `formatDate` is not exported from it.
+
+## Slow builds
+
+Each candidate runs a full build. If one build takes longer than a minute, raise `--timeout`. If the search needs more than ten minutes, raise `--time-limit`.
+
+```sh
+repro reduce ./my-app --build "npm run build" --timeout 180 --time-limit 1800 --out ../my-app-repro
+```

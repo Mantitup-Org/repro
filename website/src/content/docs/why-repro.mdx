@@ -1,0 +1,40 @@
+A maintainer can only fix a bug they can run. The usual way to give them one is a small example written from scratch, by hand or, more and more often, by asking an AI assistant. Repro takes the other route: it never writes new code. It takes your project away, piece by piece, until only the failure is left.
+
+## The trouble with a rewritten example
+
+An example written from scratch is new code that looks like your bug. Often that is enough. But it can also:
+
+- fail with a different error, in a different place, for a different reason
+- not fail at all, because the detail that mattered was left out
+- fail only on the machine it was written on, because of a package version or a setting nobody copied
+
+A maintainer who runs it and sees a different failure has to start again, and the report loses their trust.
+
+## What Repro promises
+
+Repro starts from your real project and only removes or stubs what is there. A change stays only if the failure is still the same one:
+
+- **The same failure.** For a TypeScript error, that is the same error code, file and message. For a test, the same test with the same failure message. Repro checks after every change.
+- **Checked in a clean folder.** The result is replayed twice in a new directory before you see it. If that fails, its README says `UNVERIFIED`.
+- **The same result every time.** The same project gives the same reduction, so it fits bug templates and CI.
+- **Nothing leaves your computer.** Repro runs locally and uploads nothing. See [Safety and privacy](/docs/safety).
+- **Fast and free.** A reduction runs hundreds of checks. On the examples in the repository it takes 11 to 100 seconds.
+
+<Callout type="note" title="It only keeps what fails">
+  Everything in the result comes from your project. If a line is there, the failure needed it.
+</Callout>
+
+## When to use something else
+
+Repro needs a failure it can detect, such as an error, a failing test or a failing build. It is not the right tool when:
+
+- you want the bug explained or fixed: Repro makes it small, a person or an assistant fixes it
+- the program runs but gives a wrong answer, with no error to keep
+- the failure comes and goes between runs. Repro checks the failure twice first and stops if the runs disagree
+- the project is not JavaScript or TypeScript
+
+See [Limits](/docs/limits) for the full list.
+
+## Repro and AI assistants
+
+Repro is not an AI, and it is not competing with one. Assistants work far better on 30 lines than on a whole project: there is less to read, less to guess and less to get wrong. Reduce the bug first, then hand the folder to a maintainer, an assistant, or both.

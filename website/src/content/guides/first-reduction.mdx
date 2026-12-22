@@ -1,0 +1,98 @@
+In this guide you reduce a TypeScript error in the shop example, a small project of 4 files. It takes about a minute.
+
+## Before you start
+
+You need [Repro installed](/docs/installation), Node.js and a clone of the repository:
+
+```sh
+git clone https://github.com/Mantitup-Org/repro.git
+cd repro
+```
+
+## 1. Install the example's packages
+
+Repro uses the tools the project has installed, here TypeScript 5.9.3.
+
+```sh
+npm ci --ignore-scripts --prefix examples/shop
+```
+
+## 2. See the error
+
+```sh
+cd examples/shop
+npx tsc --noEmit --pretty false
+cd ../..
+```
+
+```text
+src/cart.ts(22,11): error TS2322: Type 'string' is not assignable to type 'number'.
+```
+
+## 3. Reduce it
+
+Name the error code and a folder for the result. The folder must be new or empty, and outside the project.
+
+```sh
+repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro
+```
+
+Repro checks the error twice, then removes code while the same error stays. In a terminal you see one progress line, then a summary. The project went from **4 files to 1**, and from **55 lines to 18**, in about 11 seconds.
+
+## 4. Look at the result
+
+```text
+shop-repro/
+  src/cart.ts
+  package.json
+  package-lock.json
+  tsconfig.base.json
+  tsconfig.json
+  README.md
+```
+
+The three files the error did not reach are gone. This is all of `src/cart.ts`:
+
+```ts
+export interface Money {
+}
+
+export function formatMoney(money: Money): string { throw 0; }
+
+export interface CartItem {
+}
+
+export class Cart {
+  private items: CartItem[] = [];
+
+  total(): Money { throw 0; }
+
+  averagePrice(): number {
+    const average: number = formatMoney(this.total());
+    return average / this.items.length;
+  }
+}
+```
+
+Bodies the error does not depend on became `{ throw 0; }`, and the interfaces lost their members. The bug is easy to see now: `formatMoney` returns a string, and the result is stored as a number.
+
+## 5. Check it like a maintainer
+
+The README lists the exact commands, the expected error and the TypeScript version. Run them in the new folder:
+
+```sh
+cd ../shop-repro
+npm ci --ignore-scripts
+npx tsc --noEmit --pretty false --noUnusedLocals false --noUnusedParameters false -p tsconfig.json
+```
+
+You should see the same `TS2322` error.
+
+<Callout type="tip" title="Try scan next">
+  You did not need to know the error code. `repro scan examples/shop` finds it for you.
+</Callout>
+
+## Next
+
+- [Share a reproduction](/guides/share-a-reproduction)
+- [How Repro decides what to keep](/docs/how-it-works)

@@ -1,0 +1,48 @@
+import type { FooterGroup, NavLink } from "@/types/navigation";
+import { site } from "./site";
+
+export const headerLinks: NavLink[] = [
+  { title: "Docs", href: "/docs" },
+  { title: "Guides", href: "/guides" },
+  { title: "Install", href: "/install" },
+];
+
+export const footerGroups: FooterGroup[] = [
+  {
+    title: "Product",
+    links: [
+      { title: "Install", href: "/install" },
+      { title: "Quick start", href: "/docs/quick-start" },
+      { title: "Scan a project", href: "/docs/scan" },
+      { title: "Options", href: "/docs/options" },
+    ],
+  },
+  {
+    title: "Failures",
+    links: [
+      { title: "TypeScript errors", href: "/docs/typescript-errors" },
+      { title: "Runtime errors", href: "/docs/runtime-errors" },
+      { title: "Failing tests", href: "/docs/failing-tests" },
+      { title: "Build failures", href: "/docs/build-failures" },
+    ],
+  },
+  {
+    title: "Learn",
+    links: [
+      { title: "Docs", href: "/docs" },
+      { title: "Guides", href: "/guides" },
+      { title: "How it works", href: "/docs/how-it-works" },
+      { title: "AI agents", href: "/docs/ai-agents" },
+      { title: "Safety", href: "/docs/safety" },
+    ],
+  },
+  {
+    title: "Project",
+    links: [
+      { title: "GitHub", href: site.repository, external: true },
+      { title: "Contributing", href: "/docs/contributing" },
+      { title: "Limits", href: "/docs/limits" },
+      { title: "Speed", href: "/docs/speed" },
+    ],
+  },
+];

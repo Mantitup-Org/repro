@@ -1,0 +1,31 @@
+{
+  "name": "@mantitup/repro",
+  "version": "0.0.0",
+  "description": "Turn a big bug into a tiny reproduction. Repro shrinks a JavaScript or TypeScript project to the few lines that still fail.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mantitup-Org/repro.git"
+  },
+  "bugs": "https://github.com/Mantitup-Org/repro/issues",
+  "keywords": [
+    "reproduction",
+    "minimal reproduction",
+    "bug report",
+    "typescript",
+    "javascript",
+    "delta debugging",
+    "cli"
+  ],
+  "bin": {
+    "repro": "bin/repro.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "platforms.json"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

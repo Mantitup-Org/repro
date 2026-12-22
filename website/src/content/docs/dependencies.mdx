@@ -1,0 +1,41 @@
+A reproduction with 40 packages is slow to install and hard to trust. After the code is small, Repro tries removing each dependency from `package.json`, and keeps the removal if the failure stays the same.
+
+## How it checks
+
+Each copy of the project sees only the installed packages its manifest asks for, including what those packages use. A package that is no longer listed simply is not there, so a candidate that still needs it fails the check and the removal is undone.
+
+An npm lockfile is pruned to match, so `npm ci` installs exactly what is left.
+
+## What always stays
+
+The package that runs the check, such as `typescript`, `vitest` or `jest`, is never removed.
+
+## Results
+
+| Example | Removed |
+| --- | --- |
+| storefront, a type error | `react`, `react-dom`, `vite`, `@types/react`, `@types/node` |
+| gallery, a build error | `nanoid`, `typescript` |
+| pricing, a failing test | `typescript` |
+
+The exported README lists the packages that were removed.
+
+## Package managers
+
+| Lockfile | Dependencies |
+| --- | --- |
+| `package-lock.json` | Removed, and the lockfile is pruned |
+| none | Removed from `package.json` |
+| pnpm, Yarn or Bun | Kept as they are, because Repro cannot update those lockfiles yet |
+
+## Keep them all
+
+To leave `package.json` and the lockfile as they are:
+
+```sh
+repro reduce ./my-app --diagnostic TS2322 --keep-dependencies --out ../my-app-repro
+```
+
+## Prove the lockfile is enough
+
+Without `--install`, the clean check reuses the packages already installed in your project. With it, Repro runs a fresh `npm ci --ignore-scripts` in the clean folder. This uses the network.

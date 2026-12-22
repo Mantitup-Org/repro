@@ -1,0 +1,25 @@
+Repro is young. These are the limits we know about.
+
+## Code
+
+- Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions, so a call and its declaration lose a parameter only if one step removes both.
+- Without a TypeScript parser in the project, regular expressions that contain brackets can make blocks harder to find. The result is still checked, so this costs time, not correctness.
+- Every source file must be inside the project folder.
+
+## Failures
+
+- Uncaught errors are read from Node.js output. Errors in a browser are not supported.
+- Jest starts again for every check, so failing Jest tests take longer to reduce than Vitest tests.
+- Turbopack refuses packages linked from outside the project, so `next build` fails in Repro's copies. Use `npx next build --webpack`.
+- `scan` only finds bugs that make something fail. Wrong output or a broken layout needs a failing test first.
+
+## Projects
+
+- Dependencies are only removed for projects with an npm lockfile or none. pnpm, Yarn and Bun projects keep theirs.
+- `--install` needs an npm lockfile.
+
+## Platforms
+
+Windows is tested. The Linux and macOS code has been compiled but not run.
+
+Found another one? [Open an issue](https://github.com/Mantitup-Org/repro/issues), ideally with a reproduction.

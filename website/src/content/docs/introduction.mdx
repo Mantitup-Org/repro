@@ -1,0 +1,33 @@
+A good bug report has a small example the maintainer can run. Making one by hand means deleting code a little at a time and checking after every change that the bug is still there. Repro does that work for you.
+
+Point Repro at a JavaScript or TypeScript project and choose one failure: a compiler error, an uncaught error, a failing test or a failing build. While that failure stays the same, Repro removes files, code and dependencies, replaces function bodies with stubs and moves what is left into as few files as it can. You get a new folder that has already been checked in a clean directory. Your project is never modified.
+
+```sh
+repro scan ./my-app
+```
+
+## What you get
+
+On the storefront example, a React app built with Vite, a type error went from **13 files and 240 lines to 1 file and 30 lines** in about 25 seconds. React, React DOM, Vite and two type packages were removed from `package.json`, because the error does not need them.
+
+Each reproduction folder holds:
+
+- the source that is left, with the original configuration
+- `package.json` and the lockfile, without the packages the failure does not need
+- a README with the commands to run, the expected failure and the tool versions
+
+## When to use it
+
+- You found a bug in a library or a tool and want to report it.
+- A test fails in a large project and you want to see the smallest code that still fails.
+- A build breaks after an upgrade and the error message does not say why.
+
+<Callout type="note" title="It only keeps what fails">
+  Repro needs a failure it can check: an error code, a crash, a failing test or a build error. A bug that prints nothing, such as wrong output or a broken layout, needs a failing test first.
+</Callout>
+
+## Next steps
+
+- [Install Repro](/docs/installation)
+- [Reduce your first failure](/docs/quick-start)
+- [See how it decides what to keep](/docs/how-it-works)

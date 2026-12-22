@@ -1,0 +1,56 @@
+Coding agents such as Claude Code, Cursor, Codex and GitHub Copilot's agent mode can run Repro for you. Give them the instructions below and ask for a minimal reproduction: the agent finds the failure, reduces it and reads the result back to you.
+
+The agent runs the same program you would. It does not write the example itself, so the result is still your own code, checked twice in a clean folder. Read [Why Repro](/docs/why-repro) for why that matters.
+
+## Copy a prompt
+
+Paste this into the agent's chat, or into its instructions file, such as `AGENTS.md`, `CLAUDE.md` or a rules file. Replace the first line with your bug.
+
+```prompt
+<Describe the bug here.>
+
+Make a minimal reproduction of this bug with Repro, a command-line tool that shrinks a JavaScript or TypeScript project while the same failure keeps happening. Do not write the example yourself.
+
+1. Check that `repro --version` works. If it does not, ask me before installing anything.
+2. Run `repro scan <project>` to list the failures. Then run `repro scan <project> --pick <number> --out <new folder>` for the failure this bug is about. If you already know the failure, use `repro reduce <project>` with `--diagnostic <code>`, `--run <command>`, `--test <name>` or `--build <command>` instead.
+3. Tests, builds and `--run` execute the project's code. Ask me first if you are not sure the code is safe.
+4. Allow up to 10 minutes and do not stop it early.
+5. Read the README.md in the result folder. If its Status line says UNVERIFIED, tell me.
+6. Do not edit the reproduction. Check it for private code, names and URLs, and ask me before posting it anywhere.
+
+Full instructions: https://raw.githubusercontent.com/Mantitup-Org/repro/main/agents/skills/repro/SKILL.md
+```
+
+## Install the skill
+
+The skill is a single Markdown file that covers more than the prompt: every failure flag, exit codes, the result folder, time limits and when not to use Repro. Agents that support skills load it by themselves when a task needs it, so you don't have to paste anything.
+
+For Claude Code, save it in your skills folder.
+
+macOS and Linux:
+
+```sh
+mkdir -p ~/.claude/skills/repro
+curl -fsSL https://raw.githubusercontent.com/Mantitup-Org/repro/main/agents/skills/repro/SKILL.md -o ~/.claude/skills/repro/SKILL.md
+```
+
+Windows:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills\repro" | Out-Null
+Invoke-WebRequest https://raw.githubusercontent.com/Mantitup-Org/repro/main/agents/skills/repro/SKILL.md -OutFile "$HOME\.claude\skills\repro\SKILL.md"
+```
+
+To share it with everyone working on one project, save it in that project's `.claude/skills/repro/` folder instead and commit it.
+
+For other agents, [download SKILL.md](https://raw.githubusercontent.com/Mantitup-Org/repro/main/agents/skills/repro/SKILL.md) and add it to the agent's instructions, or [read it on GitHub](https://github.com/Mantitup-Org/repro/blob/main/agents/skills/repro/SKILL.md).
+
+## What the agent needs
+
+- **A shell.** The agent runs `repro` like any other command, so it needs to be able to run commands on the machine that has the project.
+- **Repro installed.** See [Installation](/docs/installation).
+- **Time.** A reduction takes from a few seconds to a few minutes. Agents with a short command timeout should run it in the background.
+
+<Callout type="note" title="Check before you share">
+  The reproduction is your code. Whether you or an agent made it, read it for private code, names and URLs before it goes into a public issue.
+</Callout>

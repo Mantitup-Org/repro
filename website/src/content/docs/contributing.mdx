@@ -1,0 +1,47 @@
+Repro is open source under the MIT License or the Apache License 2.0, at your choice. Contributions are welcome.
+
+## Build and test
+
+```sh
+cargo test                        # fast tests, no npm packages needed
+npm ci --ignore-scripts --prefix examples/shop
+npm ci --ignore-scripts --prefix examples/storefront
+npm ci --ignore-scripts --prefix examples/pricing
+npm ci --ignore-scripts --prefix examples/gallery
+cargo test -- --include-ignored   # also runs the real compiler, Vitest and Vite
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+```
+
+## Where things are
+
+Each folder has one job, and its unit tests sit beside the code.
+
+| Path | Responsibility |
+| --- | --- |
+| `src/reduce.rs` | The deletion algorithm. It takes a list and a check, and knows nothing about JavaScript. |
+| `src/oracle/` | Runs one kind of check and decides whether a candidate still shows the target. `detect.rs` finds the checks a project has. |
+| `src/typescript/` | Runs the compiler and parses its errors, and outlines files with the project's own parser. |
+| `src/runner/` | Runs a program with a time limit, an output limit and a small environment. |
+| `src/project/` | Decides which files matter, edits `package.json` and npm lockfiles, and manages the temporary copy. |
+| `src/shrink/` | Plans the search: the kinds of change, the import order, merging files and removing dependencies. |
+| `src/export/` | Writes the result, replays it and creates its README. |
+| `src/cli/` | Reads arguments and connects the parts. Each command has its own file. |
+| `tests/` | Runs the finished program from the outside. |
+
+## Common changes
+
+| Change | Where |
+| --- | --- |
+| A new package manager | `src/project/package_manager.rs` |
+| A new test runner | `src/oracle/test_runner.rs` |
+| A new check for `scan` | `src/oracle/detect.rs` |
+| A new kind of failure | a file in `src/oracle`, a case in its `Kind` and an option in `src/cli/args.rs` |
+
+## The website
+
+This site lives in `website/` and uses Next.js, Tailwind CSS and MDX. Every page has an **Edit this page on GitHub** link. To add a page, add an entry to `website/src/config/docs.ts` and an MDX file with the same slug in `website/src/content/docs`.
+
+## License
+
+Unless you state otherwise, any contribution you submit for inclusion in Repro is licensed under both licenses, as defined in the Apache License 2.0, without additional terms or conditions.

@@ -1,0 +1,90 @@
+# Repro website
+
+The site for Repro: a home page, the docs, guides and install instructions. It uses Next.js (App Router), Tailwind CSS 4 and MDX.
+
+## Run it
+
+```sh
+cd website
+npm install
+npm run dev        # http://localhost:3000
+npm run build      # a production build, and a type check
+npm run typecheck
+```
+
+Set `NEXT_PUBLIC_SITE_URL` to the public address when you deploy, for example `https://repro.example.org`. It is used for canonical links, the sitemap and `robots.txt`.
+
+## Add a page
+
+Docs and guides are MDX files, listed in a config file that sets their order, title and description.
+
+1. Add an entry to `src/config/docs.ts` (or `src/config/guides.ts`):
+
+   ```ts
+   { slug: "watch-mode", title: "Watch mode", description: "Reduce again when files change." }
+   ```
+
+2. Create `src/content/docs/watch-mode.mdx`. Start with the text; the title and description come from the config.
+
+The sidebar, the previous and next links, the metadata and the sitemap update by themselves. A new section of the sidebar is a new group in the same file.
+
+In MDX you can use Markdown, GitHub tables, fenced code blocks with a language and these components without importing them:
+
+```mdx
+<Callout type="tip" title="Optional title">Text</Callout>   {/* note, tip or warning */}
+<Badge tone="neutral">Coming soon</Badge>                    {/* accent or neutral */}
+<Command command="repro scan ." />
+```
+
+## Add a collection
+
+A collection is a set of MDX pages under one URL, such as `/docs`. To add one, such as `/blog`:
+
+1. a config file in `src/config` with its groups
+2. an entry in `src/lib/collections.ts`
+3. a folder in `src/content`
+4. routes in `src/app/blog`, copied from `src/app/guides`
+
+## Structure
+
+```text
+src/
+  app/                 routes only: each page puts components together
+  components/
+    ui/                buttons, badges, cards, code blocks: no knowledge of Repro
+    layout/            header, footer, logo
+    content/           the docs and guides shell, sidebar, pager and page
+    home/              one file per home page section
+    install/           install methods
+    mdx/               how MDX elements are drawn
+  config/              site facts, navigation, and the order of docs and guides
+  data/                what the pages show: examples, results, install methods, section text
+  types/               the shape of everything in config and data, one file per subject
+  content/             MDX pages, one folder per collection
+  lib/                 fonts, class helper, collection helpers, formatting, motion easing
+  styles/globals.css   design tokens and base styles
+  mdx-components.tsx   required by @next/mdx
+```
+
+Components hold no hardcoded data. The text and numbers a page shows live in `src/data`, and their types and interfaces in `src/types`. `src/config` keeps what wires the site together: its name and URLs, the navigation and the docs and guides lists. Change a fact there, not in a component. In the copy, words in backticks are drawn as code and `[label](href)` as a link (see `components/ui/rich-text.tsx`), and words in braces such as `{lines}` are filled in by the component with `fill` from `lib/format.ts`.
+
+## Design rules
+
+The tokens in `src/styles/globals.css` enforce them, by removing the Tailwind defaults that would break them.
+
+- Every section sits on one neutral light grey page (`canvas`), with no dividers between sections; panels are white. Anything on the page that must stand out, such as a selected tab, a panel or inline code, is white with a `border` line. `surface` fills belong inside white panels. The header is a floating, frosted bar. Ink text and one yellow-orange accent (`accent`, `accent-soft`, `accent-ink`, `accent-line`).
+- No gradients and no shadows. Borders separate panels; `surface` and `surface-strong` are the only fills.
+- Buttons, badges and chips are pills (`rounded-full`). Panels use `rounded-lg` (8px) or `rounded-xl` (12px), small elements `rounded-md` (6px).
+- Manrope for text (`font-sans`), Poppins for headings (`font-display`, applied to `h1` to `h4`). Code uses Berkeley Mono when it is installed, otherwise the system monospace font.
+- Home page sections open with `SectionIntro`: a centred label, title and introduction.
+- Type uses the named scale only: `text-hero`, `text-display`, `text-headline`, `text-body-lg`, `text-body`, `text-body-sm`, `text-label-lg`, `text-label`, `text-label-sm` and `text-code`, with `-mobile` sizes below the `sm` breakpoint.
+- Small technical labels, such as section eyebrows, are uppercase monospace: use the `Eyebrow` component.
+- Icons come from Solar, in the linear style: `import { BugIcon } from "@solar-icons/react/linear"`. Larger drawings live in `src/components/illustrations`.
+
+## Motion
+
+Animation uses Framer Motion, and stays off for people who ask their system for reduced motion (`MotionProvider` in the root layout).
+
+- `Reveal` fades something up the first time it scrolls into view. `RevealGroup` and `RevealItem` do the same for a list, one item after another.
+- The "How it works" section (`components/home/process.tsx`) pins itself while you scroll and plays its four steps, then lets the page go on. Its text and data are in `src/data/process.ts`.
+- Components that animate are client components; the content they wrap can still be rendered on the server.

@@ -1,0 +1,72 @@
+This page reduces the bugs in the example projects that come with Repro. You need [Repro installed](/docs/installation), or a clone of the repository.
+
+## 1. Get the examples
+
+```sh
+git clone https://github.com/Mantitup-Org/repro.git
+cd repro
+npm ci --ignore-scripts --prefix examples/gallery
+```
+
+## 2. Scan the project
+
+```sh
+repro scan examples/gallery
+```
+
+Repro finds the checks the project already has, runs each one in a copy and lists every failure:
+
+```text
+✓ TypeScript · tsconfig.json · 1 error
+✓ npm run build · 1 error
+
+2 failures found
+   1. [TypeScript · tsconfig.json]  src/card.ts(1,10): error TS2724: '"./dates"' has no exported member named 'formatDate'. Did you mean 'formatDay'?
+   2. [npm run build]  [MISSING_EXPORT] "formatDate" is not exported by "src/dates.ts".
+```
+
+In a terminal it then asks which ones to reduce. To choose without being asked, add `--all` or `--pick 1`.
+
+## 3. Read the result
+
+Each failure gets its own folder beside the project, in `gallery-repro`:
+
+```text
+Before  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━     6 files     59 lines
+After   ━─────────────────────────────     2 files      2 lines   -96.6% lines
+✓ same file, code and message · replayed twice · your project is unchanged
+```
+
+The TypeScript error needed two lines, one in each file. The rest was removed, and so were `nanoid` and `vite`:
+
+```ts
+// src/card.ts
+import { formatDate } from "./dates";
+
+// src/dates.ts
+export function formatDay(): string { throw 0; }
+```
+
+## 4. Check it like a maintainer
+
+The README in the folder lists the exact commands. For this one:
+
+```sh
+cd gallery-repro/1-ts2724
+npm ci --ignore-scripts
+npx tsc --noEmit --pretty false --noUnusedLocals false --noUnusedParameters false -p tsconfig.json
+```
+
+## When you know the failure
+
+If you already know which failure you want, use `reduce` and name it:
+
+```sh
+repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro
+```
+
+## Next steps
+
+- [All scan options](/docs/scan)
+- [The four kinds of failure](/docs/typescript-errors)
+- [Share a reproduction](/guides/share-a-reproduction)

@@ -1,0 +1,59 @@
+Repro is a single program written in Rust. It has no third-party Rust dependencies, and it reads your project with the tools the project already has installed, such as its own TypeScript compiler.
+
+<Callout type="warning" title="Coming soon to npm">
+  We are publishing Repro to npm soon. Then you can install it with npm and run it without installing Rust on your computer. Until then, install it with Cargo as shown below.
+</Callout>
+
+## Requirements
+
+- **Rust 1.85 or later, with Cargo**, to build Repro. Get it from [rustup.rs](https://rustup.rs).
+- **Node.js on your path.** Repro has been tested with Node.js 24.
+- **The project's dependencies, installed.** Repro uses the packages in the project's own `node_modules`.
+
+## Install with Cargo
+
+This builds the latest version from GitHub and puts `repro` on your path.
+
+```sh
+cargo install --git https://github.com/Mantitup-Org/repro --locked
+```
+
+Check that it works:
+
+```sh
+repro --version
+repro --help
+```
+
+## Build from source
+
+```sh
+git clone https://github.com/Mantitup-Org/repro.git
+cd repro
+cargo build --release
+./target/release/repro --help
+```
+
+Without installing, you can also run it from the repository with `cargo run --quiet --`, followed by the same arguments.
+
+## npm
+
+<Badge tone="neutral">Coming soon</Badge>
+
+An npm package will let you run Repro with `npx`, without Rust. It is not published yet. Until then, use Cargo.
+
+```sh
+npx @mantitup/repro scan .
+```
+
+## Update and uninstall
+
+Run the install command again to update. To remove Repro:
+
+```sh
+cargo uninstall repro
+```
+
+## Linux and macOS
+
+Repro is tested on Windows. The Linux and macOS code compiles but has not been run yet. If you try it there, please [open an issue](https://github.com/Mantitup-Org/repro/issues) with what you see.

@@ -1,0 +1,35 @@
+A Next.js build that fails after an upgrade is a good case for Repro: the error is real, but the app around it is large. This guide shows the command, and why it needs webpack.
+
+## Use webpack
+
+Since Next.js 16, `next build` uses Turbopack by default. Turbopack refuses packages that are linked from outside the project, and Repro's copies link the installed packages from your project. The build then fails with an error that has nothing to do with your bug:
+
+```text
+Could not find the Next.js package
+```
+
+Build with webpack instead:
+
+```sh
+repro reduce ./my-app --build "npx next build --webpack" --timeout 180 --out ../my-app-repro
+```
+
+If the bug only happens with Turbopack, Repro cannot reduce it yet.
+
+## Give it time
+
+Every candidate runs `next build`. On a small app each build took about 25 seconds, so plan for several minutes:
+
+- `--timeout 180` lets one build take up to three minutes.
+- `--time-limit 1800` lets the search run for half an hour. When the limit is reached, Repro exports the best result so far.
+
+## What to expect
+
+Repro was tried on a small Next.js 16.5 app whose page imported a function that did not exist. It went from **5 files and 50 lines to 3 files and 2 lines**, and removed React, React DOM and `clsx` from the dependencies. The search took about 7 minutes.
+
+## Tips
+
+- Install the dependencies first. Repro uses the packages in the project's `node_modules`.
+- `.next` is never copied, so every build starts clean.
+- If the build reads environment variables, pass them with `--env NAME`.
+- To find the error without naming the command, run `repro scan ./my-app`. It runs the `build` script from `package.json`, so change that script to use `--webpack` first.

@@ -1,0 +1,26 @@
+<Callout type="warning" title="Tests, builds and commands run your code">
+  `--run`, `--test` and `--build` run the project's code and scripts with your permissions, many times. Use them only on code you trust, or inside a separate sandbox. `scan` runs the test runner and the build script too.
+</Callout>
+
+`--diagnostic` only type-checks your code, but it does run the compiler installed in the project.
+
+## Your project is never changed
+
+Repro works on a temporary copy. Installed packages are linked into it one by one, so caches and build output cannot reach your project. The result is written to a new folder outside the project.
+
+## What is copied
+
+| Mode | Copied |
+| --- | --- |
+| TypeScript errors | Only the files the compiler reads, plus configuration, manifests and lockfiles |
+| Other failures | The whole project, except installed packages, build output such as `dist` and `.next`, links and files larger than 4 MiB |
+
+Files with names such as `.env` or `credentials.json` are always left out. Links that lead outside the project are rejected.
+
+## What commands can see
+
+Child processes receive a short list of environment variables. Add more with `--env`. They are stopped, along with anything they started, when a time limit is reached.
+
+## Before you share
+
+Exports stay on your computer. Nothing is uploaded. Before you share a folder, review the remaining code, package names, URLs and messages. The [sharing guide](/guides/share-a-reproduction) has a checklist.

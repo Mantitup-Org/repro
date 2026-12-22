@@ -1,0 +1,48 @@
+Repro is a loop: propose something smaller, check it, keep it if the failure is the same. The ideas come from [delta debugging](https://www.cs.toronto.edu/~chechik/courses18/csc410/delta-debugging.pdf). Repro adds the work around them for JavaScript projects.
+
+## 1. Capture the failure
+
+The check runs twice on a copy of the project, and both runs must agree. A failure that comes and goes cannot be reduced safely, so Repro stops and says so. For a test, only the chosen test runs from then on.
+
+## 2. Propose a smaller version
+
+Repro starts with the file where the failure is reported, or the file the command runs, and moves outward through its imports. In each file it tries four kinds of change, in this order:
+
+1. replace a function body with `{ throw 0; }`
+2. remove a statement, class member or type member
+3. remove a JSX child or attribute
+4. remove an item from a comma-separated list, such as a parameter, an argument, an object property, a named import or an enum member
+
+When a file stops importing something, Repro tries removing every file the failure no longer reaches in one step. Then it tries removing each remaining file, and putting the remaining code into one file. It repeats this until nothing changes.
+
+## 3. Check the candidate
+
+The same check runs on the smaller project.
+
+| Check result | Decision |
+| --- | --- |
+| The same failure. Line numbers and folders may differ. | Keep the change |
+| The failure is gone | Undo the change |
+| A failure the original did not have, such as a missing import | Undo the change. Builds are the exception, because most build tools stop at the first error. |
+| The check crashes, times out or prints too much | Undo the change and report it |
+| Node.js cannot start | Stop and report the problem |
+
+## 4. Remove dependencies
+
+Once the code is small, Repro tries removing each dependency from `package.json`. [Read how](/docs/dependencies).
+
+## 5. Verify and export
+
+The result is replayed twice in a clean folder. Then Repro writes the folder with a README that lists the commands, the expected failure and the tool versions.
+
+## Reading the code
+
+Repro reads code with the TypeScript parser installed in the project, so it knows where each function, statement and JSX element begins and ends. Without one, it works line by line, and treats each block between brackets as one piece so that a whole `if` or function can go at once. HTML, CSS, Vue and Svelte files are always reduced line by line.
+
+## What the result means
+
+If the search finishes in time, no single remaining change of these kinds keeps the failure on its own. A different order might still give a smaller result.
+
+<Callout type="note">
+  Repro does not find the root cause or suggest a fix. It gives you, and the maintainer, much less code to read.
+</Callout>

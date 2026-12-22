@@ -115,6 +115,10 @@ In a terminal, Repro shows its progress on one line and ends with a summary: the
 
 Without `--install`, the clean check reuses the packages already installed in your project. The exported README says which check was used. If the check fails, the folder is still written, its README says **UNVERIFIED** and the command exits with code `1`.
 
+### With an AI agent
+
+Coding agents such as Claude Code, Cursor and Codex can run Repro for you. [agents/](agents) has a skill that tells them when to use it, which commands to run and how to read the result, with steps to install it.
+
 ## How Repro decides what to keep
 
 1. **Capture the failure.** The check runs twice on a copy of the project, and both runs must agree. For a test, only the chosen test runs from then on.
@@ -198,6 +202,8 @@ Each folder has one job and its unit tests sit beside the code.
 | [src/cli/](src/cli) | Reads arguments and connects the parts. Each command has its own file. |
 | [src/cli/ui/](src/cli/ui) | Colors, the logo, sections, bars and the progress line. |
 | [tests/](tests) | Runs the finished program from the outside. `reduce.rs` covers TypeScript errors, `modes.rs` the other failures and `scan.rs` the scan. |
+
+The documentation website lives in [website/](website). It uses Next.js, Tailwind CSS and MDX, and its [README](website/README.md) explains how to run it and add a page.
 
 Some common changes are small. A new package manager needs an entry in [package_manager.rs](src/project/package_manager.rs). A new test runner needs a case in [test_runner.rs](src/oracle/test_runner.rs), and a new kind of check for `scan` a case in [detect.rs](src/oracle/detect.rs). A new kind of failure needs a file in `src/oracle`, a case in its `Kind` and an option in [args.rs](src/cli/args.rs).
 

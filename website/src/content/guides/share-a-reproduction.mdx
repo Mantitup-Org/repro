@@ -1,0 +1,50 @@
+A reproduction is only useful if a maintainer can run it and trust it. This guide covers what to check before you send it, and how to write the issue.
+
+## 1. Check that it was verified
+
+Open the README in the folder. Near the end it says how the result was checked:
+
+```text
+**Status** · Verified twice in a clean directory with the original project's installed packages.
+```
+
+If it says **UNVERIFIED**, the clean check failed and Repro exited with code `1`. Run the commands in the README yourself to see what is different.
+
+For the strongest result, reduce with `--install`. Repro then runs a fresh `npm ci` in the clean folder, which proves the lockfile is enough.
+
+## 2. Review it for private details
+
+Repro leaves out `.env` and credential files, but it cannot know what is private in your code. Read every remaining file and check:
+
+- names of customers, products or internal services
+- URLs, hostnames and IP addresses
+- tokens or keys written in the code
+- private package names in `package.json` and the lockfile
+- error messages that quote private data
+
+Rename anything private, then run the commands in the README again to check the failure is still there.
+
+## 3. Share the folder
+
+Push it to a new public repository, or attach a zip of it to the issue. Leave out `node_modules`; the lockfile is enough.
+
+```sh
+cd ../my-app-repro
+git init
+git add .
+git commit -m "Reproduction of TS2322"
+```
+
+## 4. Write the issue
+
+The exported README already holds most of the issue. A good one has:
+
+- **What happens**: the expected failure, copied from the README
+- **What you expected**: one sentence
+- **How to run it**: the commands from the README
+- **Versions**: the tool and Node.js versions from the README
+- **The link** to the repository or the zip
+
+<Callout type="tip">
+  Mention that the example was reduced with Repro, and say which packages were removed. It tells the maintainer that nothing else in your project is needed.
+</Callout>

@@ -1,0 +1,123 @@
+import type { ContentGroup } from "@/types/content";
+
+/**
+ * The documentation, in reading order. Each item needs a file with the same
+ * slug in `src/content/docs`. The first item is the docs home page.
+ */
+export const docs: ContentGroup[] = [
+  {
+    title: "Getting started",
+    items: [
+      {
+        slug: "introduction",
+        title: "Introduction",
+        description: "What Repro does and when to use it.",
+      },
+      {
+        slug: "why-repro",
+        title: "Why Repro",
+        description: "What a reduced example promises that a rewritten one cannot.",
+      },
+      {
+        slug: "installation",
+        title: "Installation",
+        description: "Install Repro and what it needs.",
+      },
+      {
+        slug: "quick-start",
+        title: "Quick start",
+        description: "Find and reduce your first bug in two commands.",
+      },
+      {
+        slug: "ai-agents",
+        title: "Use with AI agents",
+        description: "A prompt and a skill that let a coding agent run Repro for you.",
+      },
+    ],
+  },
+  {
+    title: "Commands",
+    items: [
+      {
+        slug: "scan",
+        title: "repro scan",
+        description: "Find every failure in a project and reduce the ones you choose.",
+      },
+      {
+        slug: "reduce",
+        title: "repro reduce",
+        description: "Reduce one failure that you name.",
+      },
+      {
+        slug: "options",
+        title: "Options",
+        description: "Every option, and its default.",
+      },
+    ],
+  },
+  {
+    title: "Failures",
+    items: [
+      {
+        slug: "typescript-errors",
+        title: "TypeScript errors",
+        description: "Keep one compiler error, such as TS2322.",
+      },
+      {
+        slug: "runtime-errors",
+        title: "Runtime errors",
+        description: "Keep an uncaught error from a Node.js command.",
+      },
+      {
+        slug: "failing-tests",
+        title: "Failing tests",
+        description: "Keep one failing Vitest or Jest test.",
+      },
+      {
+        slug: "build-failures",
+        title: "Build failures",
+        description: "Keep an error from Vite, Next.js or any build command.",
+      },
+    ],
+  },
+  {
+    title: "Concepts",
+    items: [
+      {
+        slug: "how-it-works",
+        title: "How it works",
+        description: "How Repro decides what to keep.",
+      },
+      {
+        slug: "dependencies",
+        title: "Dependency reduction",
+        description: "How unused packages leave package.json and the lockfile.",
+      },
+      {
+        slug: "speed",
+        title: "Speed",
+        description: "Why most reductions take seconds, not hours.",
+      },
+    ],
+  },
+  {
+    title: "Reference",
+    items: [
+      {
+        slug: "safety",
+        title: "Safety and privacy",
+        description: "What Repro runs, copies and never touches.",
+      },
+      {
+        slug: "limits",
+        title: "Limits",
+        description: "What Repro does not do yet.",
+      },
+      {
+        slug: "contributing",
+        title: "Contributing",
+        description: "Build, test and change Repro.",
+      },
+    ],
+  },
+];

@@ -1,0 +1,48 @@
+The storefront example is a small React app made with Vite. It runs in the browser, but a formatted price is passed to a component that expects a number. In this guide you reduce it from 13 files to 1.
+
+## 1. Install and run the app
+
+```sh
+npm ci --ignore-scripts --prefix examples/storefront
+npm run dev --prefix examples/storefront
+```
+
+Open the address Vite prints to see the app. Press `Ctrl+C` to stop it.
+
+## 2. Find the error
+
+Vite keeps the application code in `tsconfig.app.json`, so check that configuration:
+
+```sh
+cd examples/storefront
+npx tsc --noEmit --pretty false -p tsconfig.app.json
+cd ../..
+```
+
+```text
+src/components/CartSummary.tsx(27,28): error TS2322: Type 'string' is not assignable to type 'number'.
+```
+
+## 3. Reduce it
+
+```sh
+repro reduce examples/storefront --project tsconfig.app.json --diagnostic TS2322 --out ../storefront-repro
+```
+
+`scan` finds the same error without `--project`, because it checks every configuration that `tsconfig.json` references.
+
+## 4. Read the result
+
+Repro reduced it from **13 files and 240 lines to 1 file and 30 lines** in about 25 seconds with TypeScript 7.0.2.
+
+- The hooks, filters, header and product list are gone.
+- `CartSummary.tsx` now holds the cart, an empty price component and the two money helpers, whose bodies are stubs.
+- React, React DOM, Vite and two type packages were removed from `package.json` and the lockfile, because the type error does not need them.
+
+The JSX that remains is only the element that passes the wrong type. Attributes and children that did not matter were removed one by one.
+
+## Your own React app
+
+- For Vite projects, start with `--project tsconfig.app.json`.
+- For Next.js projects, the default `tsconfig.json` is usually right.
+- If two `TS2322` errors exist, Repro lists them. Choose one with `--pick`.

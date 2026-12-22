@@ -1,0 +1,43 @@
+```text
+repro scan <project> [--all | --pick 1,3] [--out <folder>] [options]
+```
+
+`repro scan` finds the checks a project already has and runs each one in a copy of the project:
+
+- the TypeScript compiler, for `tsconfig.json` and every configuration it references
+- Vitest or Jest, if the project uses one
+- the `build` script in `package.json`
+
+It lists every failure with a number. In a terminal, it then asks which ones to reduce. Each one gets its own folder, such as `gallery-repro/1-ts2724` and `gallery-repro/2-build`.
+
+```sh
+repro scan examples/gallery --all
+```
+
+## Options
+
+| Option | Purpose |
+| --- | --- |
+| `--all` | Reduce every failure without asking. |
+| `--pick 1,3` | Reduce only these failures. |
+| `--out <folder>` | Where the folders go. The default is a folder beside the project, named after it with `-repro` at the end. |
+| `--run "<command>"` | Also run this command and look for an uncaught error. Repeat it for more commands. |
+| `--project <file>` | Check only this TypeScript configuration. |
+
+`scan` also accepts the [shared options](/docs/options), such as `--install`, `--jobs` and `--env`.
+
+## Commands that run forever
+
+Repro never starts the `start` or `dev` script by itself, because a server keeps running until it is stopped. To look for a crash in a script, name the command:
+
+```sh
+repro scan ./my-app --run "node scripts/seed.js"
+```
+
+## In scripts and CI
+
+Without a terminal, `scan` lists the failures and stops, unless you add `--all` or `--pick`. The output folders are printed to standard output, one per line.
+
+<Callout type="note">
+  `scan` can only find bugs that make something fail. A bug that prints no error, such as wrong output, needs a failing test first. Then [`--test`](/docs/failing-tests) can keep it.
+</Callout>

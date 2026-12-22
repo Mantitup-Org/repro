@@ -1,0 +1,41 @@
+The pricing example has five Vitest tests, and one of them fails. In this guide you keep that one test and the code it needs.
+
+## 1. See the failing test
+
+```sh
+npm ci --ignore-scripts --prefix examples/pricing
+npm test --prefix examples/pricing
+```
+
+```text
+FAIL  tests/cart.test.ts > cart totals > applies a discount code
+AssertionError: expected 239 to be 240 // Object.is equality
+```
+
+## 2. Reduce it
+
+Give the test's name, or any part of it that is unique.
+
+```sh
+repro reduce examples/pricing --test "discount code" --out ../pricing-repro
+```
+
+After the first check, only this test runs. Repro keeps Vitest loaded, so each check takes about a quarter of a second.
+
+## 3. Read the result
+
+Repro reduced it from **7 files and 122 lines to 1 file and 32 lines** in about 75 seconds.
+
+- The other tests and the code only they used are gone.
+- `typescript` was removed from the dependencies. `vitest` stays, because it runs the check.
+- The remaining file holds the test, the cart and the discount rule that gives 239 instead of 240.
+
+Keeping Vitest loaded is what makes this fast. With a fresh Vitest for every check, the same reduction took 3 minutes 11 seconds instead of 1 minute 13.
+
+## Jest
+
+`--test` works the same way with Jest. Jest starts again for every check, so expect a few minutes instead of one. A Jest project of 3 files and 48 lines went to 1 file and 26 lines in about 2 minutes.
+
+## A bug without a failing test
+
+If the bug shows up as wrong output, write a test that fails because of it first, then reduce that test. The test becomes the reproduction.

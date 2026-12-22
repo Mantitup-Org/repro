@@ -1,0 +1,40 @@
+Most of the time goes into checks: compiling, running tests or building. Repro saves them in three ways.
+
+## Nearest code first
+
+Repro starts at the file that fails and moves outward through its imports. Code the failure does not depend on is usually removed with its file, before Repro spends any time inside that file.
+
+On a generated project of 120 files and 2,397 lines, Repro found the 8 lines behind a TypeScript error in 78 checks and about 9 seconds.
+
+## Several checks at once
+
+With `--jobs`, candidates are checked side by side, each in its own copy of the project. The default is half the processor cores, at most 4.
+
+Repro still uses the first candidate that works, in the order it would have tried them, so the result is the same as with `--jobs 1`.
+
+## Tools that stay loaded
+
+Starting `tsc` with TypeScript 5, or Vitest, takes about a second. Repro keeps one per copy in memory instead.
+
+- A loaded TypeScript compiler checks an unchanged library in milliseconds.
+- A loaded Vitest runs one test again in about a quarter of a second.
+
+On the pricing example this cut the time from 3 minutes 11 seconds to 1 minute 13 seconds.
+
+### Why it stays correct
+
+A loaded tool is used only if its report on the original project matches a fresh run exactly. At the end of each round, a fresh run checks the result. If they ever disagree, Repro goes back to the last confirmed result and continues with fresh runs alone.
+
+## Typical times
+
+| Failure | Time per check | Typical reduction |
+| --- | --- | --- |
+| TypeScript error | milliseconds, once loaded | seconds |
+| Uncaught error | how long the command takes | seconds |
+| Vitest test | about a quarter of a second | about a minute |
+| Jest test | Jest's start-up time | a few minutes |
+| Build | one full build | minutes |
+
+## When it takes too long
+
+`--time-limit` stops the search and exports the best result so far. The default is 600 seconds. `--timeout` sets the longest a single check may take, 60 seconds by default.

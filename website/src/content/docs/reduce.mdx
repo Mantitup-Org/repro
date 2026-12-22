@@ -1,0 +1,46 @@
+```text
+repro reduce <project> <failure> --out <folder> [options]
+```
+
+Use `reduce` when you know which failure you want to keep. Name exactly one:
+
+| Failure | What stays the same |
+| --- | --- |
+| `--diagnostic TS2322` | A TypeScript error: the same file, code and message. |
+| `--run "<command>"` | An uncaught error from a command: the same message, thrown by a function with the same name. |
+| `--test "<name>"` | A failing Vitest or Jest test whose name contains the text: the same test and failure message. |
+| `--build "<command>"` | A failing build: the same error line. By default, the first error the build prints. |
+
+```sh
+repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro
+```
+
+## Options
+
+| Option | Purpose |
+| --- | --- |
+| `--out <folder>` | A new or empty folder outside the project. Required. |
+| `--pick <number>` | Choose one of several matching failures. Repro prints the numbered list. |
+| `--project <file>` | The TypeScript configuration file. The default is `tsconfig.json`. Vite projects usually need `tsconfig.app.json`. |
+
+`reduce` also accepts the [shared options](/docs/options).
+
+## When several failures match
+
+If more than one failure matches, for example two `TS2322` errors in different files, Repro prints them with numbers and stops. Run it again with `--pick`:
+
+```sh
+repro reduce ./my-app --diagnostic TS2322 --pick 2 --out ../my-app-repro
+```
+
+## How commands run
+
+Commands run in the system shell, `cmd` on Windows and `sh` elsewhere, from the top of a copy of the project.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | The reproduction was written and verified. |
+| `1` | Something went wrong, or the reproduction could not be verified. An unverified folder is still written, and its README says **UNVERIFIED**. |
+| `2` | The arguments were wrong. Repro prints the usage. |

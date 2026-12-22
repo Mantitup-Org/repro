@@ -1,0 +1,43 @@
+```sh
+repro reduce ./my-app --build "npm run build" --out ../my-app-repro
+```
+
+`--build` keeps a failing build. A candidate counts as the same failure when the build prints the same error line. By default this is the first error the build prints. To keep a later one, give its number with `--pick`, counting the errors in the order the build prints them.
+
+Any command works: `npm run build`, `npx vite build`, `npx next build --webpack` and others.
+
+## New errors are allowed
+
+For other failures, a candidate that shows a new error is rejected. Builds are the exception, because most build tools stop at the first error. As long as the error you chose is still printed, the change stays.
+
+## Slow builds
+
+Every candidate runs the whole build. Raise `--timeout` if one build takes longer than 60 seconds, and `--time-limit` if the whole search needs more than 10 minutes.
+
+```sh
+repro reduce ./my-app --build "npm run build" --timeout 180 --time-limit 1800 --out ../my-app-repro
+```
+
+## Next.js
+
+Since Next.js 16, `next build` uses Turbopack by default. Turbopack refuses packages linked from outside the project, so it fails in Repro's copies with `Could not find the Next.js package`. Use webpack instead:
+
+```sh
+repro reduce ./my-app --build "npx next build --webpack" --out ../my-app-repro
+```
+
+A small Next.js 16.5 app went from **5 files and 50 lines to 3 files and 2 lines**, and lost React, React DOM and `clsx` from its dependencies. Each build took about 25 seconds, so the search took about 7 minutes. [Read the guide](/guides/nextjs-build).
+
+## Example
+
+The [gallery example](https://github.com/Mantitup-Org/repro/tree/main/examples/gallery) imports a function that does not exist, and Vite stops:
+
+```text
+[MISSING_EXPORT] "formatDate" is not exported by "src/dates.ts".
+```
+
+Repro reduced it from **7 files and 70 lines to 4 files and 12 lines**, and removed `nanoid` and `typescript`.
+
+<Callout type="warning" title="This runs your code">
+  Builds run the project's scripts and plugins with your permissions. See [Safety and privacy](/docs/safety).
+</Callout>

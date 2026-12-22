@@ -1,0 +1,65 @@
+The orders example is a plain Node.js program of 7 files that prints a report. It crashes when an order has no coupon. In this guide you turn it into a 20-line script.
+
+## 1. See the crash
+
+The example needs no packages.
+
+```sh
+node examples/orders/src/index.js
+```
+
+```text
+TypeError: Cannot read properties of undefined (reading 'code')
+    at discountFor (src/discounts.js:11:29)
+    at totals (src/totals.js:15:20)
+    at line (src/report.js:5:31)
+```
+
+## 2. Reduce it
+
+Give the command that crashes. It runs from the top of a copy of the project.
+
+```sh
+repro reduce examples/orders --run "node src/index.js" --out ../orders-repro
+```
+
+Repro keeps the same message, thrown by a function with the same name, `discountFor`. A candidate that crashes somewhere else, or with another message, is undone.
+
+## 3. Read the result
+
+Repro reduced it from **7 files and 97 lines to 1 file and 20 lines** in about 12 seconds. The files were merged into one `src/index.js`:
+
+```js
+export function discountFor(order, subtotal) {
+  const code = order.coupon.code;
+}
+export const orders = [
+  {
+  },
+];
+export function subtotal(order) {
+}
+export function totals(order) {
+  const before = subtotal(order);
+  const discount = discountFor(order, before);
+}
+export function line(order) {
+  const { discount, total } = totals(order);
+}
+export function report(orders) {
+  return ["Orders", "------", ...orders.map(line)].join("\n");
+}
+console.log(report(orders));
+```
+
+The report formatting, the prices and every field of the order are gone. What is left is the call chain from the stack trace and an order without a coupon.
+
+## Your own scripts
+
+- The command can be anything that runs Node.js: `npx tsx src/main.ts`, `npm run seed` or a script with arguments.
+- If the script reads environment variables, pass them with `--env NAME`.
+- If it talks to a database or a network service, the check depends on that service. A crash that comes and goes cannot be reduced, because both first runs must agree.
+
+<Callout type="warning">
+  `--run` runs the script many times with your permissions. Do not use it on a script that deletes data or sends messages.
+</Callout>

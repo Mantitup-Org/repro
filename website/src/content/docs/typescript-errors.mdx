@@ -1,0 +1,35 @@
+```sh
+repro reduce ./my-app --diagnostic TS2322 --out ../my-app-repro
+```
+
+`--diagnostic` keeps one TypeScript error. A candidate counts as the same failure when the compiler reports the same error code in the same file with the same message. Line numbers may change, because lines above the error get removed.
+
+Repro uses the compiler installed in the project, so the result matches what you see. It has been tested with TypeScript 5.9, 7.0 and 7.1.
+
+## Choose the configuration
+
+The default is `tsconfig.json`. Projects made with Vite usually keep the application code in `tsconfig.app.json`:
+
+```sh
+repro reduce ./my-app --project tsconfig.app.json --diagnostic TS2322 --out ../my-app-repro
+```
+
+With `scan`, every configuration that `tsconfig.json` references is checked, and you can limit it with the same `--project` option.
+
+## Unused code
+
+Every useful deletion leaves something unused, so Repro turns off `noUnusedLocals` and `noUnusedParameters` while it works. The command in the exported README does the same. Both stay on if the error you chose is about unused code, such as `TS6133`.
+
+## What gets copied
+
+For TypeScript errors, only the files the compiler reads are copied, plus configuration, manifests and lockfiles. Nothing in the project is run except the compiler.
+
+## Example
+
+The [shop example](https://github.com/Mantitup-Org/repro/tree/main/examples/shop) has one mistake in `cart.ts`:
+
+```text
+src/cart.ts(22,11): error TS2322: Type 'string' is not assignable to type 'number'.
+```
+
+Repro reduced it from **4 files to 1** and from **55 lines to 18** in about 11 seconds. [Follow the guide](/guides/first-reduction) to try it.
