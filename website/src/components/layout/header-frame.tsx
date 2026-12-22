@@ -12,15 +12,18 @@ const topZone = 8;
 
 /**
  * The sticky header. At the top of the page it is transparent and as wide as
- * the page; once the reader scrolls it becomes a narrower floating bar. After
- * the hero it slides away on the way down and comes back on the way up. It
- * stays put while the mobile menu is open or something inside it has focus.
+ * the page; once the reader scrolls it becomes a narrower floating bar. Once
+ * the hero's own buttons (`data-hero-cta`) have scrolled up past it,
+ * `data-past-hero` lets the header show its Get started button. After the hero it slides away on the
+ * way down and comes back on the way up. It stays put while the mobile menu
+ * is open or something inside it has focus.
  */
 export function HeaderFrame({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const [hidden, setHidden] = useState(false);
   // The page loads at the top, so the server renders the transparent header.
   const [atTop, setAtTop] = useState(true);
+  const [pastHeroCta, setPastHeroCta] = useState(false);
 
   useEffect(() => {
     let lastY = window.scrollY;
@@ -37,6 +40,13 @@ export function HeaderFrame({ children }: { children: ReactNode }) {
       const y = window.scrollY;
       setAtTop(y <= topZone);
       const header = ref.current;
+
+      // The hero's buttons, or the whole hero if they are not marked.
+      const cta = document.querySelector("[data-hero-cta]") ?? document.querySelector("[data-hero]");
+      if (cta && header) {
+        setPastHeroCta(cta.getBoundingClientRect().bottom < header.getBoundingClientRect().bottom);
+      }
+
       const held = !!header && (header.matches(":focus-within") || !!header.querySelector("details[open]"));
 
       if (held || y <= heroBottom()) {
@@ -76,6 +86,7 @@ export function HeaderFrame({ children }: { children: ReactNode }) {
       ref={ref}
       data-hidden={hidden || undefined}
       data-top={atTop || undefined}
+      data-past-hero={pastHeroCta || undefined}
       onFocus={() => setHidden(false)}
       className="group sticky top-0 z-40 px-3 pt-3 transition-transform duration-300 ease-out will-change-transform data-hidden:-translate-y-[calc(100%+0.5rem)] motion-reduce:transition-none sm:px-5"
     >

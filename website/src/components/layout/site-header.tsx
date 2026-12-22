@@ -22,6 +22,19 @@ const barClasses = [
   "transition-[max-width,background-color,border-color,backdrop-filter] duration-300 ease-out motion-reduce:transition-none",
 ].join(" ");
 
+/**
+ * The Get started button. On a page with a hero, which has its own button,
+ * it waits until the hero's buttons have scrolled up past the header, then
+ * widens its slot and fades in. `invisible` keeps it out of the tab order while hidden.
+ */
+const startSlotClasses = [
+  // The padding leaves room for the focus ring; the negative margins cancel it out.
+  "-my-1 -mr-1 overflow-hidden py-1 pr-1 transition-[max-width,opacity,translate,visibility,margin,padding] duration-300 ease-out motion-reduce:transition-none",
+  "max-w-40 opacity-100",
+  "hero-page:invisible hero-page:mr-0 hero-page:max-w-0 hero-page:translate-x-2 hero-page:pr-0 hero-page:opacity-0",
+  "group-data-past-hero:visible group-data-past-hero:-mr-1 group-data-past-hero:max-w-40 group-data-past-hero:translate-x-0 group-data-past-hero:pr-1 group-data-past-hero:opacity-100",
+].join(" ");
+
 export function SiteHeader() {
   return (
     <HeaderFrame>
@@ -37,9 +50,10 @@ export function SiteHeader() {
             </NavLink>
           ))}
         </nav>
-        <div className="hidden items-center gap-2 justify-self-end md:flex">
+        <div className="hidden items-center justify-self-end md:flex">
           <ThemeToggle />
           <ButtonLink
+            className="ml-2"
             href={header.github.href}
             external
             variant="ghost"
@@ -47,9 +61,11 @@ export function SiteHeader() {
           >
             {header.github.label}
           </ButtonLink>
-          <ButtonLink href={header.start.href}>
-            {header.start.label}
-          </ButtonLink>
+          <div className={startSlotClasses}>
+            <ButtonLink href={header.start.href} className="ml-2">
+              {header.start.label}
+            </ButtonLink>
+          </div>
         </div>
         <div className="ml-auto flex items-center gap-1 md:hidden">
           <ThemeToggle />
