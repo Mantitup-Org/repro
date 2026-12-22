@@ -1,0 +1,62 @@
+# Checks every pull request and every push to main. The job names are the
+# checks a ruleset on main can require.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-name:
+    name: Branch name
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the branch name
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          pattern='^((feat|fix|perf|test|refactor|docs|site|ci|chore)/[a-z0-9][a-z0-9-]*|dependabot/.+)$'
+          if [[ "$BRANCH" =~ $pattern ]]; then
+            echo "Branch name $BRANCH is fine."
+          else
+            echo "::error::Branch '$BRANCH' should be named <type>/<what-it-does>, such as fix/merge-drops-default-export. The types are listed in CONTRIBUTING.md."
+            exit 1
+          fi
+
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
