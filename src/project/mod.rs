@@ -1,13 +1,16 @@
-//! Read a project and decide which files take part in type checking.
+//! Read a project and decide which files take part in a check.
 
+mod dependencies;
 mod files;
 mod package_manager;
+mod scan;
 mod workspace;
 
 use std::collections::BTreeSet;
 use std::io;
 use std::path::Path;
 
+pub use dependencies::{Dependency, PackageGraph, declared, prune_lock, without};
 pub use files::{Files, canonical, count_lines, write_files};
 pub use package_manager::PackageManager;
 pub use workspace::Workspace;
@@ -15,19 +18,19 @@ pub use workspace::Workspace;
 use crate::typescript::Compiler;
 use files::{read_into, relative};
 
-/// The parts of a project that take part in type checking.
+/// The parts of a project that take part in a check.
 pub struct Project {
     /// Configuration, manifests and lockfile. These are never reduced.
     pub fixed: Files,
     pub sources: Files,
     /// Project-relative directories that contain `node_modules`.
     pub package_dirs: Vec<String>,
-    /// Files left out because their names suggest credentials.
-    pub withheld: Vec<String>,
+    /// Files left out, with the reason.
+    pub left_out: Vec<(String, &'static str)>,
 }
 
 impl Project {
-    /// Read the project without writing to it.
+    /// The files TypeScript reads, without writing to the project.
     pub fn load(compiler: &Compiler) -> io::Result<Self> {
         let root = &compiler.root;
         let mut fixed = Files::new();
@@ -37,30 +40,29 @@ impl Project {
             }
         }
         let mut sources = Files::new();
-        let mut withheld = Vec::new();
+        let mut left_out = Vec::new();
         for path in compiler.list_files(root)? {
             if in_packages(&path) {
                 continue;
             }
             if looks_like_credentials(&path) {
-                withheld.push(relative(root, Path::new(&path))?);
+                left_out.push((
+                    relative(root, Path::new(&path))?,
+                    "it may contain credentials",
+                ));
                 continue;
             }
             read_into(&mut sources, root, Path::new(&path))?;
         }
 
-        // Manifests decide module formats, and packages can be installed in
-        // any directory above a source file.
-        let mut package_dirs = Vec::new();
+        // Manifests decide module formats.
         for dir in parents(fixed.keys().chain(sources.keys())) {
             let manifest = root.join(&dir).join("package.json");
             if manifest.is_file() {
                 read_into(&mut fixed, root, &manifest)?;
             }
-            if root.join(&dir).join("node_modules").is_dir() {
-                package_dirs.push(dir);
-            }
         }
+        let package_dirs = package_dirs(root, fixed.keys().chain(sources.keys()));
         for name in PackageManager::lockfiles() {
             if root.join(name).is_file() {
                 read_into(&mut fixed, root, &root.join(name))?;
@@ -71,9 +73,17 @@ impl Project {
             fixed,
             sources,
             package_dirs,
-            withheld,
+            left_out,
         })
     }
+}
+
+/// Packages can be installed in any directory above a file.
+fn package_dirs<'a>(root: &Path, files: impl Iterator<Item = &'a String>) -> Vec<String> {
+    parents(files)
+        .into_iter()
+        .filter(|dir| root.join(dir).join("node_modules").is_dir())
+        .collect()
 }
 
 fn in_packages(path: &str) -> bool {
@@ -90,7 +100,7 @@ fn parents<'a>(files: impl Iterator<Item = &'a String>) -> BTreeSet<String> {
         .collect()
 }
 
-fn looks_like_credentials(path: &str) -> bool {
+pub(crate) fn looks_like_credentials(path: &str) -> bool {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
     let name = name.to_ascii_lowercase();
     name.starts_with(".env")

@@ -42,6 +42,9 @@ unsafe extern "system" {
 /// A job object. Windows also ends the job if Repro itself is stopped.
 pub struct Tree(*mut c_void);
 
+// SAFETY: a job handle may be used and closed from any thread.
+unsafe impl Send for Tree {}
+
 pub fn prepare(_: &mut Command) {}
 
 impl Tree {

@@ -125,8 +125,12 @@ pub fn heading(style: Style, command: &str, subject: impl Display) -> String {
 
 /// For example `1 error` or `3 errors`.
 pub fn count(number: usize, word: &str) -> String {
+    // "dependency" becomes "dependencies", but "day" becomes "days".
+    let consonant_y = word.ends_with('y')
+        && !matches!(word.chars().rev().nth(1), Some('a' | 'e' | 'i' | 'o' | 'u'));
     match number {
         1 => format!("1 {word}"),
+        _ if consonant_y => format!("{number} {}ies", &word[..word.len() - 1]),
         _ => format!("{number} {word}s"),
     }
 }
@@ -173,5 +177,7 @@ mod tests {
         assert_eq!(duration(Duration::from_secs(125)), "2 min 5 s");
         assert_eq!(count(1, "error"), "1 error");
         assert_eq!(count(0, "error"), "0 errors");
+        assert_eq!(count(2, "dependency"), "2 dependencies");
+        assert_eq!(count(2, "day"), "2 days");
     }
 }

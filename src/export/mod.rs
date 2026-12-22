@@ -1,4 +1,4 @@
-//! Write a reproduction to a new folder and prove that it works there.
+//! Write a reproduction to a new folder and prove that it fails the same way there.
 
 mod readme;
 mod replay;

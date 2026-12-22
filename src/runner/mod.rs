@@ -8,9 +8,12 @@ use std::time::{Duration, Instant};
 
 // Killing a process leaves its children running. TypeScript 7 is a Node
 // launcher around a native compiler, so the whole tree has to be stopped.
+mod session;
 #[cfg_attr(windows, path = "tree_windows.rs")]
 #[cfg_attr(unix, path = "tree_unix.rs")]
 mod tree;
+
+pub use session::{Reply, Session};
 
 /// Everything a child may inherit. Tokens and `NODE_OPTIONS` stay behind.
 const INHERITED: &[&str] = &[
@@ -104,23 +107,8 @@ pub fn command(program: &str, extra: &[&str]) -> Command {
 /// Run to completion or to a limit. Every process it started is then stopped.
 /// `Err` means the program could not be run at all.
 pub fn run(command: &mut Command, limits: Limits) -> io::Result<Outcome> {
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    tree::prepare(command);
-    let mut child = command.spawn().map_err(|err| {
-        let program = command.get_program().to_string_lossy();
-        io::Error::new(err.kind(), format!("Cannot start {program}: {err}"))
-    })?;
-    let tree = match tree::Tree::adopt(&child) {
-        Ok(tree) => tree,
-        Err(err) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(err);
-        }
-    };
+    command.stdin(Stdio::null());
+    let (mut child, tree) = spawn(command)?;
     let (sender, receiver) = mpsc::channel();
     forward(child.stdout.take().unwrap(), 0, sender.clone());
     forward(child.stderr.take().unwrap(), 1, sender);
@@ -128,6 +116,24 @@ pub fn run(command: &mut Command, limits: Limits) -> io::Result<Outcome> {
     tree.kill();
     child.wait()?;
     outcome
+}
+
+/// Start `command` with piped output, in a tree that can be stopped as one.
+fn spawn(command: &mut Command) -> io::Result<(Child, tree::Tree)> {
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    tree::prepare(command);
+    let mut child = command.spawn().map_err(|err| {
+        let program = command.get_program().to_string_lossy();
+        io::Error::new(err.kind(), format!("Cannot start {program}: {err}"))
+    })?;
+    match tree::Tree::adopt(&child) {
+        Ok(tree) => Ok((child, tree)),
+        Err(err) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(err)
+        }
+    }
 }
 
 fn forward(mut pipe: impl Read + Send + 'static, stream: usize, sender: Sender<(usize, Vec<u8>)>) {

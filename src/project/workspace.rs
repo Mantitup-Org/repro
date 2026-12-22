@@ -1,17 +1,23 @@
 //! A disposable copy of a project that can be changed freely.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Once;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Once};
 use std::time::Duration;
 
+use super::dependencies::PackageGraph;
 use super::files::{Files, canonical, write_file, write_files};
 use crate::typescript::Compiler;
 
 /// A new lock file is unlocked for a moment, so younger ones are left alone.
 const LOCK_GRACE: Duration = Duration::from_secs(60);
+
+/// Where links to hidden packages wait, inside `node_modules`. Node never
+/// looks for a package with this name.
+const HIDDEN: &str = ".repro-hidden";
 
 /// A temporary project directory, deleted when dropped.
 ///
@@ -23,6 +29,9 @@ pub struct Workspace {
     lock: (PathBuf, File),
     fixed: Files,
     sources: Files,
+    /// Set while dependencies are reduced.
+    packages: Option<Arc<PackageGraph>>,
+    hidden: BTreeSet<String>,
 }
 
 impl Workspace {
@@ -51,6 +60,8 @@ impl Workspace {
             lock: (lock_path, lock),
             fixed: fixed.clone(),
             sources: Files::new(),
+            packages: None,
+            hidden: BTreeSet::new(),
         };
         write_files(&workspace.dir, fixed)?;
         Ok(workspace)
@@ -71,7 +82,16 @@ impl Workspace {
         &self.dir
     }
 
-    /// Hold exactly `sources`, and drop anything the last compiler run wrote.
+    /// From now on, show only the installed packages that the current
+    /// `package.json` needs. Links to the others are moved aside.
+    pub fn use_packages(&mut self, packages: Arc<PackageGraph>) -> io::Result<()> {
+        self.packages = Some(packages);
+        self.show_needed_packages()
+    }
+
+    /// Hold exactly `sources`, and drop anything the last run wrote, including
+    /// folders left empty.
+    /// A `package.json` among the sources replaces the original.
     pub fn set_sources(&mut self, sources: &Files) -> io::Result<()> {
         self.remove_extra_files(&self.dir, "", sources)?;
         for (name, content) in sources {
@@ -79,7 +99,45 @@ impl Workspace {
                 write_file(&self.dir, name, content)?;
             }
         }
+        // Restore configuration that an earlier source replaced, or that a
+        // tool rewrote, as Next.js does with `tsconfig.json`.
+        for (name, content) in &self.fixed {
+            if !sources.contains_key(name)
+                && fs::read(self.dir.join(name)).ok().as_deref() != Some(&content[..])
+            {
+                write_file(&self.dir, name, content)?;
+            }
+        }
         self.sources.clone_from(sources);
+        self.show_needed_packages()
+    }
+
+    fn show_needed_packages(&mut self) -> io::Result<()> {
+        let Some(packages) = &self.packages else {
+            return Ok(());
+        };
+        let manifest = self
+            .sources
+            .get("package.json")
+            .or_else(|| self.fixed.get("package.json"));
+        let hide: BTreeSet<String> = match manifest.and_then(|m| packages.needed(m)) {
+            Some(needed) => packages
+                .names()
+                .filter(|name| !needed.contains(*name))
+                .cloned()
+                .collect(),
+            None => BTreeSet::new(),
+        };
+        let modules = self.dir.join("node_modules");
+        let shown = modules.clone();
+        let hidden = modules.join(HIDDEN);
+        for name in self.hidden.difference(&hide) {
+            move_link(&hidden.join(name), &shown.join(name))?;
+        }
+        for name in hide.difference(&self.hidden) {
+            move_link(&shown.join(name), &hidden.join(name))?;
+        }
+        self.hidden = hide;
         Ok(())
     }
 
@@ -88,12 +146,20 @@ impl Workspace {
             let entry = entry?;
             let kind = entry.file_type()?;
             let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
-            // The only links are the packages. Never follow one.
-            if kind.is_symlink() {
+            // The only links are the packages. Never follow one. Launchers
+            // in `.bin` were copied there on purpose.
+            if kind.is_symlink() || name.ends_with("node_modules/.bin") {
                 continue;
             }
             if kind.is_dir() {
                 self.remove_extra_files(&entry.path(), &format!("{name}/"), sources)?;
+                // An empty folder can matter too: Next.js looks for `app`.
+                // Folders of packages stay.
+                if !name.split('/').any(|part| part == "node_modules")
+                    && fs::read_dir(entry.path())?.next().is_none()
+                {
+                    fs::remove_dir(entry.path())?;
+                }
             } else if !self.fixed.contains_key(&name) && !sources.contains_key(&name) {
                 fs::remove_file(entry.path())?;
             }
@@ -111,6 +177,15 @@ impl Drop for Workspace {
         }
         let _ = fs::remove_file(&self.lock.0);
     }
+}
+
+/// Move a package's link, if it is there.
+fn move_link(from: &Path, to: &Path) -> io::Result<()> {
+    if fs::symlink_metadata(from).is_err() {
+        return Ok(());
+    }
+    fs::create_dir_all(to.parent().expect("inside node_modules"))?;
+    fs::rename(from, to)
 }
 
 /// Delete the directories of runs that ended without cleaning up.
@@ -160,6 +235,34 @@ mod tests {
     }
 
     #[test]
+    fn shows_only_the_packages_the_current_manifest_needs() {
+        let all = r#"{"dependencies": {"a": "1", "@s/b": "1"}}"#;
+        let mut workspace = Workspace::new(&files(&[("package.json", all)])).unwrap();
+        let modules = workspace.path().join("node_modules");
+        for name in ["a", "@s/b", "c"] {
+            fs::create_dir_all(modules.join(name)).unwrap();
+        }
+        // `a` uses `c`.
+        let graph = PackageGraph::from_listing("a\tc\n@s/b\nc\n");
+        workspace.use_packages(Arc::new(graph)).unwrap();
+        let shown = |name: &str| modules.join(name).exists();
+        assert!(shown("a") && shown("@s/b") && shown("c"));
+
+        let only_b = r#"{"dependencies": {"@s/b": "1"}}"#;
+        workspace
+            .set_sources(&files(&[("package.json", only_b)]))
+            .unwrap();
+        assert!(!shown("a") && shown("@s/b") && !shown("c"));
+        // Without the smaller manifest, the original's packages come back.
+        workspace.set_sources(&Files::new()).unwrap();
+        assert!(shown("a") && shown("@s/b") && shown("c"));
+        assert_eq!(
+            fs::read_to_string(workspace.path().join("package.json")).unwrap(),
+            all
+        );
+    }
+
+    #[test]
     fn holds_only_the_fixed_files_and_the_current_sources() {
         let mut workspace = Workspace::new(&files(&[("tsconfig.json", "{}")])).unwrap();
         let dir = workspace.path().to_owned();
@@ -167,8 +270,11 @@ mod tests {
             .set_sources(&files(&[("src/a.ts", "1"), ("src/b.ts", "2")]))
             .unwrap();
         fs::write(dir.join("cache.tsbuildinfo"), "stale").unwrap();
+        fs::create_dir_all(dir.join("app/empty")).unwrap();
+        fs::write(dir.join("tsconfig.json"), "{\"rewritten\": true}").unwrap();
         workspace.set_sources(&files(&[("src/b.ts", "3")])).unwrap();
-        assert!(dir.join("tsconfig.json").exists());
+        assert_eq!(fs::read_to_string(dir.join("tsconfig.json")).unwrap(), "{}");
+        assert!(!dir.join("app").exists());
         assert!(!dir.join("src/a.ts").exists());
         assert!(!dir.join("cache.tsbuildinfo").exists());
         assert_eq!(fs::read_to_string(dir.join("src/b.ts")).unwrap(), "3");

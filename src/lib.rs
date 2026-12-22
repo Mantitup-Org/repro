@@ -6,6 +6,8 @@
 //! knows nothing about TypeScript.
 
 pub mod export;
+pub mod json;
+pub mod oracle;
 pub mod project;
 mod reduce;
 pub mod runner;
@@ -13,4 +15,4 @@ pub mod shrink;
 mod terminal;
 pub mod typescript;
 
-pub use reduce::reduce;
+pub use reduce::{reduce, reduce_batched};

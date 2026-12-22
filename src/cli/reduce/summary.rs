@@ -3,8 +3,8 @@
 use std::path::Path;
 use std::time::Duration;
 
+use repro::oracle::Failure;
 use repro::project::{Files, count_lines};
-use repro::typescript::Diagnostic;
 
 use crate::cli::ui::{self, Color, Ui};
 
@@ -12,18 +12,25 @@ const BAR: usize = 30;
 const SHARE_BAR: usize = 18;
 
 pub struct Summary<'a> {
-    /// The target error at its final position.
-    pub target: &'a Diagnostic,
+    /// For example `TS2322` or `failing test`.
+    pub title: &'a str,
+    /// The target at its final position.
+    pub target: &'a Failure,
+    /// What stayed the same, such as "same file, code and message".
+    pub kept: &'a str,
     pub before: &'a Files,
     pub after: &'a Files,
     pub trials: usize,
     pub elapsed: Duration,
     /// How the clean check went, or why it failed.
     pub verified: Result<&'a str, &'a str>,
-    pub typescript: &'a str,
+    /// For example `TypeScript 5.9.3`.
+    pub tool: &'a str,
+    /// Dependencies removed from `package.json`.
+    pub removed_dependencies: &'a [String],
     pub out: &'a Path,
     /// Commands a maintainer runs in the folder.
-    pub commands: [String; 2],
+    pub commands: &'a [String],
 }
 
 pub fn print(ui: &Ui, summary: &Summary) {
@@ -31,7 +38,7 @@ pub fn print(ui: &Ui, summary: &Summary) {
     let (lines_before, lines_after) = (count_lines(summary.before), count_lines(summary.after));
 
     ui.blank();
-    ui.section(&format!("Result  /  {} reproduction", summary.target.code));
+    ui.section(&format!("Result  /  {} reproduction", summary.title));
     let status = match summary.verified {
         Ok(_) => ui.paint(Color::Good, "Verified"),
         Err(_) => ui.paint(Color::Bad, "Unverified"),
@@ -42,14 +49,20 @@ pub fn print(ui: &Ui, summary: &Summary) {
         ui::count(lines_after, "line"),
         ui::count(summary.trials, "trial"),
         ui::duration(summary.elapsed),
-        ui.paint(Color::Dim, format!("typescript {}", summary.typescript))
+        ui.paint(Color::Dim, summary.tool.to_lowercase())
     );
     let detail = summary.verified.unwrap_or_else(|reason| reason);
     repro::note!("  {}", ui.paint(Color::Dim, detail));
 
     ui.blank();
     let fraction = |lines: usize| lines as f64 / lines_before.max(1) as f64;
-    let size = |files: usize, lines: usize| format!("{files:>3} files {lines:>6} lines");
+    let size = |files: usize, lines: usize| {
+        format!(
+            "{:>9} {:>12}",
+            ui::count(files, "file"),
+            ui::count(lines, "line")
+        )
+    };
     repro::note!(
         "Before  {}   {}",
         ui.bar(1.0, BAR, Color::Dim),
@@ -65,7 +78,10 @@ pub fn print(ui: &Ui, summary: &Summary) {
         )
     );
     if summary.verified.is_ok() {
-        ui.ok("same file, code and message · replayed twice · your project is unchanged");
+        ui.ok(format!(
+            "{} · replayed twice · your project is unchanged",
+            summary.kept
+        ));
     }
 
     ui.blank();
@@ -75,37 +91,47 @@ pub fn print(ui: &Ui, summary: &Summary) {
     ui.blank();
     ui.section("What's left");
     print_files(ui, summary.after, lines_after);
-    let removed = files_before - files_after;
+    let removed = files_before.saturating_sub(files_after);
     if removed > 0 {
         repro::note!(
             "{}",
-            ui.paint(Color::Dim, format!("{removed} files removed"))
+            ui.paint(
+                Color::Dim,
+                format!("{} removed", ui::count(removed, "file"))
+            )
+        );
+    }
+    if !summary.removed_dependencies.is_empty() {
+        repro::note!(
+            "{}",
+            ui.paint(
+                Color::Dim,
+                format!(
+                    "{} removed from package.json: {}",
+                    ui::count(summary.removed_dependencies.len(), "dependency"),
+                    summary.removed_dependencies.join(", ")
+                )
+            )
         );
     }
 
     ui.blank();
     let folder = quote(summary.out);
     ui.hint("Open the reproduction", &[format!("code {folder}")]);
-    let [install, check] = &summary.commands;
-    ui.hint(
-        "Check it like a maintainer",
-        &[format!("cd {folder}"), install.clone(), check.clone()],
-    );
+    let mut steps = vec![format!("cd {folder}")];
+    steps.extend(summary.commands.iter().cloned());
+    ui.hint("Check it like a maintainer", &steps);
 }
 
-fn print_error(ui: &Ui, target: &Diagnostic) {
-    if let Some(file) = &target.file {
-        let location = format!("{file}({},{})", target.line, target.column);
-        repro::note!("{}", ui.paint(Color::Dim, location));
-    }
-    let mut message = target.message.lines();
+fn print_error(ui: &Ui, target: &Failure) {
+    let mut lines = target.text.lines();
     repro::note!(
         "{} {}",
-        ui.paint(Color::Bad, &target.code),
-        ui.paint(Color::Bold, message.next().unwrap_or_default())
+        ui.paint(Color::Bad, "×"),
+        ui.paint(Color::Bold, lines.next().unwrap_or_default())
     );
-    for line in message {
-        repro::note!("{}", ui.paint(Color::Dim, line));
+    for line in lines {
+        repro::note!("  {}", ui.paint(Color::Dim, line));
     }
 }
 

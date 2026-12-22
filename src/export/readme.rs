@@ -2,83 +2,72 @@
 
 use std::fmt;
 
-use crate::project::PackageManager;
-use crate::typescript::Diagnostic;
+use crate::oracle::Failure;
 
 pub struct Versions {
-    pub typescript: String,
+    /// For example `TypeScript 5.9.3` or `Vitest 3.2.4`.
+    pub tool: Option<String>,
     pub node: String,
 }
 
 pub struct Readme<'a> {
-    pub target: &'a Diagnostic,
-    /// Errors from the original project that could not be removed.
-    pub other_errors: usize,
-    /// The compiler arguments that were used for every check.
-    pub check_args: &'a [&'a str],
+    /// For example `TS2322` or `a failing test`.
+    pub title: &'a str,
+    pub target: &'a Failure,
+    /// Failures from the original project that could not be removed.
+    pub other_failures: usize,
+    /// Install the dependencies, then show the failure.
+    pub commands: &'a [String],
+    pub removed_dependencies: &'a [String],
     pub versions: &'a Versions,
-    pub package_manager: Option<PackageManager>,
     /// How the clean replay went, as one or more sentences.
     pub status: &'a str,
 }
 
-impl Readme<'_> {
-    /// Install the dependencies, then run the compiler.
-    pub fn commands(&self) -> [String; 2] {
-        let install = match self.package_manager {
-            Some(manager) => manager.install_command().to_owned(),
-            None => format!(
-                "npm install --no-save --ignore-scripts typescript@{}",
-                self.versions.typescript
-            ),
-        };
-        // Quote only when needed, so the usual command stays easy to read.
-        let arguments: Vec<String> = self
-            .check_args
-            .iter()
-            .map(|arg| match arg.contains(' ') {
-                true => format!("\"{arg}\""),
-                false => (*arg).to_owned(),
-            })
-            .collect();
-        [install, format!("npx tsc {}", arguments.join(" "))]
-    }
-}
-
 impl fmt::Display for Readme<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Versions { typescript, node } = self.versions;
-        let [install, check] = self.commands();
         writeln!(
             f,
-            "# Reproduction of {code}
+            "# Reproduction of {title}
 
 Run these commands in this folder.
 
 ```sh
-{install}
-{check}
+{commands}
 ```
 
-Expected error:
+Expected failure:
 
 ```text
 {target}
 ```
 ",
-            code = self.target.code,
+            title = self.title,
+            commands = self.commands.join("\n"),
             target = self.target,
         )?;
-        if self.other_errors > 0 {
+        if self.other_failures > 0 {
             writeln!(
                 f,
-                "The compiler also reports {} other error(s) that were in the original project.\n",
-                self.other_errors
+                "The original project also reported {} other failure(s) that are still here.\n",
+                self.other_failures
             )?;
         }
+        if !self.removed_dependencies.is_empty() {
+            writeln!(
+                f,
+                "These dependencies were removed from `package.json` because the failure \
+                 does not need them: {}.\n",
+                self.removed_dependencies.join(", ")
+            )?;
+        }
+        let found_with = match &self.versions.tool {
+            Some(tool) => format!("{tool} and Node.js {}", self.versions.node),
+            None => format!("Node.js {}", self.versions.node),
+        };
         writeln!(
             f,
-            "Found with TypeScript {typescript} and Node.js {node}.\n\n**Status** · {}",
+            "Found with {found_with}.\n\n**Status** · {}",
             self.status
         )
     }
@@ -87,32 +76,41 @@ Expected error:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::typescript::{Diagnostic, failure};
 
     #[test]
-    fn gives_a_command_for_each_kind_of_project() {
-        let target = Diagnostic::parse("a.ts(1,2): error TS2322: No.").unwrap();
+    fn lists_the_commands_and_the_expected_failure() {
+        let target = failure(&Diagnostic::parse("a.ts(1,2): error TS2322: No.").unwrap());
         let versions = Versions {
-            typescript: "5.9.3".into(),
+            tool: Some("TypeScript 5.9.3".into()),
             node: "24.0.0".into(),
         };
+        let commands = [
+            "npm ci --ignore-scripts".to_owned(),
+            "npx tsc -p tsconfig.json".to_owned(),
+        ];
         let mut readme = Readme {
+            title: "TS2322",
             target: &target,
-            other_errors: 0,
-            check_args: &["--noEmit", "-p", "tsconfig.json"],
+            other_failures: 0,
+            commands: &commands,
+            removed_dependencies: &[],
             versions: &versions,
-            package_manager: Some(PackageManager::Pnpm),
             status: "Verified.",
         };
         let text = readme.to_string();
-        assert!(text.contains("pnpm install --frozen-lockfile"));
-        assert!(text.contains("npx tsc --noEmit -p tsconfig.json\n"));
+        assert!(text.starts_with("# Reproduction of TS2322\n"));
+        assert!(text.contains("npm ci --ignore-scripts\nnpx tsc -p tsconfig.json\n"));
         assert!(text.contains("a.ts(1,2): error TS2322: No.\n"));
-        assert!(!text.contains("other error"));
+        assert!(text.contains("TypeScript 5.9.3 and Node.js 24.0.0"));
+        assert!(!text.contains("other failure"));
+        assert!(!text.contains("removed"));
 
-        readme.package_manager = None;
-        readme.check_args = &["-p", "my app/tsconfig.json"];
+        let removed = ["left-pad".to_owned()];
+        readme.removed_dependencies = &removed;
+        readme.other_failures = 1;
         let text = readme.to_string();
-        assert!(text.contains("typescript@5.9.3"));
-        assert!(text.contains("-p \"my app/tsconfig.json\""));
+        assert!(text.contains("1 other failure(s)"));
+        assert!(text.contains("does not need them: left-pad."));
     }
 }

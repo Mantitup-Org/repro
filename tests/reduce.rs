@@ -63,6 +63,14 @@ fn reduce(project: &Path, out: &Path, extra: &[&str]) -> Output {
         .unwrap()
 }
 
+fn sources(files: &Files) -> Vec<&str> {
+    files
+        .keys()
+        .filter(|name| name.starts_with("src/"))
+        .map(String::as_str)
+        .collect()
+}
+
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
@@ -78,8 +86,7 @@ fn exports_a_smaller_project_that_works_elsewhere() {
     assert_eq!(read_tree(&shop()), before, "the original was modified");
 
     let exported = read_tree(&out);
-    assert!(!exported.contains_key("src/receipt.ts"));
-    assert!(!exported.contains_key("src/index.ts"));
+    assert_eq!(sources(&exported), ["src/cart.ts"]);
     assert!(exported["src/cart.ts"].len() < before["src/cart.ts"].len());
     let readme = String::from_utf8_lossy(&exported["README.md"]);
     assert!(readme.contains(TARGET), "{readme}");
@@ -97,6 +104,15 @@ fn exports_a_smaller_project_that_works_elsewhere() {
     assert_eq!(report.lines().count(), 1, "{report}");
     assert!(report.starts_with("src/cart.ts("), "{report}");
     assert!(report.trim_end().ends_with(TARGET), "{report}");
+
+    // Trying candidates side by side must not change the result.
+    let one_at_a_time = temporary.path().join("one");
+    let output = reduce(&shop(), &one_at_a_time, &["--jobs", "1"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        read_tree(&one_at_a_time)["src/cart.ts"],
+        exported["src/cart.ts"]
+    );
 }
 
 /// A React app made with Vite. Its configuration forbids unused code, which
@@ -112,20 +128,17 @@ fn reduces_a_react_app_to_the_files_behind_the_error() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(read_tree(&app), before, "the original was modified");
     let exported = read_tree(&out);
-    let sources: Vec<&str> = exported
-        .keys()
-        .filter(|name| name.starts_with("src/"))
-        .map(String::as_str)
-        .collect();
-    assert_eq!(
-        sources,
-        [
-            "src/components/CartSummary.tsx",
-            "src/components/Price.tsx",
-            "src/lib/money.ts",
-            "src/types.ts"
-        ]
-    );
+    // Everything the error needs is merged into the file that reports it.
+    let file = "src/components/CartSummary.tsx";
+    assert_eq!(sources(&exported), [file]);
+    let code = String::from_utf8_lossy(&exported[file]);
+    for needed in ["function Price", "formatMoney(", "cents={total}"] {
+        assert!(code.contains(needed), "{needed} in {code}");
+    }
+    assert!(code.lines().count() < 45, "{code}");
+    // React itself is not needed for this type error.
+    let manifest = String::from_utf8_lossy(&exported["package.json"]);
+    assert!(!manifest.contains("\"react\""), "{manifest}");
 }
 
 #[test]

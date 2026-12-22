@@ -3,8 +3,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::check::Check;
-use crate::runner::{self, Limits, Outcome};
+use super::check;
+use super::outline::Outline;
+use super::server::Server;
+use crate::oracle::Check;
+use crate::runner::{self, Limits, Outcome, Session};
 
 const HELPER: &str = include_str!("helper.mjs");
 
@@ -24,15 +27,6 @@ pub struct Compiler {
     allow_unused: bool,
 }
 
-/// A removable piece of source code, in bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Span {
-    /// How many other removable pieces contain this one.
-    pub depth: usize,
-    pub start: usize,
-    pub end: usize,
-}
-
 impl Compiler {
     pub fn new(root: PathBuf, config: &str, target_code: &str, limits: Limits) -> Self {
         Self {
@@ -41,6 +35,13 @@ impl Compiler {
             root,
             allow_unused: !UNUSED_CODES.contains(&target_code),
         }
+    }
+
+    /// Whether the project has a TypeScript parser that `outline` can use.
+    pub fn has_parser(&self) -> bool {
+        self.root
+            .join("node_modules/typescript/package.json")
+            .is_file()
     }
 
     /// The arguments of every check. Exports document the same ones.
@@ -60,7 +61,7 @@ impl Compiler {
                 code,
                 stdout,
                 stderr,
-            } => Check::read(code, &self.hide_paths(dir, &stdout), &stderr),
+            } => check::read(code, &self.hide_paths(dir, &stdout), &stderr),
             stopped => Check::Inconclusive(stopped.describe()),
         })
     }
@@ -98,16 +99,38 @@ impl Compiler {
         Ok(stdout.lines().map(PathBuf::from).collect())
     }
 
-    /// The statements and type members in `file`. `Err` explains why the file
+    /// The pieces of `file` a search may change. `Err` explains why the file
     /// could not be parsed, which only means its code is left as it is.
-    pub fn outline(&self, dir: &Path, file: &str) -> io::Result<Result<Vec<Span>, String>> {
+    pub fn outline(&self, dir: &Path, file: &str) -> io::Result<Result<Outline, String>> {
         let outcome = self.helper("outline", dir, &[dir.join(file), dir.join(&self.config)])?;
-        Ok(outcome.success().and_then(|stdout| {
-            stdout
-                .lines()
-                .map(|line| parse_span(line).ok_or_else(|| format!("Unexpected outline: {line}")))
-                .collect()
-        }))
+        Ok(outcome.success().and_then(Outline::parse))
+    }
+
+    /// A compiler that stays loaded in `dir`. It starts on first use.
+    pub fn server(&self, dir: &Path) -> Server<'_> {
+        let check_args: Vec<String> = self.check_args().into_iter().map(String::from).collect();
+        let dir_owned = dir.to_owned();
+        let session = Session::new(
+            move || {
+                let mut node = runner::command("node", &[]);
+                node.args(["--input-type=module", "--eval", HELPER, "--", "serve"])
+                    .arg(&dir_owned)
+                    .args(&check_args)
+                    .current_dir(&dir_owned);
+                node
+            },
+            self.limits,
+        );
+        Server::new(self, dir, session)
+    }
+
+    /// What `Packages` reads: each package in `modules` and what it uses.
+    pub fn list_packages(&self, modules: &Path) -> io::Result<String> {
+        let outcome = self.helper("packages", modules, &[])?;
+        outcome
+            .success()
+            .map(str::to_owned)
+            .map_err(|reason| io::Error::other(format!("Cannot list installed packages: {reason}")))
     }
 
     /// Make the packages in `from` available in the new directory `to`.
@@ -136,7 +159,7 @@ impl Compiler {
     }
 
     /// Messages can quote absolute paths. Make them independent of the folder.
-    fn hide_paths(&self, dir: &Path, output: &str) -> String {
+    pub(super) fn hide_paths(&self, dir: &Path, output: &str) -> String {
         [dir, &self.root]
             .iter()
             .fold(output.to_owned(), |text, dir| {
@@ -144,16 +167,6 @@ impl Compiler {
                 text.replace(&format!("{prefix}/"), "")
             })
     }
-}
-
-fn parse_span(line: &str) -> Option<Span> {
-    let mut numbers = line.split(' ').map(|number| number.parse().ok());
-    let span = Span {
-        depth: numbers.next()??,
-        start: numbers.next()??,
-        end: numbers.next()??,
-    };
-    numbers.next().is_none().then_some(span)
 }
 
 #[cfg(test)]
