@@ -1,0 +1,18 @@
+Repro
+Copyright (c) 2026 Mantitup and the Repro contributors
+
+This product is developed at https://github.com/Mantitup-Org/repro and is
+licensed under the GNU Affero General Public License, version 3 only
+(AGPL-3.0-only). The full text is in LICENSE.
+
+Code published before Repro moved to the AGPL was released under the MIT
+License or the Apache License 2.0, and stays available under those terms.
+
+"Repro" and the Repro logo are trademarks of Mantitup. The license covers
+the code. It does not grant permission to use these names or the logo; see
+TRADEMARKS.md.
+
+If you convey Repro or a work based on it, keep this NOTICE file and the
+copyright notices with it, release your version under the AGPL-3.0 with its
+complete source code, and state that you changed it and when, as section 5
+of the license requires.

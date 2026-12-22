@@ -2,7 +2,7 @@
   "name": "@mantitup/repro",
   "version": "0.0.0",
   "description": "Turn a big bug into a tiny reproduction. Repro shrinks a JavaScript or TypeScript project to the few lines that still fail.",
-  "license": "MIT OR Apache-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Mantitup-Org/repro.git"

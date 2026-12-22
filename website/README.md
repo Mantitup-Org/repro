@@ -8,11 +8,25 @@ The site for Repro: a home page, the docs, guides and install instructions. It u
 cd website
 npm install
 npm run dev        # http://localhost:3000
-npm run build      # a production build, and a type check
+npm run build      # every page as static files in out/, and a type check
+npm run preview    # the built site in Cloudflare's runtime, at http://localhost:8787
 npm run typecheck
 ```
 
-Set `NEXT_PUBLIC_SITE_URL` to the public address when you deploy, for example `https://repro.example.org`. It is used for canonical links, the sitemap and `robots.txt`.
+## Deploy
+
+The site is a static export: `npm run build` writes every page to `out/`, and a Cloudflare Worker serves those files at **https://repro.mantitup.tech**. Nothing runs on a server, so a page that needs one (cookies, request headers, dynamic routes without `generateStaticParams`) fails the build instead of failing in production.
+
+[wrangler.jsonc](wrangler.jsonc) holds the Worker's settings: the custom domain, how paths map to `.html` files, and the 404 page. [public/_headers](public/_headers) sets the cache headers.
+
+```sh
+npx wrangler login   # once
+npm run deploy       # build, then upload out/
+```
+
+The domain `mantitup.tech` must be a zone in the same Cloudflare account. On the first deploy Cloudflare creates the DNS record and the certificate for `repro.mantitup.tech`. If a DNS record for `repro` already exists, delete it first.
+
+The canonical links, the sitemap and `robots.txt` use `https://repro.mantitup.tech`. To build for another address, set `NEXT_PUBLIC_SITE_URL`.
 
 ## Add a page
 
