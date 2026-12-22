@@ -6,6 +6,7 @@
 
 mod build;
 mod command;
+mod detect;
 mod failure;
 mod runtime;
 mod test_runner;
@@ -14,6 +15,7 @@ mod test_server;
 use std::io;
 use std::path::Path;
 
+pub use detect::{Plan, detect};
 pub use failure::{Check, Failure, Verdict};
 pub use test_runner::{Runner, Selected, TestRunner};
 pub use test_server::TestServer;
@@ -25,6 +27,7 @@ use crate::typescript::Compiler;
 /// Where the report of a test run is written, inside the copy.
 const REPORT: &str = ".repro-report.json";
 
+#[derive(Clone)]
 pub enum Kind {
     /// A TypeScript compiler error.
     TypeScript,

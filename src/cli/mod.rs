@@ -3,6 +3,7 @@
 mod args;
 mod demo;
 mod reduce;
+mod scan;
 mod ui;
 
 use std::io::IsTerminal;
@@ -27,6 +28,7 @@ pub fn run(args: impl Iterator<Item = String>) -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Ok(Command::Demo) => demo::run(&ui),
+        Ok(Command::Scan(options)) => scan::run(&options, &ui),
         Ok(Command::Reduce(options)) => reduce::run(&options, &ui),
         Err(message) => {
             ui.error(&message);

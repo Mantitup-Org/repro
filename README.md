@@ -17,6 +17,28 @@ cargo run --quiet -- reduce examples/shop --diagnostic TS2322 --out ../shop-repr
 
 The output folder holds the remaining source, the original configuration, the manifest, the lockfile and a short README. That README lists the commands to run, the expected failure, the tool versions and whether the clean check passed.
 
+### Find every failure at once
+
+If you don't know which failure to reduce, let Repro look first.
+
+```powershell
+cargo run --quiet -- scan examples/gallery
+```
+
+`repro scan` finds the checks the project already has: the TypeScript compiler for `tsconfig.json` and the configurations it references, Vitest or Jest, and the `build` script in `package.json`. It runs each one in a copy of the project and lists every failure with a number. In a terminal, it then asks which ones to reduce. Each one gets its own folder, such as `gallery-repro/1-ts2724` and `gallery-repro/2-build`.
+
+On the gallery example it found two failures, a TypeScript error and the Vite build error, and reduced both in under a minute.
+
+| Option | Purpose |
+| --- | --- |
+| `--all` | Reduce every failure without asking. |
+| `--pick 1,3` | Reduce only these failures. |
+| `--out <folder>` | Where the folders go. The default is a folder beside the project, named after it with `-repro` at the end. |
+| `--run "<command>"` | Also run this command and look for an uncaught error. Repeat it for more commands. Repro never starts the `start` or `dev` script by itself, because a server keeps running until it is stopped. |
+| `--project <file>` | Check only this TypeScript configuration. |
+
+`scan` also accepts the shared options listed below, such as `--install`, `--jobs` and `--env`. It can only find bugs that make something fail. A bug that prints no error, such as wrong output or a broken layout, needs a failing test first.
+
 ### Try it on a React app
 
 [The storefront](examples/storefront/src) is a small React app made with Vite. It runs in the browser, but a formatted price is passed to a component that expects a number.
@@ -57,10 +79,11 @@ cargo run --quiet -- reduce examples/orders --run "node src/index.js" --out ../o
 Install the project's dependencies first. Repro uses the tools in the project's own `node_modules`.
 
 ```text
+repro scan <project> [--all | --pick 1,3] [--out <folder>] [options]
 repro reduce <project> <failure> --out <folder> [options]
 ```
 
-Choose exactly one failure:
+With `reduce`, choose exactly one failure:
 
 | Failure | What stays the same |
 | --- | --- |
@@ -76,6 +99,11 @@ Repro shows the matching failures and asks you to choose one with `--pick` when 
 | `--out <folder>` | A new or empty folder outside the project. |
 | `--pick <number>` | Choose one of several matching failures. Repro prints the numbered list. |
 | `--project <file>` | The TypeScript configuration file. Vite projects usually need `tsconfig.app.json`. |
+
+These options work with both `scan` and `reduce`:
+
+| Option | Purpose |
+| --- | --- |
 | `--install` | Verify with a fresh `npm ci --ignore-scripts`. This uses the network and needs an npm lockfile. |
 | `--keep-dependencies` | Leave `package.json` and the lockfile as they are. |
 | `--env <name>` | Pass this environment variable to commands and test runners. Repeat it for more. |
@@ -160,7 +188,7 @@ Each folder has one job and its unit tests sit beside the code.
 | Path | Responsibility |
 | --- | --- |
 | [src/reduce.rs](src/reduce.rs) | The deletion algorithm. It takes a list and a check, and knows nothing about JavaScript. |
-| [src/oracle/](src/oracle) | Runs one kind of check, turns its output into failures and decides whether a candidate still shows the target. One file each for commands, uncaught errors, test runners and builds. `vitest_server.mjs` keeps Vitest loaded. |
+| [src/oracle/](src/oracle) | Runs one kind of check, turns its output into failures and decides whether a candidate still shows the target. One file each for commands, uncaught errors, test runners and builds. `detect.rs` finds the checks a project has, and `vitest_server.mjs` keeps Vitest loaded. |
 | [src/typescript/](src/typescript) | Runs the compiler and parses its errors. `helper.mjs` outlines files with the project's own parser, lists installed packages and serves the compiler that stays loaded. `lines.rs` outlines code without a parser. |
 | [src/runner/](src/runner) | Runs a program, or keeps one running for requests, with a time limit, an output limit and a small environment. |
 | [src/project/](src/project) | Decides which files matter, reads and edits `package.json` and npm lockfiles, and manages the temporary copy. |
@@ -169,9 +197,9 @@ Each folder has one job and its unit tests sit beside the code.
 | [src/json.rs](src/json.rs) | A small JSON reader and writer that keeps the original layout of manifests and lockfiles. |
 | [src/cli/](src/cli) | Reads arguments and connects the parts. Each command has its own file. |
 | [src/cli/ui/](src/cli/ui) | Colors, the logo, sections, bars and the progress line. |
-| [tests/](tests) | Runs the finished program from the outside. `reduce.rs` covers TypeScript errors and `modes.rs` the other failures. |
+| [tests/](tests) | Runs the finished program from the outside. `reduce.rs` covers TypeScript errors, `modes.rs` the other failures and `scan.rs` the scan. |
 
-Some common changes are small. A new package manager needs an entry in [package_manager.rs](src/project/package_manager.rs). A new test runner needs a case in [test_runner.rs](src/oracle/test_runner.rs). A new kind of failure needs a file in `src/oracle`, a case in its `Kind` and an option in [args.rs](src/cli/args.rs).
+Some common changes are small. A new package manager needs an entry in [package_manager.rs](src/project/package_manager.rs). A new test runner needs a case in [test_runner.rs](src/oracle/test_runner.rs), and a new kind of check for `scan` a case in [detect.rs](src/oracle/detect.rs). A new kind of failure needs a file in `src/oracle`, a case in its `Kind` and an option in [args.rs](src/cli/args.rs).
 
 ### The bundled demo
 

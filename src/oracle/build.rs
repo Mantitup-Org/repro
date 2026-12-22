@@ -64,9 +64,10 @@ fn is_error(line: &str) -> bool {
     if lower.starts_with("at ") || SUMMARIES.iter().any(|summary| lower.contains(summary)) {
         return false;
     }
+    // Code frames draw boxes and arrows, which are not words.
     let words = lower
-        .trim_end_matches([':', '.'])
         .split_whitespace()
+        .filter(|word| word.chars().any(char::is_alphanumeric))
         .count();
     // Headings such as `error during build:` or `Failed to compile.` say
     // nothing about which error it was.
@@ -114,7 +115,7 @@ mod tests {
         );
         let rolldown = "error during build:\n  Build failed with 1 error:\n\n  \
                         [MISSING_EXPORT] \"formatDate\" is not exported by \"src/dates.ts\".\n  \
-                        ╰────── Missing export\n      \
+                        ╰────── Missing export\n  │               ╰────── Missing export\n      \
                         at aggregateBindingErrorsIntoJsError (file:///x/rolldown/error.mjs:142:18) and more\n\
                         npm error Lifecycle script `build` failed with error:\n";
         assert_eq!(

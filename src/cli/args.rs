@@ -5,7 +5,11 @@ use std::path::PathBuf;
 pub const USAGE: &str = "\
 Usage:
   repro demo
+  repro scan <project> [--all | --pick <numbers>] [--out <folder>] [options]
   repro reduce <project> <failure> --out <folder> [options]
+
+scan finds the project's checks (TypeScript, Vitest or Jest, the build
+script), runs them, lists every failure and reduces the ones you choose.
 
 The failure to keep, one of:
   --diagnostic <code>     A TypeScript error, such as TS2322
@@ -13,10 +17,19 @@ The failure to keep, one of:
   --test <name>           A failing Vitest or Jest test, by its name or part of it
   --build <command>       A failing build, such as \"npm run build\"
 
+Options for scan:
+  --all                   Reduce every failure found
+  --pick <numbers>        Reduce these failures, such as 1,3
+  --out <folder>          A new folder for the reproductions [<project>-repro]
+  --project <file>        Check only this TypeScript configuration
+  --run <command>         Also run this command (repeatable)
+
 Options for reduce:
   --out <folder>          A new folder for the reproduction, outside the project
   --pick <number>         Which failure to keep when several match
   --project <file>        TypeScript configuration file [tsconfig.json]
+
+Options for both:
   --install               Verify with a fresh `npm ci` (uses the network)
   --keep-dependencies     Do not remove dependencies from package.json
   --env <name>            Pass this environment variable to commands (repeatable)
@@ -27,6 +40,7 @@ Options for reduce:
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
     Demo,
+    Scan(ScanOptions),
     Reduce(ReduceOptions),
     Help,
     Version,
@@ -45,14 +59,9 @@ pub enum Target {
     Build(String),
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub struct ReduceOptions {
-    pub project: PathBuf,
-    pub target: Target,
-    pub out: PathBuf,
-    /// Counted from one, as printed.
-    pub pick: Option<usize>,
-    pub config: String,
+/// Settings shared by `scan` and `reduce`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Settings {
     pub install: bool,
     pub time_limit: u64,
     pub timeout: u64,
@@ -62,10 +71,79 @@ pub struct ReduceOptions {
     pub env: Vec<String>,
 }
 
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            install: false,
+            time_limit: 600,
+            timeout: 60,
+            jobs: default_jobs(),
+            keep_dependencies: false,
+            env: Vec::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// Read `arg` if it is a shared setting. Returns whether it was one.
+    fn read(
+        &mut self,
+        arg: &str,
+        value: &mut dyn FnMut() -> Result<String, String>,
+    ) -> Result<bool, String> {
+        match arg {
+            "--install" => self.install = true,
+            "--keep-dependencies" => self.keep_dependencies = true,
+            "--env" => self.env.push(value()?),
+            "--time-limit" => self.time_limit = parse_number(arg, &value()?)?,
+            "--timeout" => self.timeout = parse_number(arg, &value()?)?,
+            "--jobs" => self.jobs = parse_jobs(&value()?)?,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReduceOptions {
+    pub project: PathBuf,
+    pub target: Target,
+    pub out: PathBuf,
+    /// Counted from one, as printed.
+    pub pick: Option<usize>,
+    pub config: String,
+    /// The exact failure to keep, from a scan. Not a command-line option.
+    pub exact: Option<String>,
+    pub settings: Settings,
+}
+
+/// Which failures a scan reduces.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Choice {
+    /// Ask in a terminal; otherwise only list them.
+    Ask,
+    All,
+    /// Counted from one, as printed.
+    Numbers(Vec<usize>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScanOptions {
+    pub project: PathBuf,
+    pub out: Option<PathBuf>,
+    pub choice: Choice,
+    /// Check only this TypeScript configuration.
+    pub config: Option<String>,
+    /// More commands to run.
+    pub run: Vec<String>,
+    pub settings: Settings,
+}
+
 pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let command = match args.next().as_deref() {
         Some("demo") => Command::Demo,
         Some("reduce") => return parse_reduce(args),
+        Some("scan") => return parse_scan(args),
         Some("help" | "--help" | "-h") => Command::Help,
         Some("--version" | "-V") => Command::Version,
         Some(other) => return Err(format!("Unknown command: {other}")),
@@ -79,12 +157,8 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> 
 
 fn parse_reduce(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let (mut project, mut target, mut out, mut pick) = (None, None, None, None);
-    let mut keep_dependencies = false;
-    let mut env = Vec::new();
     let mut config = "tsconfig.json".to_owned();
-    let mut install = false;
-    let (mut time_limit, mut timeout) = (600, 60);
-    let mut jobs = default_jobs();
+    let mut settings = Settings::default();
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
         match arg.as_str() {
@@ -93,15 +167,10 @@ fn parse_reduce(mut args: impl Iterator<Item = String>) -> Result<Command, Strin
             "--run" => set(&mut target, Target::Run(non_empty(&arg, value()?)?))?,
             "--test" => set(&mut target, Target::Test(non_empty(&arg, value()?)?))?,
             "--build" => set(&mut target, Target::Build(non_empty(&arg, value()?)?))?,
-            "--keep-dependencies" => keep_dependencies = true,
-            "--env" => env.push(value()?),
             "--out" => out = Some(PathBuf::from(value()?)),
             "--pick" => pick = Some(parse_number(&arg, &value()?)? as usize),
             "--project" => config = value()?.replace('\\', "/"),
-            "--install" => install = true,
-            "--time-limit" => time_limit = parse_number(&arg, &value()?)?,
-            "--timeout" => timeout = parse_number(&arg, &value()?)?,
-            "--jobs" => jobs = parse_jobs(&value()?)?,
+            _ if settings.read(&arg, &mut value)? => {}
             option if option.starts_with('-') => return Err(format!("Unknown option: {option}")),
             path if project.is_none() => project = Some(PathBuf::from(path)),
             extra => return Err(format!("Unexpected argument: {extra}")),
@@ -113,13 +182,55 @@ fn parse_reduce(mut args: impl Iterator<Item = String>) -> Result<Command, Strin
         out: out.ok_or("Choose a new folder with --out.")?,
         pick,
         config,
-        install,
-        time_limit,
-        timeout,
-        jobs,
-        keep_dependencies,
-        env,
+        exact: None,
+        settings,
     }))
+}
+
+fn parse_scan(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
+    let (mut project, mut out, mut config) = (None, None, None);
+    let mut choice = Choice::Ask;
+    let mut run = Vec::new();
+    let mut settings = Settings::default();
+    while let Some(arg) = args.next() {
+        let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
+        match arg.as_str() {
+            "--help" | "-h" => return Ok(Command::Help),
+            "--all" => choice = Choice::All,
+            "--pick" => choice = Choice::Numbers(parse_numbers(&value()?)?),
+            "--out" => out = Some(PathBuf::from(value()?)),
+            "--project" => config = Some(value()?.replace('\\', "/")),
+            "--run" => run.push(non_empty(&arg, value()?)?),
+            _ if settings.read(&arg, &mut value)? => {}
+            option if option.starts_with('-') => return Err(format!("Unknown option: {option}")),
+            path if project.is_none() => project = Some(PathBuf::from(path)),
+            extra => return Err(format!("Unexpected argument: {extra}")),
+        }
+    }
+    Ok(Command::Scan(ScanOptions {
+        project: project.ok_or("Choose a project folder.")?,
+        out,
+        choice,
+        config,
+        run,
+        settings,
+    }))
+}
+
+/// Numbers such as `1,3` or `1 3`, counted from one.
+pub fn parse_numbers(text: &str) -> Result<Vec<usize>, String> {
+    let mut numbers = Vec::new();
+    for part in text.split([',', ' ']).filter(|part| !part.is_empty()) {
+        match part.parse() {
+            Ok(number @ 1..) if !numbers.contains(&number) => numbers.push(number),
+            Ok(1..) => {}
+            _ => return Err(format!("{part} is not a failure number")),
+        }
+    }
+    match numbers.is_empty() {
+        true => Err("Choose at least one failure number".to_owned()),
+        false => Ok(numbers),
+    }
 }
 
 fn set(target: &mut Option<Target>, value: Target) -> Result<(), String> {
@@ -187,13 +298,13 @@ mod tests {
         assert_eq!(options.out, PathBuf::from("./small"));
         assert_eq!(options.pick, Some(2));
         assert_eq!(options.config, "tsconfig.json");
-        assert!(!options.install);
-        assert!((1..=4).contains(&options.jobs));
+        assert!(!options.settings.install);
+        assert!((1..=4).contains(&options.settings.jobs));
         let parsed = parse_text("reduce a --diagnostic 1 --out b --jobs 7");
-        assert!(matches!(
-            parsed,
-            Ok(Command::Reduce(ReduceOptions { jobs: 7, .. }))
-        ));
+        let Ok(Command::Reduce(options)) = parsed else {
+            panic!("{parsed:?}");
+        };
+        assert_eq!(options.settings.jobs, 7);
     }
 
     #[test]
@@ -213,8 +324,8 @@ mod tests {
             panic!("not parsed");
         };
         assert_eq!(options.target, Target::Run("node src/index.js".into()));
-        assert_eq!(options.env, ["API_URL"]);
-        assert!(options.keep_dependencies);
+        assert_eq!(options.settings.env, ["API_URL"]);
+        assert!(options.settings.keep_dependencies);
         for (option, expected) in [
             ("--test", Target::Test("cart totals".into())),
             ("--build", Target::Build("cart totals".into())),
@@ -225,6 +336,27 @@ mod tests {
             };
             assert_eq!(options.target, expected);
         }
+    }
+
+    #[test]
+    fn reads_a_scan() {
+        let parsed = parse_text("scan app --pick 3,1 --run x --run y --jobs 2");
+        let Ok(Command::Scan(options)) = parsed else {
+            panic!("{parsed:?}");
+        };
+        assert_eq!(options.project, PathBuf::from("app"));
+        assert_eq!(options.choice, Choice::Numbers(vec![3, 1]));
+        assert_eq!(options.run, ["x", "y"]);
+        assert_eq!(options.settings.jobs, 2);
+        assert_eq!(options.out, None);
+        let parsed = parse_text("scan app --all --out o --project tsconfig.app.json");
+        let Ok(Command::Scan(options)) = parsed else {
+            panic!("{parsed:?}");
+        };
+        assert_eq!(options.choice, Choice::All);
+        assert_eq!(options.config.as_deref(), Some("tsconfig.app.json"));
+        assert_eq!(parse_numbers("2, 2 5"), Ok(vec![2, 5]));
+        assert!(parse_numbers("0").is_err() && parse_numbers(",").is_err());
     }
 
     #[test]
@@ -241,6 +373,8 @@ mod tests {
             ("reduce a --pick 0", "whole number"),
             ("reduce a --fast", "Unknown option: --fast"),
             ("reduce a --jobs 0", "--jobs needs a whole number"),
+            ("scan", "project folder"),
+            ("scan a --pick x", "not a failure number"),
         ] {
             let message = parse_text(text).unwrap_err();
             assert!(message.contains(expected), "{text}: {message}");

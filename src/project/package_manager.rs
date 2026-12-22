@@ -1,5 +1,7 @@
 //! Recognize the package manager from its lockfile.
 
+use std::path::Path;
+
 use super::Files;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +32,25 @@ impl PackageManager {
             .iter()
             .find(|(name, _)| files.contains_key(*name))
             .map(|(_, manager)| *manager)
+    }
+
+    /// The manager whose lockfile is at the top of `root`.
+    pub fn find(root: &Path) -> Option<Self> {
+        LOCKFILES
+            .iter()
+            .find(|(name, _)| root.join(name).is_file())
+            .map(|(_, manager)| *manager)
+    }
+
+    /// The command that runs a `package.json` script.
+    pub fn run_script(self, script: &str) -> String {
+        let manager = match self {
+            Self::Npm => "npm",
+            Self::Pnpm => "pnpm",
+            Self::Yarn => "yarn",
+            Self::Bun => "bun",
+        };
+        format!("{manager} run {script}")
     }
 
     /// The command that installs exactly the locked versions.

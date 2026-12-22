@@ -54,12 +54,12 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         ui.warn(format!("Left out {name} because {reason}."));
     }
     let manager = PackageManager::detect(&project.fixed);
-    if options.install && manager != Some(PackageManager::Npm) {
+    if options.settings.install && manager != Some(PackageManager::Npm) {
         return Err(io::Error::other("--install needs an npm lockfile"));
     }
 
     let mut workspaces = Vec::new();
-    for _ in 0..options.jobs {
+    for _ in 0..options.settings.jobs {
         let mut workspace = Workspace::new(&project.fixed)?;
         workspace.link_packages(&oracle.compiler, &project.package_dirs)?;
         workspace.set_sources(&project.sources)?;
@@ -84,13 +84,13 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
 
     let started = Instant::now();
     let mut progress = Progress::new(ui, project.sources.len(), count_lines(&project.sources));
-    let time_limit = Duration::from_secs(options.time_limit);
+    let time_limit = Duration::from_secs(options.settings.time_limit);
     let focus = oracle.focus(&target, &project.sources);
     let mut trials = Trials::new(&oracle, workspaces, (&target, &known), focus, time_limit);
     let warm = trials.start_servers(&project.sources)?;
     ui.ok(format!(
         "{} · {}",
-        count(options.jobs, "job"),
+        count(options.settings.jobs, "job"),
         match (warm, oracle.is_typescript()) {
             (true, true) => "compiler kept loaded · each round confirmed by tsc",
             (true, false) => "test runner kept loaded · each round confirmed by a fresh run",
@@ -153,7 +153,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         ));
     }
     export::write(&out, &files)?;
-    let packages = if options.install {
+    let packages = if options.settings.install {
         Packages::Installed
     } else {
         Packages::Linked(&project.package_dirs, reduced.as_ref().map(|(_, g)| g))
@@ -165,7 +165,10 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         Replay::Unverified(reason) => ui.warn(format!("The clean folder failed: {reason}")),
     }
     let (status, found) = match &replay {
-        Replay::Verified(found) => (verified_status(options.install, linked), found.as_slice()),
+        Replay::Verified(found) => (
+            verified_status(options.settings.install, linked),
+            found.as_slice(),
+        ),
         Replay::Unverified(reason) => (format!("UNVERIFIED. {reason}"), known.as_slice()),
     };
     // The position has usually moved since the first run.
@@ -199,7 +202,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
             trials: trial_count,
             elapsed,
             verified: match &replay {
-                Replay::Verified(_) => Ok(checked_with(options.install, linked)),
+                Replay::Verified(_) => Ok(checked_with(options.settings.install, linked)),
                 Replay::Unverified(reason) => Err(reason.as_str()),
             },
             tool: versions.tool.as_deref().unwrap_or("Node.js"),
@@ -228,7 +231,7 @@ fn open_project(options: &ReduceOptions) -> io::Result<Oracle> {
         Target::Diagnostic(code) => code.as_str(),
         _ => "",
     };
-    let limits = Limits::seconds(options.timeout);
+    let limits = Limits::seconds(options.settings.timeout);
     let compiler = Compiler::new(root.clone(), &options.config, code, limits);
     let kind = match &options.target {
         Target::Diagnostic(_) => {
@@ -256,7 +259,7 @@ fn open_project(options: &ReduceOptions) -> io::Result<Oracle> {
             only: None,
         },
     };
-    Ok(Oracle::new(compiler, kind, options.env.clone()))
+    Ok(Oracle::new(compiler, kind, options.settings.env.clone()))
 }
 
 /// Two runs on unchanged code must agree before any result can be trusted.
@@ -288,6 +291,13 @@ fn choose<'a>(known: &'a [Failure], options: &ReduceOptions) -> io::Result<&'a F
             Target::Test(_) => "No test fails.".to_owned(),
             Target::Build(_) => "The build succeeds.".to_owned(),
         }));
+    }
+    // A scan names the exact failure.
+    if let Some(key) = &options.exact {
+        return known
+            .iter()
+            .find(|f| f.key == *key)
+            .ok_or_else(|| io::Error::other("The failure no longer appears. Run the scan again."));
     }
     let mut matches: Vec<&Failure> = Vec::new();
     for found in known.iter().filter(|f| match &options.target {
@@ -374,7 +384,7 @@ fn dependency_plan(
     let Some(manifest) = project.fixed.get("package.json") else {
         return Err(None);
     };
-    if options.keep_dependencies || !project.package_dirs.iter().any(String::is_empty) {
+    if options.settings.keep_dependencies || !project.package_dirs.iter().any(String::is_empty) {
         return Err(None);
     }
     match manager {
