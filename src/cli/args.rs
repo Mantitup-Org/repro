@@ -11,6 +11,9 @@ Usage:
   repro dependencies <project> --from <commit|lockfile> <failure>
   repro issue <reproduction>     Print a GitHub issue draft as Markdown
   repro mcp <project>            Serve local scans and reductions over stdio
+  repro login | logout | whoami  Connect this computer to your Repro account
+  repro share <reproduction> [--expires 1d|7d|30d|never] [--only <users>] [--yes]
+  repro unshare <link>           Make a shared link stop working
 
 bisect checks committed first-parent history up to --bad (default HEAD).
 dependencies tests direct npm rollbacks offline. --install allows npm downloads.
@@ -52,6 +55,12 @@ Source code: https://github.com/Mantitup-Org/repro";
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
     Demo,
+    Cloud,
+    Share(super::cloud::ShareOptions),
+    Unshare(String),
+    Login,
+    Logout,
+    Whoami,
     Investigate(Investigation),
     Issue(PathBuf),
     Mcp(PathBuf),
@@ -169,6 +178,18 @@ pub enum Source {
 pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let command = match args.next().as_deref() {
         Some("demo") => Command::Demo,
+        Some("cloud") => Command::Cloud,
+        Some("share") => return parse_share(args),
+        Some("unshare") => {
+            let link = args.next().ok_or("Choose the link to remove.")?;
+            if link.starts_with('-') {
+                return Err(format!("Unknown option: {link}"));
+            }
+            Command::Unshare(link)
+        }
+        Some("login") => Command::Login,
+        Some("logout") => Command::Logout,
+        Some("whoami") => Command::Whoami,
         Some(name @ ("reduce" | "bisect" | "dependencies")) => return parse_check(name, args),
         Some(name @ ("issue" | "mcp")) => {
             let path = args.next().ok_or("Choose a folder.")?;
@@ -249,6 +270,44 @@ fn parse_check(name: &str, mut args: impl Iterator<Item = String>) -> Result<Com
         _ => return Ok(Command::Reduce(check)),
     };
     Ok(Command::Investigate(Investigation { check, source }))
+}
+
+fn parse_share(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
+    let (mut folder, mut yes) = (None, false);
+    let mut expires = "7d".to_owned();
+    let mut only = Vec::new();
+    while let Some(arg) = args.next() {
+        let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
+        match arg.as_str() {
+            "--help" | "-h" => return Ok(Command::Help),
+            "--yes" | "-y" => yes = true,
+            "--expires" => {
+                expires = value()?;
+                if !matches!(expires.as_str(), "1d" | "7d" | "30d" | "never") {
+                    return Err("--expires takes 1d, 7d, 30d or never".to_owned());
+                }
+            }
+            "--only" => {
+                only = value()?
+                    .split(',')
+                    .map(|name| name.trim().trim_start_matches('@').to_owned())
+                    .filter(|name| !name.is_empty())
+                    .collect();
+                if only.is_empty() {
+                    return Err("--only needs at least one GitHub username".to_owned());
+                }
+            }
+            option if option.starts_with('-') => return Err(format!("Unknown option: {option}")),
+            path if folder.is_none() => folder = Some(PathBuf::from(path)),
+            extra => return Err(format!("Unexpected argument: {extra}")),
+        }
+    }
+    Ok(Command::Share(super::cloud::ShareOptions {
+        folder: folder.ok_or("Choose a folder Repro made.")?,
+        expires,
+        only,
+        yes,
+    }))
 }
 
 fn parse_scan(mut args: impl Iterator<Item = String>) -> Result<Command, String> {

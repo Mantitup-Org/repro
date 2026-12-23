@@ -1,6 +1,7 @@
 //! The command line. Each command has its own file.
 
 mod args;
+mod cloud;
 mod demo;
 mod investigate;
 mod issue;
@@ -9,7 +10,7 @@ mod reduce;
 mod scan;
 mod ui;
 
-use std::io::IsTerminal;
+use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 
 use args::Command;
@@ -31,6 +32,12 @@ pub fn run(args: impl Iterator<Item = String>) -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Ok(Command::Demo) => demo::run(&ui),
+        Ok(Command::Cloud) => cloud::cloud(&ui).map_err(io::Error::other),
+        Ok(Command::Share(options)) => cloud::share(&options, &ui).map_err(io::Error::other),
+        Ok(Command::Unshare(link)) => cloud::unshare(&link, &ui).map_err(io::Error::other),
+        Ok(Command::Login) => cloud::login(&ui).map_err(io::Error::other),
+        Ok(Command::Logout) => cloud::logout(&ui).map_err(io::Error::other),
+        Ok(Command::Whoami) => cloud::whoami(&ui).map_err(io::Error::other),
         Ok(Command::Investigate(options)) => investigate::run(&options, &ui),
         Ok(Command::Issue(dir)) => issue::run(&dir),
         Ok(Command::Mcp(dir)) => mcp::run(&dir),
