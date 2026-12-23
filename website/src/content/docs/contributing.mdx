@@ -2,7 +2,12 @@ Repro is open source under the GNU Affero General Public License v3.0 (AGPL-3.0-
 
 ## Build and test
 
+You need **Rust 1.85 or later** with Cargo, from [rustup.rs](https://rustup.rs), and Node.js. Repro uses no third-party Rust crates.
+
 ```sh
+git clone https://github.com/Mantitup-Org/repro.git
+cd repro
+cargo run --quiet -- --help       # runs your build; use it in place of repro
 cargo test                        # fast tests, no npm packages needed
 npm ci --ignore-scripts --prefix examples/shop
 npm ci --ignore-scripts --prefix examples/storefront

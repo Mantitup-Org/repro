@@ -22,11 +22,6 @@ export default function InstallPage() {
         <Eyebrow>{installPage.eyebrow}</Eyebrow>
         <h1 className="mt-4 text-display-mobile sm:text-display">{installPage.title}</h1>
         <p className="mt-5 max-w-2xl text-body-lg text-muted">{installPage.intro}</p>
-        <div className="mt-8 max-w-2xl">
-          <Callout type="warning" title={installPage.npm.title}>
-            <p>{installPage.npm.body}</p>
-          </Callout>
-        </div>
         <div className="mt-12">
           <InstallMethods />
         </div>
