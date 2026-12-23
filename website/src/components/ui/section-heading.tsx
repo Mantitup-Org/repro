@@ -33,7 +33,7 @@ export function SectionIntro({
       >
         {title}
       </h2>
-      {children && <p className="mt-5 max-w-xl text-balance text-body-lg text-muted">{children}</p>}
+      {children && <p className="mt-5 w-full text-balance text-body-lg text-muted sm:text-pretty">{children}</p>}
     </div>
   );
 }

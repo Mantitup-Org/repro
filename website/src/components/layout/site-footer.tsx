@@ -1,10 +1,11 @@
-import { ArrowRightIcon, ArrowRightUpIcon } from "@solar-icons/react/linear";
+import { ArrowRightUpIcon } from "@solar-icons/react/linear";
 import Link from "next/link";
 
 import { footerGroups } from "@/config/navigation";
 import { site } from "@/config/site";
 import { footer } from "@/data/layout";
 import { fill } from "@/lib/format";
+import { FooterSketches } from "@/components/illustrations/background";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { BackToTop } from "./back-to-top";
@@ -41,7 +42,7 @@ export function SiteFooter() {
             </p>
             <p className="mt-4 text-body text-muted">{footer.note}</p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <ButtonLink href={footer.start.href} trailingIcon={<ArrowRightIcon size={16} aria-hidden />}>
+              <ButtonLink href={footer.start.href}>
                 {footer.start.label}
               </ButtonLink>
               <ButtonLink
@@ -83,9 +84,10 @@ export function SiteFooter() {
             the line box, so it must not take the pointer from the links above it. */}
         <p
           aria-hidden
-          className="pointer-events-none mt-8 select-none whitespace-nowrap pb-[0.3em] text-center font-sans text-[min(432px,calc((100vw-2.5rem)*0.395))] font-[700] leading-[0.8] tracking-[-0.06em] text-ink sm:text-[min(432px,calc((100vw-4rem)*0.395))] lg:mt-10"
+          className="pointer-events-none relative mt-8 select-none whitespace-nowrap pb-[0.3em] text-center font-sans text-[min(432px,calc((100vw-2.5rem)*0.395))] font-[700] leading-[0.8] tracking-[-0.06em] text-ink sm:text-[min(432px,calc((100vw-4rem)*0.395))] lg:mt-10"
         >
           {footer.wordmark}<span className="text-accent">.</span>
+          <FooterSketches />
         </p>
 
         <div className="flex flex-col gap-4 border-t border-border py-6 text-body-sm text-muted sm:flex-row sm:items-center sm:justify-between">

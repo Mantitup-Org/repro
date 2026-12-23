@@ -49,6 +49,26 @@ export const docs: ContentGroup[] = [
         description: "Reduce one failure that you name.",
       },
       {
+        slug: "bisect",
+        title: "repro bisect",
+        description: "Find the Git commit where a check started failing.",
+      },
+      {
+        slug: "dependency-detective",
+        title: "repro dependencies",
+        description: "Test earlier npm versions against the same failure.",
+      },
+      {
+        slug: "issue",
+        title: "repro issue",
+        description: "Create a local GitHub issue draft from a reproduction.",
+      },
+      {
+        slug: "mcp",
+        title: "repro mcp",
+        description: "Let your agent scan and reduce failures in one project.",
+      },
+      {
         slug: "options",
         title: "Options",
         description: "Every option, and its default.",

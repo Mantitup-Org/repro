@@ -1,0 +1,26 @@
+Connect a coding agent to a single trusted project through a local Model Context Protocol (MCP) server. You need Node.js and the Repro executable on your path.
+
+## Configure your client
+
+For a client that uses `mcpServers`, add the following configuration. Replace the example path with the absolute path to your project.
+
+```json
+{
+  "mcpServers": {
+    "repro": {
+      "command": "repro",
+      "args": ["mcp", "/absolute/path/to/my-app"]
+    }
+  }
+}
+```
+
+If your client uses separate fields, set the command to `repro` and pass `mcp` and the project path as two arguments. The server communicates over standard input and output.
+
+## Ask your agent to investigate
+
+1. Ask it to call `repro_scan` and show the numbered failures.
+2. Choose a failure. For the first one, ask it to call `repro_reduce` with `{"pick": 1}`.
+3. Review the new folder beside your project. The reduction starts with a fresh scan, so numbering can change if the project changes.
+
+The tools accept no custom commands or output paths. Detected checks can run your project's scripts with your permissions. Output goes to the connected client and can contain private details. See [Safety and privacy](/docs/safety).
