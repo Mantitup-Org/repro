@@ -1,0 +1,23 @@
+Dependency Detective keeps your current source code and tries earlier versions of your direct npm dependencies. Point `--from` at a Git commit that has the earlier lockfile or at a saved copy.
+
+```sh
+repro dependencies . --from HEAD~1 --build "npm run build"
+```
+
+```sh
+repro dependencies . --from ../previous-lock.json --test "discount code"
+```
+
+## Read the result
+
+Repro first checks that your current lockfile reproduces the chosen failure twice. It then tests each changed direct dependency in its own temporary copy. Standard output lists the package versions that passed twice.
+
+A passing rollback helps narrow the search. npm can change transitive packages too. Confirm the result before changing your project.
+
+## Requirements
+
+- Use npm lockfiles v2 or v3 with public npm packages or local tarballs in the project.
+- Installs use `--ignore-scripts` and the local npm cache. Add `--install` to allow downloads. Checks can still use the network.
+- Repro tests one version change at a time. It skips added, removed and peer-only dependencies.
+
+For removing unused packages from an exported reproduction, see [Dependency reduction](/docs/dependencies).

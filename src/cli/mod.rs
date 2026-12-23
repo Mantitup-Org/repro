@@ -2,6 +2,9 @@
 
 mod args;
 mod demo;
+mod investigate;
+mod issue;
+mod mcp;
 mod reduce;
 mod scan;
 mod ui;
@@ -28,6 +31,9 @@ pub fn run(args: impl Iterator<Item = String>) -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Ok(Command::Demo) => demo::run(&ui),
+        Ok(Command::Investigate(options)) => investigate::run(&options, &ui),
+        Ok(Command::Issue(dir)) => issue::run(&dir),
+        Ok(Command::Mcp(dir)) => mcp::run(&dir),
         Ok(Command::Scan(options)) => scan::run(&options, &ui),
         Ok(Command::Reduce(options)) => reduce::run(&options, &ui),
         Err(message) => {

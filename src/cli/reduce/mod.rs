@@ -223,7 +223,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
     }
 }
 
-fn open_project(options: &ReduceOptions) -> io::Result<Oracle> {
+pub(super) fn open_project(options: &ReduceOptions) -> io::Result<Oracle> {
     let root = canonical(&options.project).map_err(|err| {
         io::Error::other(format!("Cannot open {}: {err}", options.project.display()))
     })?;
@@ -279,7 +279,7 @@ fn baseline(oracle: &Oracle, workspace: &Workspace) -> io::Result<Vec<Failure>> 
     Ok(first)
 }
 
-fn choose<'a>(known: &'a [Failure], options: &ReduceOptions) -> io::Result<&'a Failure> {
+pub(super) fn choose<'a>(known: &'a [Failure], options: &ReduceOptions) -> io::Result<&'a Failure> {
     if known.is_empty() {
         return Err(io::Error::other(match &options.target {
             Target::Diagnostic(_) => format!(

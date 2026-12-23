@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { site } from "@/config/site";
 import { skipLink } from "@/data/layout";
+import { SiteSketches } from "@/components/illustrations/background";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { ThemeScript } from "@/components/layout/theme-script";
@@ -41,7 +42,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <SmoothScroll />
         <MotionProvider>
           <SiteHeader />
-          <main id="main" className="flex-1">
+          <main id="main" className="relative isolate flex-1">
+            <SiteSketches />
             {children}
           </main>
           <SiteFooter />

@@ -5,8 +5,6 @@ export interface FailureKind {
   option: string;
   description: string;
   href: string;
-  /** What must stay identical for a smaller version to be kept. */
-  keeps: string[];
   /** The example project, by its name in `exampleResults`. */
   example: string;
   command: string;

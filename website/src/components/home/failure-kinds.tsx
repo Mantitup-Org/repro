@@ -3,27 +3,26 @@
 import {
   ArrowRightIcon,
   BugIcon,
-  CheckCircleIcon,
+  ClockCircleIcon,
+  FolderIcon,
   CodeFileIcon,
   LayersIcon,
   TestTubeIcon,
 } from "@solar-icons/react/linear";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
-import { useId, useState } from "react";
+import type { ReactNode } from "react";
 
+import { FeatureTabs } from "@/components/home/feature-tabs";
 import { exampleResults } from "@/data/examples";
 import { failureKinds, failuresSection } from "@/data/failures";
 import { units, words } from "@/data/ui";
-import { RichText } from "@/components/ui/rich-text";
 import type { FailureKind } from "@/types/failures";
-import { Container } from "@/components/ui/container";
 import { CopyButton } from "@/components/ui/copy-button";
-import { SectionIntro } from "@/components/ui/section-heading";
-import { Reveal } from "@/components/motion/reveal";
+import { FileStack } from "@/components/illustrations/file-stack";
+import type { ExampleResult } from "@/types/examples";
 import { cn } from "@/lib/cn";
-import { count, fill, formatTime } from "@/lib/format";
-import { ease } from "@/lib/motion";
+import { count, fill, reduction } from "@/lib/format";
 
 const icons: Record<FailureKind["id"], typeof BugIcon> = {
   diagnostic: CodeFileIcon,
@@ -34,175 +33,146 @@ const icons: Record<FailureKind["id"], typeof BugIcon> = {
 
 /** The four kinds of failure as tabs, each with its real example. */
 export function FailureKinds() {
-  const [selected, setSelected] = useState(0);
-  const id = useId();
-  const kind = failureKinds[selected];
-
   return (
-    <section className="py-20 lg:py-28">
-      <Container>
-        <Reveal>
-          <SectionIntro eyebrow={failuresSection.eyebrow} title={failuresSection.title}>
-            <RichText text={failuresSection.intro} />
-          </SectionIntro>
-        </Reveal>
+    <FeatureTabs anchor="failures" section={failuresSection} items={failureKinds} icons={icons}>
+      {(kind) => <Example kind={kind} />}
+    </FeatureTabs>
+  );
+}
 
-        <Reveal delay={0.1} className="mt-14 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
-          <div role="tablist" aria-label={failuresSection.tabsLabel} aria-orientation="vertical" className="flex flex-col gap-1.5">
-            {failureKinds.map((item, index) => {
-              const Icon = icons[item.id];
-              const active = index === selected;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  id={`${id}-tab-${index}`}
-                  aria-selected={active}
-                  aria-controls={`${id}-panel`}
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => setSelected(index)}
-                  onKeyDown={(event) => {
-                    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
-                    if (!step) return;
-                    event.preventDefault();
-                    const next = (selected + step + failureKinds.length) % failureKinds.length;
-                    setSelected(next);
-                    document.getElementById(`${id}-tab-${next}`)?.focus();
-                  }}
-                  className="group relative flex gap-4 rounded-xl p-5 text-left transition-colors hover:bg-panel/50"
-                >
-                  {active && (
-                    <motion.span
-                      layoutId={`${id}-highlight`}
-                      transition={{ duration: 0.4, ease }}
-                      className="absolute inset-0 rounded-xl border border-border bg-panel"
-                    />
-                  )}
-                  <span
-                    className={cn(
-                      "relative flex size-12 flex-none items-center justify-center rounded-lg transition-colors duration-300",
-                      active ? "bg-accent text-on-accent" : "border border-border bg-panel text-muted group-hover:text-ink",
-                    )}
-                  >
-                    <Icon size={24} aria-hidden />
-                  </span>
-                  <span className="relative min-w-0">
-                    <span
-                      className={cn(
-                        "block font-display text-[19px] font-medium transition-colors duration-300",
-                        active ? "text-ink" : "text-muted group-hover:text-ink",
-                      )}
-                    >
-                      {item.title}
-                    </span>
-                    <span className="mt-1 block text-body-sm text-muted">{item.description}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+const examples = failureKinds.map((kind) => {
+  const result = exampleResults.find((item) => item.name === kind.example);
+  if (!result) throw new Error(`Missing measured example: ${kind.example}`);
+  const [start, end] = kind.command.split(kind.option);
+  return { kind, result, start, end };
+});
 
-          <div
-            role="tabpanel"
-            id={`${id}-panel`}
-            aria-labelledby={`${id}-tab-${selected}`}
-            className="relative min-h-[460px] overflow-hidden rounded-xl border border-border bg-panel"
+/** Overlap the examples so the longest one sets the height even while hidden. */
+function Crossfade({ active, children, className }: {
+  active: FailureKind;
+  children: (example: (typeof examples)[number]) => ReactNode;
+  className?: string;
+}) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <div className={cn("grid min-w-0", className)}>
+      {examples.map((example) => {
+        const selected = example.kind.id === active.id;
+        return (
+          <motion.div
+            key={example.kind.id}
+            inert={!selected}
+            initial={false}
+            animate={{ opacity: selected ? 1 : 0 }}
+            transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 784, damping: 56 }}
+            className="col-start-1 row-start-1 min-w-0"
           >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={kind.id}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.3, ease }}
-                className="flex h-full flex-col"
-              >
-                <Example kind={kind} />
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </Reveal>
-      </Container>
-    </section>
+            {children(example)}
+          </motion.div>
+        );
+      })}
+    </div>
   );
 }
 
 function Example({ kind }: { kind: FailureKind }) {
-  const result = exampleResults.find((item) => item.name === kind.example);
   return (
-    <>
-      <div className="bg-terminal">
-        <div className="flex h-10 items-center justify-between border-b border-terminal-line pl-5 pr-2">
-          <span className="font-mono text-code uppercase text-terminal-muted">
-            {fill(failuresSection.folder, { name: kind.example })}
-          </span>
-          <CopyButton text={kind.command} tone="dark" />
-        </div>
-        <pre className="whitespace-pre-wrap break-words px-5 py-4 font-mono text-[13px] leading-[1.7]">
-          <span className="text-accent">$ </span>
-          <span className="text-white">{kind.command}</span>
-          {"\n\n"}
-          <span className="text-terminal-error">{kind.output}</span>
-        </pre>
-      </div>
-
-      <div className="grid flex-1 gap-6 p-6 sm:grid-cols-2 sm:p-8">
-        <div>
-          <p className="font-mono text-code uppercase text-muted">{failuresSection.keeps}</p>
-          <ul className="mt-4 space-y-3">
-            {kind.keeps.map((keep) => (
-              <li key={keep} className="flex gap-2.5 text-ink-soft">
-                <CheckCircleIcon size={18} className="mt-0.5 flex-none text-accent-ink" aria-hidden />
-                {keep}
-              </li>
-            ))}
-          </ul>
-        </div>
-        {result && (
-          <div>
-            <p className="font-mono text-code uppercase text-muted">{failuresSection.measured}</p>
-            <div className="mt-4 flex items-end gap-4">
-              <Size label={words.before} files={result.before.files} lines={result.before.lines} />
-              <ArrowRightIcon size={20} className="mb-2 flex-none text-subtle" aria-hidden />
-              <Size label={words.after} files={result.after.files} lines={result.after.lines} strong />
+    <div className="grid lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]">
+      <figure className="relative flex items-center justify-center overflow-hidden border-b border-border py-6 sm:py-9 lg:border-r lg:border-b-0">
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-[radial-gradient(var(--color-border-strong)_1px,transparent_1px)] bg-[size:14px_14px] opacity-60 [mask-image:linear-gradient(transparent_5%,black_45%,transparent_90%)]"
+        />
+        <Crossfade active={kind} className="relative w-full max-w-[480px]">
+          {({ result }) => (
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:gap-3 sm:px-5 lg:gap-2 lg:px-3">
+              <Size label={words.before} size={result.before} />
+              <div className="flex -translate-y-4 flex-col items-center gap-1.5">
+                <span className="font-mono text-[14px] font-semibold text-accent-ink sm:text-[18px]">
+                  −{reduction(result.before.lines, result.after.lines)}%
+                  <span className="sr-only"> {units.line[1]}</span>
+                </span>
+                <svg viewBox="0 0 74 16" aria-hidden className="w-12 stroke-muted sm:w-16 lg:w-12 xl:w-16" fill="none" strokeWidth="1.5">
+                  <path d="M1 8h70" strokeDasharray="4 4" />
+                  <path d="m64 1 8 7-8 7" />
+                </svg>
+              </div>
+              <Size label={words.after} size={result.after} reduced />
             </div>
-            <p className="mt-3 text-body-sm text-muted">
-              {result.note
-                ? fill(failuresSection.tookWithNote, {
-                    time: formatTime(result.seconds),
-                    note: result.note[0].toUpperCase() + result.note.slice(1),
-                  })
-                : fill(failuresSection.took, { time: formatTime(result.seconds) })}
-            </p>
-          </div>
-        )}
-      </div>
+          )}
+        </Crossfade>
+      </figure>
 
-      <div className="flex items-center justify-between border-t border-border px-6 py-4 sm:px-8">
-        <code className="font-mono text-code text-muted">{kind.option}</code>
-        <Link
-          href={kind.href}
-          className="inline-flex items-center gap-1.5 text-label text-ink hover:text-accent-ink"
-        >
-          {failuresSection.docs} <ArrowRightIcon size={16} aria-hidden />
-        </Link>
+      <div className="flex min-w-0 flex-col p-4 sm:p-6 xl:p-7">
+        <div className="overflow-hidden rounded-lg bg-terminal">
+          <div className="flex items-center gap-2 border-b border-terminal-line py-2 pr-2 pl-4 font-mono text-code text-terminal-text">
+            <FolderIcon size={17} className="text-terminal-muted" aria-hidden />
+            <Crossfade active={kind} className="flex-1">
+              {({ kind }) => fill(failuresSection.folder, { name: kind.example })}
+            </Crossfade>
+            <CopyButton key={kind.id} text={kind.command} tone="dark" />
+          </div>
+          <Crossfade active={kind}>
+            {({ kind, start, end }) => (
+              <pre className="whitespace-pre-wrap px-4 py-5 font-mono text-[12px] leading-[1.7] [overflow-wrap:anywhere] sm:text-[13px]">
+                <span aria-hidden className="text-accent">$ </span>
+                <code className="text-white">
+                  {start.trimEnd()}{" "}
+                  <span className="inline-block max-w-full align-top text-accent">{kind.option}</span>{" "}
+                  <span className="inline-block max-w-full align-top">{end.trimStart()}</span>
+                </code>
+                {"\n\n"}
+                <span className="text-terminal-error">{kind.output}</span>
+              </pre>
+            )}
+          </Crossfade>
+        </div>
+        <div className="flex-1 py-5">
+          <h3 className="text-label-lg">{failuresSection.keeps}</h3>
+          <Crossfade active={kind}>
+            {({ kind, result }) => (
+              <p className="mt-1 text-pretty text-body-sm text-muted">
+                {kind.description}
+                {result.note && <span className="block">{result.note[0].toUpperCase() + result.note.slice(1)}.</span>}
+              </p>
+            )}
+          </Crossfade>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-body-sm">
+          <div className="flex items-center gap-1.5 text-muted">
+            <ClockCircleIcon size={17} aria-hidden />
+            <Crossfade active={kind}>
+              {({ result }) => fill(failuresSection.took, { seconds: result.seconds })}
+            </Crossfade>
+          </div>
+          <Link
+            href={kind.href}
+            className="group inline-flex items-center gap-1.5 text-label text-ink hover:text-accent-ink"
+          >
+            {failuresSection.docs}
+            <ArrowRightIcon size={16} className="transition-transform motion-safe:group-hover:translate-x-1" aria-hidden />
+          </Link>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
-function Size({ label, files, lines, strong }: { label: string; files: number; lines: number; strong?: boolean }) {
+function Size({ label, size, reduced = false }: {
+  label: string;
+  size: ExampleResult["before"];
+  reduced?: boolean;
+}) {
   return (
-    <div>
-      <p className="text-label-sm text-subtle">{label}</p>
-      <p className={cn("font-display text-[28px] font-semibold leading-tight", strong ? "text-ink" : "text-subtle")}>
-        {lines}
-        <span className="ml-1 font-sans text-body-sm font-normal text-muted">{units.line[1]}</span>
+    <div className="flex min-w-0 flex-col items-center text-center">
+      <span className="font-mono text-code uppercase text-muted">{label}</span>
+      <div className="my-3 flex w-full justify-center sm:my-5">
+        <FileStack files={size.files} reduced={reduced} />
+      </div>
+      <p className="font-display text-[26px] leading-tight font-semibold tracking-tight tabular-nums sm:text-[32px] xl:text-[36px]">
+        {size.lines} <span className="font-sans text-body-sm font-normal tracking-normal text-muted">{units.line[1]}</span>
       </p>
-      <p className="text-body-sm text-muted">
-        {count(files, units.file)}
-      </p>
+      <p className="mt-1 text-body-sm text-muted">{count(size.files, units.file)}</p>
     </div>
   );
 }

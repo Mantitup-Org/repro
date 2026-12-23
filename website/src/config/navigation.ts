@@ -14,6 +14,7 @@ export const footerGroups: FooterGroup[] = [
       { title: "Install", href: "/install" },
       { title: "Quick start", href: "/docs/quick-start" },
       { title: "Scan a project", href: "/docs/scan" },
+      { title: "Free tools", href: "/#tools" },
       { title: "Options", href: "/docs/options" },
     ],
   },

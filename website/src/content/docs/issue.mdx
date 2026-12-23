@@ -1,0 +1,17 @@
+Run this command on a folder that [repro reduce](/docs/reduce) exported. For a scan with several failures, choose the subfolder for a single failure.
+
+```sh
+repro issue ../orders-repro > issue.md
+```
+
+Use a new filename for the draft. Leave off `> issue.md` to preview the Markdown in your terminal.
+
+## Review the draft
+
+Repro reads the generated README and includes the commands, failure, tool versions and verification status. It leaves room for you to describe the expected behavior.
+
+1. Check the commands and error message for private paths, names and URLs.
+2. If the draft says **UNVERIFIED**, try the commands in a fresh folder and explain the result.
+3. Add a link or attach the reviewed reproduction when you open the GitHub issue.
+
+The command writes locally. You choose what to publish. See [Share a reproduction](/guides/share-a-reproduction) for the full checklist.
