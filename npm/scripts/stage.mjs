@@ -58,8 +58,8 @@ for (const platform of platforms) {
     console.error(`No program for ${platform.os} ${platform.cpu} at ${binary}`);
     process.exit(1);
   }
-  checkVersion(platform, binary);
-  stagePlatform(platform, binary);
+  // Check the staged copy: the artifact is not executable until it is staged.
+  checkVersion(platform, stagePlatform(platform, binary));
   staged.push(platform);
 }
 if (staged.length === 0) {
@@ -92,6 +92,7 @@ function checkVersion(platform, binary) {
   }
 }
 
+/** Makes the package for one platform and returns the path of its program. */
 function stagePlatform(platform, binary) {
   const name = packageName(platform);
   const dir = join(out, name.replace("/", "__"));
@@ -115,6 +116,7 @@ function stagePlatform(platform, binary) {
   });
   copyLicenses(dir);
   console.log(`staged ${name}`);
+  return target;
 }
 
 function stageMain(included) {
