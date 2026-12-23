@@ -17,13 +17,23 @@ export function NavLink({
   children,
   className,
   activeClassName,
+  outside,
 }: {
   href: string;
   children: ReactNode;
   className?: string;
   activeClassName?: string;
+  outside?: boolean;
 }) {
   const active = isActive(usePathname(), href);
+  // Another Worker serves this page, so let the browser load it.
+  if (outside) {
+    return (
+      <a href={href} className={className}>
+        {children}
+      </a>
+    );
+  }
   return (
     <Link
       href={href}

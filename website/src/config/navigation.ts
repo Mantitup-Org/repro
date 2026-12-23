@@ -5,6 +5,7 @@ export const headerLinks: NavLink[] = [
   { title: "Docs", href: "/docs" },
   { title: "Guides", href: "/guides" },
   { title: "Install", href: "/install" },
+  { title: "Pricing", href: "/pricing", outside: true },
 ];
 
 export const footerGroups: FooterGroup[] = [
@@ -12,6 +13,7 @@ export const footerGroups: FooterGroup[] = [
     title: "Product",
     links: [
       { title: "Install", href: "/install" },
+      { title: "Pricing", href: "/pricing", outside: true },
       { title: "Quick start", href: "/docs/quick-start" },
       { title: "Scan a project", href: "/docs/scan" },
       { title: "Free tools", href: "/#tools" },

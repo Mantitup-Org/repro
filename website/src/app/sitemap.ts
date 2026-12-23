@@ -8,7 +8,7 @@ import { docsCollection, guidesCollection } from "@/lib/collections";
 export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const pages = ["/", "/install", "/docs", "/guides"];
+  const pages = ["/", "/install", "/pricing", "/docs", "/guides"];
   for (const collection of [docsCollection, guidesCollection]) {
     for (const item of allItems(collection)) pages.push(hrefFor(collection, item));
   }
