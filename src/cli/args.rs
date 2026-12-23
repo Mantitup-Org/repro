@@ -7,6 +7,14 @@ Usage:
   repro demo
   repro scan <project> [--all | --pick <numbers>] [--out <folder>] [options]
   repro reduce <project> <failure> --out <folder> [options]
+  repro bisect <project> --good <commit> [--bad <commit>] <failure>
+  repro dependencies <project> --from <commit|lockfile> <failure>
+  repro issue <reproduction>     Print a GitHub issue draft as Markdown
+  repro mcp <project>            Serve local scans and reductions over stdio
+
+bisect checks committed first-parent history up to --bad (default HEAD).
+dependencies tests direct npm rollbacks offline. --install allows npm downloads.
+Both accept --pick, --project, --timeout and --env. Use only trusted code.
 
 scan finds the project's checks (TypeScript, Vitest or Jest, the build
 script), runs them, lists every failure and reduces the ones you choose.
@@ -44,6 +52,9 @@ Source code: https://github.com/Mantitup-Org/repro";
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
     Demo,
+    Investigate(Investigation),
+    Issue(PathBuf),
+    Mcp(PathBuf),
     Scan(ScanOptions),
     Reduce(ReduceOptions),
     Help,
@@ -143,10 +154,36 @@ pub struct ScanOptions {
     pub settings: Settings,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub struct Investigation {
+    pub check: ReduceOptions,
+    pub source: Source,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Source {
+    History { good: String, bad: String },
+    Dependencies(PathBuf),
+}
+
 pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let command = match args.next().as_deref() {
         Some("demo") => Command::Demo,
-        Some("reduce") => return parse_reduce(args),
+        Some(name @ ("reduce" | "bisect" | "dependencies")) => return parse_check(name, args),
+        Some(name @ ("issue" | "mcp")) => {
+            let path = args.next().ok_or("Choose a folder.")?;
+            if matches!(path.as_str(), "-h" | "--help") {
+                return Ok(Command::Help);
+            }
+            if path.starts_with('-') {
+                return Err(format!("Unknown option: {path}"));
+            }
+            if name == "issue" {
+                Command::Issue(path.into())
+            } else {
+                Command::Mcp(path.into())
+            }
+        }
         Some("scan") => return parse_scan(args),
         Some("help" | "--help" | "-h") => Command::Help,
         Some("--version" | "-V") => Command::Version,
@@ -159,7 +196,9 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> 
     }
 }
 
-fn parse_reduce(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
+fn parse_check(name: &str, mut args: impl Iterator<Item = String>) -> Result<Command, String> {
+    let (mut good, mut from) = (None, None);
+    let mut bad = "HEAD".to_owned();
     let (mut project, mut target, mut out, mut pick) = (None, None, None, None);
     let mut config = "tsconfig.json".to_owned();
     let mut settings = Settings::default();
@@ -171,7 +210,13 @@ fn parse_reduce(mut args: impl Iterator<Item = String>) -> Result<Command, Strin
             "--run" => set(&mut target, Target::Run(non_empty(&arg, value()?)?))?,
             "--test" => set(&mut target, Target::Test(non_empty(&arg, value()?)?))?,
             "--build" => set(&mut target, Target::Build(non_empty(&arg, value()?)?))?,
-            "--out" => out = Some(PathBuf::from(value()?)),
+            "--good" if name == "bisect" => good = Some(non_empty(&arg, value()?)?),
+            "--bad" if name == "bisect" => bad = non_empty(&arg, value()?)?,
+            "--from" if name == "dependencies" => from = Some(PathBuf::from(value()?)),
+            "--out" if name == "reduce" => out = Some(PathBuf::from(value()?)),
+            "--time-limit" | "--jobs" | "--keep-dependencies" if name != "reduce" => {
+                return Err(format!("{arg} is only for reduction"));
+            }
             "--pick" => pick = Some(parse_number(&arg, &value()?)? as usize),
             "--project" => config = value()?.replace('\\', "/"),
             _ if settings.read(&arg, &mut value)? => {}
@@ -180,15 +225,30 @@ fn parse_reduce(mut args: impl Iterator<Item = String>) -> Result<Command, Strin
             extra => return Err(format!("Unexpected argument: {extra}")),
         }
     }
-    Ok(Command::Reduce(ReduceOptions {
+    let check = ReduceOptions {
         project: project.ok_or("Choose a project folder.")?,
         target: target.ok_or("Choose the failure with --diagnostic, --run, --test or --build.")?,
-        out: out.ok_or("Choose a new folder with --out.")?,
+        out: if name == "reduce" {
+            out.ok_or("Choose a new folder with --out.")?
+        } else {
+            PathBuf::new()
+        },
         pick,
         config,
         exact: None,
         settings,
-    }))
+    };
+    let source = match name {
+        "bisect" => Source::History {
+            good: good.ok_or("Choose a known passing commit with --good.")?,
+            bad,
+        },
+        "dependencies" => Source::Dependencies(
+            from.ok_or("Choose an older npm lockfile or Git commit with --from.")?,
+        ),
+        _ => return Ok(Command::Reduce(check)),
+    };
+    Ok(Command::Investigate(Investigation { check, source }))
 }
 
 fn parse_scan(mut args: impl Iterator<Item = String>) -> Result<Command, String> {

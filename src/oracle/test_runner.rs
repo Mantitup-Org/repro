@@ -135,6 +135,13 @@ impl TestRunner {
         }
     }
 
+    /// A missing or skipped test is not evidence that a regression is absent.
+    pub fn confirmed_pass(&self, dir: &Path, target: &Failure) -> io::Result<bool> {
+        let text = fs::read_to_string(dir.join(super::REPORT))?;
+        let value = Value::parse(&text).map_err(io::Error::other)?;
+        Ok(passed(self.runner, &value, dir, target))
+    }
+
     /// Read the report a finished run wrote. `dirs` are removed from paths
     /// and messages.
     pub fn read_report(&self, report: &Path, stderr: &str, dirs: &[&Path]) -> Check {
@@ -164,6 +171,29 @@ fn pattern(name: &str) -> String {
     }
     escaped.push('$');
     escaped
+}
+
+fn passed(runner: Runner, report: &Value, dir: &Path, target: &Failure) -> bool {
+    let Some(results) = report.get("testResults") else {
+        return false;
+    };
+    results.items().iter().any(|file| {
+        let name = file.get("name").and_then(Value::as_str).unwrap_or_default();
+        let path = clean(name, &[dir]).replace('\\', "/");
+        if target.file.as_ref() != Some(&path) {
+            return false;
+        }
+        let ok = |v: &Value| v.get("status").and_then(Value::as_str) == Some("passed");
+        if target.label == FILE {
+            return ok(file);
+        }
+        file.get("assertionResults").is_some_and(|tests| {
+            tests
+                .items()
+                .iter()
+                .any(|test| ok(test) && full_name(runner, test) == target.label)
+        })
+    })
 }
 
 fn failures(runner: Runner, report: &Value, dirs: &[&Path]) -> Vec<Failure> {
@@ -263,6 +293,18 @@ mod tests {
        ]},
       {"name": "C:/w/src/broken.test.ts", "status": "failed", "message": "SyntaxError: Unexpected token (3:4)\n    at x", "assertionResults": []}
     ]}"#;
+
+    #[test]
+    fn confirms_only_the_selected_test_passed() {
+        let dir = Path::new("C:/w");
+        let target = failure("src/cart.test.ts", "cart > adds", "original bug");
+        let check =
+            |report: &str| passed(Runner::Vitest, &Value::parse(report).unwrap(), dir, &target);
+        assert!(check(REPORT));
+        assert!(!check(&REPORT.replace("passed", "skipped")));
+        assert!(!check(&REPORT.replace("adds", "renamed")));
+        assert!(!check(&REPORT.replace("cart.test.ts", "other.test.ts")));
+    }
 
     #[test]
     fn reads_failing_tests_and_files_that_cannot_load() {

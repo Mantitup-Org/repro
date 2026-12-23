@@ -22,7 +22,10 @@ pub fn read(code: Option<i32>, stderr: &str) -> Check {
     if code == Some(0) {
         return Check::Report(Vec::new());
     }
-    Check::Report(parse(stderr).into_iter().collect())
+    match parse(stderr) {
+        Some(failure) => Check::Report(vec![failure]),
+        None => Check::Inconclusive("Command failed without a recognizable error".to_owned()),
+    }
 }
 
 fn parse(stderr: &str) -> Option<Failure> {
@@ -139,6 +142,11 @@ Node.js v24.0.0
             panic!("no report");
         };
         assert!(!other[0].same(failure));
+    }
+
+    #[test]
+    fn a_silent_failure_is_inconclusive() {
+        assert!(matches!(read(Some(1), ""), Check::Inconclusive(_)));
     }
 
     #[test]
