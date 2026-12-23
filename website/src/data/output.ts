@@ -38,6 +38,13 @@ export const outputFiles: OutputFile[] = [
     lines: [
       "import { formatDate } from \"./dates\";"
     ],
+    problem: {
+      line: 1,
+      column: 10,
+      length: 10,
+      code: "TS2724",
+      message: "'\"./dates\"' has no exported member named 'formatDate'. Did you mean 'formatDay'?",
+    },
   },
   {
     path: "src/dates.ts",
@@ -64,6 +71,10 @@ export const outputFiles: OutputFile[] = [
       "    \"typescript\": \"5.9.3\"",
       "  }",
       "}"
+    ],
+    removed: [
+      { after: 10, text: "    \"nanoid\": \"5.1.6\"" },
+      { after: 12, text: "    \"vite\": \"8.4.5\"" },
     ],
   },
   {
@@ -123,13 +134,13 @@ export const outputFiles: OutputFile[] = [
 export const outputPoints: OutputPoint[] = [
   {
     title: "Only the code that still fails",
-    body: "The remaining source with your original configuration. card.ts went from 12 lines to 1.",
+    body: "The remaining source with your original configuration, still failing with the same error. `card.ts` went from 12 lines to 1.",
     file: "src/card.ts",
     highlight: [1],
   },
   {
     title: "Only the packages it needs",
-    body: "package.json and the lockfile stay. nanoid and vite are gone, because the error does not need them.",
+    body: "`package.json` and the lockfile stay. `nanoid` and `vite` are gone, because the error does not need them.",
     file: "package.json",
     highlight: [10],
   },
@@ -141,7 +152,7 @@ export const outputPoints: OutputPoint[] = [
   },
   {
     title: "Checked before you see it",
-    body: "Repro replays the folder twice in a clean directory. If that fails, the README says UNVERIFIED.",
+    body: "Repro replays the folder twice in a clean directory. If that fails, the README says `UNVERIFIED`.",
     file: "README.md",
     highlight: [20],
   },
@@ -155,5 +166,8 @@ export const outputSection = {
   treeLabel: "Files in the reproduction",
   sourceFolder: "src/",
   otherFiles: "{files} files",
+  removed: "Removed:",
+  problem: "Error:",
+  verified: "Verified twice",
   note: "`examples/gallery` was read, never written.",
 } satisfies SectionCopy & Record<string, string>;
