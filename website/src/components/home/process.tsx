@@ -82,9 +82,7 @@ export function Process() {
       </Container>
 
       <div ref={track} className="relative h-[400vh]">
-        {/* Pinned from the very top and opaque, so the margin drawings behind the
-            page do not slide past while the stage holds still. */}
-        <div className="sticky top-0 flex h-svh flex-col justify-center overflow-hidden bg-canvas pt-(--header-height)">
+        <div className="sticky top-(--header-height) flex h-[calc(100svh-var(--header-height))] flex-col justify-center overflow-hidden">
           <Container className="w-full">
             <div aria-hidden>
               <ol className="grid grid-cols-4 gap-3 sm:gap-6">
