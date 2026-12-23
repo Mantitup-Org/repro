@@ -43,6 +43,17 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      # Artifacts reach the release's publish job without the executable bit,
+      # so this stages one the same way.
+      - name: Stage the npm packages
+        run: |
+          mkdir -p artifacts/repro-linux-x64
+          install -m 644 target/debug/repro artifacts/repro-linux-x64/repro
+          node npm/scripts/stage.mjs --artifacts artifacts --allow-missing
+          node npm/scripts/publish.mjs --dry-run
+          node npm/dist/@mantitup__repro/bin/repro.js --version
+        env:
+          REPRO_BINARY: npm/dist/@mantitup__repro-linux-x64/bin/repro
 
   website:
     name: Website
