@@ -4,27 +4,25 @@ import {
   AltArrowRightIcon,
   BoxIcon,
   CodeFileIcon,
-  DangerTriangleIcon,
   DocumentTextIcon,
   FolderIcon,
   FolderOpenIcon,
   LockIcon,
   SettingsIcon,
-  ShieldCheckIcon,
 } from "@solar-icons/react/linear";
-import { AnimatePresence, motion } from "framer-motion";
-import { Fragment, type RefObject, useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "framer-motion";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { outputFiles, outputFolder, outputPoints, outputSection } from "@/data/output";
 import { RichText } from "@/components/ui/rich-text";
 import { units } from "@/data/ui";
 import { count, fill } from "@/lib/format";
-import type { OutputFile, OutputProblem } from "@/types/output";
+import type { OutputFile } from "@/types/output";
 import { Container } from "@/components/ui/container";
 import { SectionIntro } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/cn";
-import { ease } from "@/lib/motion";
+import { ImportMismatch } from "@/components/illustrations/output";
 
 function iconFor(path: string) {
   if (path.endsWith(".md")) return DocumentTextIcon;
@@ -35,111 +33,140 @@ function iconFor(path: string) {
 
 /** The folder Repro writes, as a small file browser with the real files. */
 export function OutputPreview() {
-  const [point, setPoint] = useState<number | null>(0);
-  const [path, setPath] = useState(outputPoints[0].file);
+  const [selection, setSelection] = useState<{ point: number | null; path: string }>({
+    point: 0,
+    path: outputPoints[0].file,
+  });
+  const { point, path } = selection;
+  const [showFiles, setShowFiles] = useState(false);
   const viewer = useRef<HTMLDivElement>(null);
-
+  const treeToggle = useRef<HTMLButtonElement>(null);
+  const reduced = useReducedMotion();
   const file = outputFiles.find((item) => item.path === path) ?? outputFiles[0];
   const highlight = point === null ? [] : outputPoints[point].highlight;
+  const first = highlight[0];
 
-  const choosePoint = (index: number) => {
-    setPoint(index);
-    setPath(outputPoints[index].file);
-  };
-  const chooseFile = (next: string) => {
-    setPath(next);
-    setPoint(null);
-  };
+  // The last two stops share the README. Scroll inside it without moving the page.
+  useLayoutEffect(() => {
+    const box = viewer.current;
+    if (!box) return;
+    const line = box.querySelector<HTMLElement>(`[data-line="${first}"]`);
+    const target = () => line ? Math.max(0, line.offsetTop - 64) : 0;
+    box.scrollTo({
+      top: target(),
+      behavior: !reduced && selection.path === "README.md" && first ? "smooth" : "instant",
+    });
+
+    // Wrapping changes the vertical position of a line on narrower screens.
+    if (!line) return;
+    let width = box.clientWidth;
+    const resize = new ResizeObserver(() => {
+      if (box.clientWidth === width) return;
+      width = box.clientWidth;
+      box.scrollTo({ top: target(), behavior: "instant" });
+    });
+    resize.observe(box);
+    return () => resize.disconnect();
+  }, [selection, first, reduced]);
+
+  function select(next: string, index: number | null = null) {
+    setSelection({ point: index, path: next });
+    setShowFiles(false);
+  }
+
+  function openFile(next: string) {
+    if (showFiles) treeToggle.current?.focus({ preventScroll: true });
+    select(next);
+  }
 
   const sources = outputFiles.filter((item) => item.path.startsWith("src/"));
   const rootFiles = outputFiles.filter((item) => !item.path.startsWith("src/"));
 
   return (
-    <section className="py-20 lg:py-28">
+    <section id="output" aria-labelledby="output-title" className="py-20 lg:py-28">
       <Container>
         <Reveal>
-          <SectionIntro eyebrow={outputSection.eyebrow} title={outputSection.title}>
+          <SectionIntro id="output-title" eyebrow={outputSection.eyebrow} title={outputSection.title}>
             {outputSection.intro}
           </SectionIntro>
         </Reveal>
 
-        <Reveal
-          delay={0.1}
-          className="mt-14 grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:items-stretch"
-        >
-          <ol className="grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:flex lg:flex-col lg:justify-between lg:gap-0">
-            {outputPoints.map((item, index) => {
-              const active = index === point;
-              return (
-                <li key={item.title}>
-                  <button
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => choosePoint(index)}
-                    className="group w-full py-4 text-left lg:py-0"
-                  >
-                    <span className="flex items-center gap-4">
-                      <span
-                        className={cn(
-                          "font-mono text-code transition-colors",
-                          active ? "text-accent-ink" : "text-subtle group-hover:text-ink",
-                        )}
-                      >
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                      <span className="relative h-px flex-1 bg-border">
-                        {active && (
-                          <motion.span
-                            layoutId="output-point-line"
-                            className="absolute inset-x-0 -top-px h-[2px] bg-accent"
-                            transition={{ duration: 0.35, ease }}
-                          />
-                        )}
-                      </span>
-                    </span>
-                    <span
+        <Reveal delay={0.1} className="mt-10 grid gap-6 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.25fr)] lg:items-center lg:gap-14">
+          <div>
+            <ol className="grid grid-cols-2 gap-x-4 lg:block">
+              {outputPoints.map((item, index) => {
+                const active = index === point;
+                return (
+                  <li key={item.title}>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      aria-controls="output-viewer"
+                      onClick={() => select(item.file, index)}
                       className={cn(
-                        "mt-4 block font-display text-[19px] font-medium leading-snug transition-colors",
-                        active ? "text-ink" : "text-ink-soft group-hover:text-ink",
+                        "group relative flex h-full w-full gap-2 border-b py-3 text-left transition-colors lg:gap-4 lg:border-b-0 lg:border-l-2 lg:py-4 lg:pl-5",
+                        active ? "border-accent text-ink" : "border-border text-muted hover:border-subtle hover:text-ink",
                       )}
                     >
-                      {item.title}
-                    </span>
-                    <span className="mt-1.5 block text-body-sm leading-relaxed text-muted">
-                      <RichText text={item.body} />
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+                      <span className={cn("mt-0.5 font-mono text-code lg:mt-1", active && "text-accent-ink")}>
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span>
+                        <span className="block font-display text-[14px] font-medium leading-snug sm:text-[18px] lg:text-[20px]">{item.title}</span>
+                        <span className="mt-2 hidden text-body-sm text-muted lg:block">{item.body}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="mt-4 min-h-[4.5em] text-body-sm text-muted sm:min-h-[3em] lg:hidden">
+              {point === null ? outputSection.browse : outputPoints[point].body}
+            </p>
+          </div>
 
-          <div className="overflow-hidden rounded-xl border border-border bg-panel">
-            <div className="grid md:grid-cols-[240px_minmax(0,1fr)]">
+          <div className="min-w-0">
+            <button
+              type="button"
+              ref={treeToggle}
+              aria-expanded={showFiles}
+              aria-controls="output-tree"
+              onClick={() => setShowFiles(!showFiles)}
+              className="flex w-full items-center gap-2 py-3 text-label md:hidden"
+            >
+              <FolderOpenIcon size={18} aria-hidden className="text-accent-ink" />
+              {outputFolder.root}/
+              <span className="ml-auto text-muted">{showFiles ? outputSection.close : outputSection.files}</span>
+              <AltArrowRightIcon size={14} aria-hidden className={showFiles ? "-rotate-90" : "rotate-90"} />
+            </button>
+            <div className="grid md:grid-cols-[215px_minmax(0,1fr)]">
               <nav
+                id="output-tree"
                 aria-label={outputSection.treeLabel}
-                className="border-b border-border bg-surface p-3 font-mono text-[13px] md:border-b-0 md:border-r"
+                className={cn("h-[378px] py-1 pr-3 font-mono text-[12px] md:block md:h-auto", !showFiles && "hidden")}
               >
-                <TreeRow depth={0} icon={FolderOpenIcon} label={`${outputFolder.root}/`} strong />
-                <TreeRow depth={1} icon={FolderOpenIcon} label={`${outputFolder.name}/`} strong />
-                <TreeRow depth={2} icon={FolderOpenIcon} label={outputSection.sourceFolder} strong />
+                <TreeRow depth={0} icon={FolderOpenIcon} label={`${outputFolder.root}/`} />
+                <TreeRow depth={1} icon={FolderOpenIcon} label={`${outputFolder.name}/`} />
+                <TreeRow depth={2} icon={FolderOpenIcon} label={outputSection.sourceFolder} />
                 {sources.map((item) => (
-                  <FileRow key={item.path} depth={3} file={item} active={item.path === path} onSelect={chooseFile} />
+                  <FileRow key={item.path} depth={3} path={item.path} active={item.path === path} onSelect={openFile} />
                 ))}
                 {rootFiles.map((item) => (
-                  <FileRow key={item.path} depth={2} file={item} active={item.path === path} onSelect={chooseFile} />
+                  <FileRow key={item.path} depth={2} path={item.path} active={item.path === path} onSelect={openFile} />
                 ))}
                 <TreeRow
                   depth={1}
                   icon={FolderIcon}
                   label={`${outputFolder.other.name}/`}
                   meta={fill(outputSection.otherFiles, { files: outputFolder.other.files })}
-                  strong
                 />
               </nav>
 
-              <div className="min-w-0">
-                <div className="flex h-11 items-center justify-between gap-4 border-b border-border px-4">
+              <div
+                id="output-viewer"
+                className={cn("min-w-0 overflow-hidden rounded-lg bg-panel md:block", showFiles && "hidden")}
+              >
+                <div className="flex h-12 items-center justify-between gap-2 border-b border-border px-4">
                   <p className="flex min-w-0 items-center gap-1.5 truncate font-mono text-code text-muted">
                     <span className="hidden sm:inline">{outputFolder.name}</span>
                     <AltArrowRightIcon size={12} className="hidden flex-none sm:block" aria-hidden />
@@ -150,7 +177,7 @@ export function OutputPreview() {
                       <>
                         <span className="line-through">{file.before}</span>
                         <span className="mx-1">→</span>
-                        <span className="text-accent-ink">{file.lines.length}</span> {units.line[1]}
+                        <span className="text-accent-ink">{file.lines.length}</span> {units.line[file.lines.length === 1 ? 0 : 1]}
                       </>
                     ) : (
                       count(file.lines.length, units.line)
@@ -158,25 +185,34 @@ export function OutputPreview() {
                   </p>
                 </div>
 
-                <div ref={viewer} className="relative h-[380px] overflow-x-hidden overflow-y-auto py-3 [scrollbar-width:thin] sm:h-[440px] lg:h-[470px]">
-                  <AnimatePresence mode="wait" initial={false}>
-                    <FileLines key={file.path} file={file} highlight={highlight} viewer={viewer} />
-                  </AnimatePresence>
+                <div
+                  ref={viewer}
+                  tabIndex={0}
+                  role="region"
+                  aria-label={file.path}
+                  className="relative h-[330px] overflow-y-auto py-4 [scrollbar-width:thin] md:h-[370px]"
+                >
+                  <FileLines file={file} highlight={highlight} />
+                  {file.path.endsWith(".ts") && (
+                    <div className="mx-4 mt-5 border-t border-dashed border-border pt-4 text-center md:mt-9">
+                      <ImportMismatch />
+                      <p className="mt-3 font-mono text-code text-danger">{outputSection.diagnostic}</p>
+                      <button
+                        type="button"
+                        className="mt-2 inline-flex items-center gap-2 py-1 text-label hover:text-accent-ink"
+                        onClick={() => file.path === "src/card.ts" ? select("src/dates.ts") : select("src/card.ts", 0)}
+                      >
+                        {file.path === "src/card.ts" ? outputSection.seeExport : outputSection.seeImport}
+                        <AltArrowRightIcon size={14} aria-hidden />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border px-4 py-3 text-body-sm text-muted">
-              <p className="flex items-center gap-2.5">
-                <LockIcon size={16} className="flex-none text-accent-ink" aria-hidden />
-                <span>
-                  <RichText text={outputSection.note} />
-                </span>
-              </p>
-              <p className="flex items-center gap-1.5 font-medium text-ink-soft">
-                <ShieldCheckIcon size={15} className="flex-none text-success" aria-hidden />
-                {outputSection.verified}
-              </p>
+            <div className="flex items-center justify-end gap-2 pt-4 text-[13px] text-muted">
+              <LockIcon size={15} className="shrink-0" aria-hidden />
+              <span><RichText text={outputSection.note} /></span>
             </div>
           </div>
         </Reveal>
@@ -190,20 +226,18 @@ function TreeRow({
   icon: Icon,
   label,
   meta,
-  strong,
 }: {
   depth: number;
   icon: typeof FolderIcon;
   label: string;
   meta?: string;
-  strong?: boolean;
 }) {
   return (
     <div
-      className={cn("flex h-8 items-center gap-2 rounded-md px-2", strong ? "text-ink" : "text-muted")}
-      style={{ paddingLeft: `${0.5 + depth * 0.9}rem` }}
+      className="flex h-[37px] items-center md:h-10 gap-2 text-ink"
+      style={{ paddingLeft: `${0.25 + depth * 0.85}rem` }}
     >
-      <Icon size={16} className="flex-none text-subtle" aria-hidden />
+      <Icon size={16} className="flex-none text-accent-ink" aria-hidden />
       <span className="truncate">{label}</span>
       {meta && <span className="ml-auto flex-none text-[11px] text-subtle">{meta}</span>}
     </div>
@@ -212,16 +246,15 @@ function TreeRow({
 
 function FileRow({
   depth,
-  file,
+  path,
   active,
   onSelect,
 }: {
   depth: number;
-  file: OutputFile;
+  path: string;
   active: boolean;
   onSelect: (path: string) => void;
 }) {
-  const { path } = file;
   const Icon = iconFor(path);
   return (
     <button
@@ -229,136 +262,38 @@ function FileRow({
       aria-current={active ? "true" : undefined}
       onClick={() => onSelect(path)}
       className={cn(
-        "relative flex h-8 w-full items-center gap-2 rounded-md px-2 text-left transition-colors",
-        active ? "text-ink" : "text-muted hover:bg-surface-strong hover:text-ink",
+        "flex h-[37px] w-full items-center md:h-10 gap-2 border-l-2 text-left transition-colors",
+        active ? "border-accent bg-accent/10 text-ink" : "border-transparent text-muted hover:bg-panel/60 hover:text-ink",
       )}
-      style={{ paddingLeft: `${0.5 + depth * 0.9}rem` }}
+      style={{ paddingLeft: `${0.25 + depth * 0.85}rem` }}
     >
-      {active && (
-        <motion.span
-          layoutId="output-file"
-          className="absolute inset-0 rounded-md border border-border bg-panel"
-          transition={{ duration: 0.3, ease }}
-        />
-      )}
-      <Icon
-        size={16}
-        className={cn("relative flex-none", active ? "text-accent-ink" : "text-subtle")}
-        aria-hidden
-      />
-      <span className="relative truncate">{path.split("/").pop()}</span>
-      {file.problem && <span className="relative size-1.5 flex-none rounded-full bg-danger" aria-hidden />}
-      {file.before && (
-        <span className="relative ml-auto flex-none text-[11px] text-subtle">
-          {file.before}→{file.lines.length}
-        </span>
-      )}
+      <Icon size={16} className={active ? "text-accent-ink" : "text-subtle"} aria-hidden />
+      <span>{path.split("/").pop()}</span>
     </button>
   );
 }
 
-/** The lines of one file, scrolled so the first highlighted line is in view. */
-function FileLines({
-  file,
-  highlight,
-  viewer,
-}: {
-  file: OutputFile;
-  highlight: number[];
-  viewer: RefObject<HTMLDivElement | null>;
-}) {
-  const first = highlight[0];
-  const markdown = file.path.endsWith(".md");
-
-  useEffect(() => {
-    const box = viewer.current;
-    if (!box) return;
-    const line = first ? box.querySelector<HTMLElement>(`[data-line="${first}"]`) : null;
-    box.scrollTo({ top: line ? Math.max(0, line.offsetTop - 72) : 0, behavior: "smooth" });
-  }, [first, viewer]);
-
+function FileLines({ file, highlight }: { file: OutputFile; highlight: number[] }) {
   return (
-    <motion.pre
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.2, ease }}
-      className="font-mono text-[12.5px] leading-[1.75]"
-    >
+    <div className="font-mono text-[12.5px] leading-[1.8]">
       {file.lines.map((line, index) => {
-        const number = index + 1;
-        const marked = highlight.includes(number);
-        const problem = file.problem?.line === number ? file.problem : undefined;
+        const marked = highlight.includes(index + 1);
         return (
-          <Fragment key={index}>
-            <div
-              data-line={number}
-              className={cn(
-                "grid grid-cols-[3rem_minmax(0,1fr)] border-l-2 pr-4 transition-colors duration-300",
-                marked ? "border-accent bg-accent-soft" : "border-transparent",
-              )}
-            >
-              <span className={cn("select-none pr-4 text-right", marked ? "text-accent-ink" : "text-subtle")}>
-                {number}
-              </span>
-              <code className={cn("whitespace-pre-wrap break-words text-ink", markdown && lineTone(line))}>
-                {problem ? <Underlined line={line} problem={problem} /> : line || " "}
-              </code>
-            </div>
-            {problem && (
-              <div className="grid grid-cols-[3rem_minmax(0,1fr)] border-l-2 border-danger bg-danger/[0.07] py-1.5 pr-4">
-                <DangerTriangleIcon size={14} className="mt-[3px] justify-self-end mr-4 text-danger" aria-hidden />
-                <p className="min-w-0 whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-ink-soft">
-                  <span className="sr-only">{outputSection.problem} </span>
-                  <span className="mr-2 font-semibold text-danger">{problem.code}</span>
-                  {problem.message}
-                </p>
-              </div>
+          <div
+            key={index}
+            data-line={index + 1}
+            className={cn(
+              "grid grid-cols-[2.5rem_minmax(0,1fr)] border-l-2 pr-4 transition-colors duration-300",
+              marked ? "border-accent bg-accent-soft" : "border-transparent",
             )}
-            {file.removed
-              ?.filter((item) => item.after === number)
-              .map((item) => (
-                <div
-                  key={item.text}
-                  className="grid grid-cols-[3rem_minmax(0,1fr)] border-l-2 border-danger/40 bg-danger/[0.05] pr-4"
-                >
-                  <span className="select-none pr-4 text-right text-danger/80" aria-hidden>
-                    −
-                  </span>
-                  <code className="whitespace-pre-wrap break-words text-subtle">
-                    {/^\s*/.exec(item.text)?.[0]}
-                    <del className="decoration-danger/60">
-                      <span className="sr-only">{outputSection.removed} </span>
-                      {item.text.trimStart()}
-                    </del>
-                  </code>
-                </div>
-              ))}
-          </Fragment>
+          >
+            <span className={cn("select-none pr-4 text-right", marked ? "text-accent-ink" : "text-subtle")}>
+              {index + 1}
+            </span>
+            <code className="whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{line || " "}</code>
+          </div>
         );
       })}
-    </motion.pre>
-  );
-}
-
-/** Headings and code fences in a README, told apart without a full renderer. */
-function lineTone(line: string) {
-  if (line.startsWith("#")) return "font-semibold";
-  if (line.startsWith("```")) return "text-subtle";
-  return undefined;
-}
-
-/** A line with the span the compiler points at underlined. */
-function Underlined({ line, problem }: { line: string; problem: OutputProblem }) {
-  const start = problem.column - 1;
-  const end = start + problem.length;
-  return (
-    <>
-      {line.slice(0, start)}
-      <span className="underline decoration-danger decoration-wavy decoration-1 underline-offset-[5px]">
-        {line.slice(start, end)}
-      </span>
-      {line.slice(end)}
-    </>
+    </div>
   );
 }

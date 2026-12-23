@@ -8,23 +8,23 @@ import type { SectionCopy } from "@/types/copy";
 export const processSteps: ProcessStep[] = [
   {
     title: "Capture the failure",
-    line: "Two runs, the same error",
-    body: "The check runs twice on a copy of your project. Both runs must report the same error before anything is removed.",
+    line: "Capture",
+    body: "Repro runs the check twice on a copy. Both runs must report the same error before it removes any code.",
   },
   {
-    title: "Propose something smaller",
-    line: "Remove, stub and merge",
-    body: "Starting at the file that fails, Repro removes files, statements and JSX, and replaces function bodies with stubs.",
+    title: "Trim the project",
+    line: "Reduce",
+    body: "Repro tries removing files, statements and JSX. It also replaces function bodies with stubs and merges files.",
   },
   {
     title: "Check every candidate",
-    line: "Keep only what still fails",
+    line: "Check",
     body: "A change stays only if the same failure appears. A new error, or no error at all, undoes it.",
   },
   {
     title: "Verify and export",
-    line: "Replay twice, then save",
-    body: "Unused dependencies go, the result is replayed in a clean folder, and a README explains how to run it.",
+    line: "Export",
+    body: "Repro trims dependencies and runs the result twice in a clean folder. Both runs must reproduce the original error.",
   },
 ];
 
@@ -68,14 +68,15 @@ const totalLines = processFiles.reduce((total, file) => total + file.lines, 0);
 export const processSection = {
   eyebrow: "How it works",
   title: "Remove, check, repeat.",
-  intro: `Repro shrinks a copy of your project one change at a time, and keeps a change only when the bug survives it. Scroll to watch the storefront example go from ${totalLines} lines to ${processResult.lines}.`,
-  step: "Step {step} of {total}",
+  intro: `Rewriting a bug from scratch can change the error. Watch Repro shrink the original storefront from ${totalLines} lines to ${processResult.lines} and keep the same TypeScript error.`,
+  more: "Why start with the original code?",
+  steps: "Reduction steps",
   meters: { files: "Files", lines: "Lines", total: "/ {total}" },
-  keepScrolling: "Keep scrolling",
+  keepScrolling: "Scroll or select a step",
   project: "storefront/",
-  states: { files: "copy of your project", checks: "checking", result: "exported" },
-  run: "Run {run} · TS2322",
-  agree: "Runs agree",
+  states: { files: "source files", checks: "checking", result: "exported" },
+  run: "Run {run}",
+  agree: "Same error",
   error: "TS2322",
   target: "Target",
   kept: "kept",
@@ -86,6 +87,6 @@ export const processSection = {
     removed: "Removed {packages}",
     readme: "README.md",
     readmeDetail: "The commands, the expected error and the tool versions",
-    verified: "Verified · replayed twice in a clean folder",
+    verified: "Verified twice in a clean folder",
   },
 } satisfies SectionCopy & Record<string, unknown>;

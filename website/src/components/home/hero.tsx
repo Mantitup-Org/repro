@@ -6,7 +6,7 @@ import { Container } from "@/components/ui/container";
 import { Eyebrow } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
 
-/** The headline, the command to try and the ways in. The terminal follows it. */
+/** The headline, the command to try and the ways in. */
 export function Hero() {
   return (
     <section data-hero className="relative isolate">
