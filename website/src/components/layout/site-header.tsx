@@ -45,7 +45,7 @@ export function SiteHeader() {
         </div>
         <nav aria-label={header.mainNavLabel} className="hidden items-center md:flex">
           {headerLinks.map((link) => (
-            <NavLink key={link.href} href={link.href} className={linkClasses} activeClassName="text-ink">
+            <NavLink key={link.href} href={link.href} outside={link.outside} className={linkClasses} activeClassName="text-ink">
               {link.title}
             </NavLink>
           ))}
@@ -95,6 +95,7 @@ function MobileMenu() {
             <li key={link.href}>
               <NavLink
                 href={link.href}
+                outside={link.outside}
                 className="block py-3 text-label-lg text-ink-soft"
                 activeClassName="text-ink"
               >
