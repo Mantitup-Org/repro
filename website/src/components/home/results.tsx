@@ -1,123 +1,128 @@
 "use client";
 
-import { ArrowRightIcon } from "@solar-icons/react/linear";
-import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRightIcon, ChartIcon, ListIcon } from "@solar-icons/react/linear";
+import { motion } from "framer-motion";
 import { useState } from "react";
 
+import { FilesArt, LinesArt, PackagesArt, TimeArt } from "@/components/illustrations/results";
+import { Reveal } from "@/components/motion/reveal";
+import { Container } from "@/components/ui/container";
+import { SectionIntro } from "@/components/ui/section-heading";
+import { site } from "@/config/site";
 import { exampleResults } from "@/data/examples";
 import { resultStats, resultsSection } from "@/data/results";
 import { units, words } from "@/data/ui";
-import type { ExampleResult } from "@/types/examples";
-import { site } from "@/config/site";
-import { Container } from "@/components/ui/container";
-import { SectionIntro } from "@/components/ui/section-heading";
-import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/cn";
 import { count, fill, formatTime, reduction } from "@/lib/format";
 import { ease } from "@/lib/motion";
+import type { ExampleResult } from "@/types/examples";
 
-/** The line scale of the chart, chosen so the largest example's label fits. */
-const scaleMax = 300;
-const ticks = [0, 100, 200, 300];
-const at = (lines: number) => `${(lines / scaleMax) * 100}%`;
+const illustrations = { lines: LinesArt, files: FilesArt, packages: PackagesArt, time: TimeArt };
+const views = { chart: ChartIcon, table: ListIcon };
+const series = ["before", "after"] as const;
+const barStyles = {
+  before: "bg-border bg-[repeating-linear-gradient(115deg,transparent_0_3px,color-mix(in_srgb,var(--color-muted)_36%,transparent)_3px_5px)] dark:bg-border-strong",
+  after: "bg-accent",
+};
+const maxLines = Math.max(...exampleResults.map((result) => result.before.lines));
 
 export function Results() {
-  const [view, setView] = useState<"chart" | "table">("chart");
+  const [view, setView] = useState<keyof typeof views>("chart");
 
   return (
-    <section className="py-20 lg:py-28">
+    <section id="results" aria-labelledby="results-title" className="py-20 lg:py-28">
       <Container>
         <Reveal>
-          <SectionIntro eyebrow={resultsSection.eyebrow} title={resultsSection.title}>
+          <SectionIntro id="results-title" eyebrow={resultsSection.eyebrow} title={resultsSection.title} className="[&>p]:text-balance">
             {resultsSection.intro}
           </SectionIntro>
         </Reveal>
 
-        <Reveal delay={0.08} className="mt-14 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {resultStats.map((stat) => (
-            <div key={stat.label} className="border-t border-border pt-5">
-              <p className="text-body-sm text-muted">{stat.label}</p>
-              <p className="mt-2 font-display text-[40px] font-semibold leading-none tracking-[-0.02em] text-ink">
-                {stat.value}
-              </p>
-              <p className="mt-3 max-w-[16rem] text-body-sm text-muted">{stat.detail}</p>
-            </div>
-          ))}
+        <Reveal className="mt-12 sm:mt-14">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-border-strong">
+            {resultStats.map((stat) => {
+              const Art = illustrations[stat.id];
+              return (
+                <div key={stat.id} className="flex flex-col items-center text-center">
+                  <dt className="mt-3 text-label sm:text-label-lg">{stat.label}</dt>
+                  <dd className="order-first flex flex-col items-center gap-2 font-display text-[clamp(24px,7vw,32px)] font-semibold leading-none tracking-tight sm:flex-row sm:gap-3 xl:text-[36px]">
+                    <Art />
+                    {stat.value}
+                  </dd>
+                  <dd className="mt-1 text-body-sm text-muted">{stat.detail}</dd>
+                </div>
+              );
+            })}
+          </dl>
         </Reveal>
 
-        <Reveal delay={0.14} className="mt-14 rounded-xl border border-border bg-panel">
-          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <p className="text-label text-ink">{resultsSection.panelTitle}</p>
-              <div
-                className={cn(
-                  "flex items-center gap-4 text-body-sm text-muted transition-opacity duration-300",
-                  view !== "chart" && "opacity-0",
-                )}
-                aria-hidden
-              >
+        <Reveal className="mt-10 rounded-xl border border-border bg-panel sm:mt-12">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:gap-6 sm:px-6">
+            <h3 className="text-label-lg sm:text-[18px]">
+              {view === "chart" ? resultsSection.panelTitle : resultsSection.tableTitle}
+            </h3>
+            <div className="order-last flex w-full items-center gap-4 text-body-sm text-muted sm:order-none sm:w-auto">
+              {view === "table" ? (
                 <span className="flex items-center gap-2">
-                  <span className="size-3 rounded-full border-2 border-subtle bg-panel" />
-                  {words.before}
+                  {words.before} <ArrowRightIcon size={16} aria-hidden /> {words.after}
                 </span>
-                <span className="flex items-center gap-2">
-                  <span className="size-3 rounded-full bg-accent" />
-                  {words.after}
+              ) : series.map((key) => (
+                <span key={key} className="flex items-center gap-2">
+                  <span className={cn("h-2.5 w-5 rounded-sm", barStyles[key])} aria-hidden />
+                  {words[key]}
                 </span>
-              </div>
+              ))}
             </div>
             <div
-              className="flex rounded-full border border-border p-0.5"
+              className="ml-auto flex rounded-full border border-border bg-surface p-0.5"
               role="group"
               aria-label={resultsSection.viewsLabel}
             >
-              {(["chart", "table"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={view === option}
-                  onClick={() => setView(option)}
-                  className={cn(
-                    "h-7 rounded-full px-3 text-label transition-colors",
-                    view === option ? "bg-surface-strong text-ink" : "text-muted hover:text-ink",
-                  )}
-                >
-                  {resultsSection.views[option]}
-                </button>
-              ))}
+              {(["chart", "table"] as const).map((option) => {
+                const Icon = views[option];
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={view === option}
+                    onClick={() => setView(option)}
+                    className="flex h-8 items-center gap-1.5 rounded-full px-3 text-label text-muted transition-colors hover:text-ink aria-pressed:bg-ink aria-pressed:text-panel"
+                  >
+                    <Icon className="hidden sm:block" size={16} aria-hidden />
+                    {resultsSection.views[option]}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Both views share one grid cell, so the panel keeps the taller one's height. */}
-          <div className="grid">
-            {(["chart", "table"] as const).map((option) => {
-              const shown = view === option;
-              return (
-                <motion.div
-                  key={option}
-                  className="col-start-1 row-start-1 min-w-0"
-                  initial={false}
-                  animate={{ opacity: shown ? 1 : 0, y: shown ? 0 : 6 }}
-                  transition={{ duration: 0.3, ease }}
-                  inert={!shown}
-                  aria-hidden={!shown}
-                >
-                  {option === "chart" ? <Chart /> : <Table />}
-                </motion.div>
-              );
-            })}
+          {/* Both views contribute to the same track so switching never moves the footer. */}
+          <div className="grid border-y border-border">
+            {(["chart", "table"] as const).map((option) => (
+              <motion.div
+                key={option}
+                className="col-start-1 row-start-1 min-w-0"
+                initial={false}
+                animate={{ opacity: view === option ? 1 : 0 }}
+                transition={{ duration: 0.22, ease }}
+                inert={view !== option}
+                aria-hidden={view !== option}
+              >
+                {option === "chart" ? <Chart /> : <Table />}
+              </motion.div>
+            ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3.5 text-body-sm text-muted">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-body-sm text-muted sm:px-6">
             <span>{resultsSection.footnote}</span>
             <a
               href={`${site.repository}/tree/main/examples`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-label text-ink hover:text-accent-ink"
+              className="group inline-flex items-center gap-1.5 text-label text-ink hover:text-accent-ink"
             >
               {resultsSection.examplesLink}
-              <ArrowRightIcon size={14} aria-hidden />
+              <ArrowRightIcon size={16} aria-hidden className="transition-transform motion-safe:group-hover:translate-x-1" />
             </a>
           </div>
         </Reveal>
@@ -126,185 +131,114 @@ export function Results() {
   );
 }
 
-const row = "grid gap-3 px-5 md:grid-cols-[200px_minmax(0,1fr)_96px] md:items-center md:gap-6";
-
-/** A dumbbell per example: from the lines it had to the lines that are left. */
-function Chart() {
-  const [active, setActive] = useState<number | null>(null);
-
+function Project({ result }: { result: ExampleResult }) {
   return (
     <div>
-      {exampleResults.map((result, index) => {
-        const motionProps = {
-          viewport: { once: true, margin: "-40px" },
-          transition: { duration: 0.9, delay: 0.15 + index * 0.08, ease },
-        };
-        return (
-          <div
-            key={result.name}
-            tabIndex={0}
-            aria-label={fill(resultsSection.rowLabel, {
-              name: result.name,
-              before: result.before.lines,
-              after: result.after.lines,
-              time: formatTime(result.seconds),
-            })}
-            onMouseEnter={() => setActive(index)}
-            onMouseLeave={() => setActive(null)}
-            onFocus={() => setActive(index)}
-            onBlur={() => setActive(null)}
-            className={cn(
-              row,
-              "border-t border-border py-4 transition-colors",
-              active === index && "bg-surface-strong/60",
-            )}
-          >
-            <div className="min-w-0">
-              <p className="font-mono text-label text-ink">{result.name}</p>
-              <p className="truncate text-body-sm text-muted">{result.kind}</p>
-            </div>
-
-            <div className="relative h-10" aria-hidden>
-              {ticks.map((tick) => (
-                <span
-                  key={tick}
-                  className="absolute inset-y-0 w-px bg-border/70"
-                  style={{ left: at(tick) }}
-                />
-              ))}
-              <motion.span
-                className="absolute top-1/2 h-[2px] -translate-y-1/2 bg-accent-line"
-                initial={{ left: at(result.before.lines), width: "0%" }}
-                whileInView={{
-                  left: at(result.after.lines),
-                  width: at(result.before.lines - result.after.lines),
-                }}
-                {...motionProps}
-              />
-              <span
-                className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-subtle bg-panel"
-                style={{ left: at(result.before.lines) }}
-              />
-              <span
-                className="absolute top-1/2 ml-3 -translate-y-1/2 font-mono text-code text-muted"
-                style={{ left: at(result.before.lines) }}
-              >
-                {result.before.lines}
-              </span>
-              <motion.span
-                className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-2 ring-panel"
-                initial={{ left: at(result.before.lines) }}
-                whileInView={{ left: at(result.after.lines) }}
-                {...motionProps}
-              />
-              <AnimatePresence>{active === index && <Tooltip result={result} />}</AnimatePresence>
-            </div>
-
-            <div className="flex items-baseline gap-3 md:block md:text-right" aria-hidden>
-              <p className="font-display text-[22px] font-semibold leading-none text-ink">
-                {fill(resultsSection.reduced, {
-                  percent: reduction(result.before.lines, result.after.lines),
-                })}
-              </p>
-              <p className="text-body-sm text-muted md:mt-1.5">
-                {fill(resultsSection.left, { lines: result.after.lines })}
-              </p>
-            </div>
-          </div>
-        );
-      })}
-
-      <div className={cn(row, "border-t border-border py-3")} aria-hidden>
-        <span className="hidden md:block" />
-        <div className="relative h-4 font-mono text-code text-subtle">
-          {ticks.map((tick) => (
-            <span
-              key={tick}
-              className={cn(
-                "absolute",
-                tick === 0 ? "" : tick === scaleMax ? "-translate-x-full" : "-translate-x-1/2",
-              )}
-              style={{ left: at(tick) }}
-            >
-              {tick}
-            </span>
-          ))}
-        </div>
-        <span className="hidden text-right font-mono text-code text-subtle md:block">{resultsSection.axis}</span>
-      </div>
+      <p className="font-mono text-label text-ink">{result.name}</p>
+      <p className="mt-0.5 text-body-sm text-muted">{result.kind}</p>
     </div>
   );
 }
 
-function Tooltip({ result }: { result: ExampleResult }) {
-  const removed = result.removed.length;
+function Savings({ result }: { result: ExampleResult }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 4 }}
-      transition={{ duration: 0.15 }}
-      className="pointer-events-none absolute bottom-full z-10 mb-1 w-max max-w-[18rem] rounded-md bg-ink px-3 py-2.5 text-body-sm text-panel"
-      style={{ left: `max(0px, min(${at(result.after.lines)}, calc(100% - 18rem)))` }}
-    >
-      <p className="font-mono text-code text-terminal-muted">
-        {fill(resultsSection.folder, { name: result.name })}
-      </p>
-      <p className="mt-1">
-        {result.before.lines} → {count(result.after.lines, units.line)} · {result.before.files} →{" "}
-        {count(result.after.files, units.file)}
-      </p>
-      <p className="text-terminal-muted">
-        {formatTime(result.seconds)}
-        {removed > 0 &&
-          ` · ${fill(resultsSection.removed, { dependencies: count(removed, units.dependency) })}`}
-      </p>
-    </motion.div>
+    <span className="font-display text-[20px] font-semibold leading-none tracking-tight tabular-nums sm:text-[22px]">
+      {fill(resultsSection.reduced, { percent: reduction(result.before.lines, result.after.lines) })}
+    </span>
   );
 }
 
-const heading = "whitespace-nowrap px-5 py-3 font-mono text-code font-normal uppercase text-muted";
+function Chart() {
+  return (
+    <ul className="grid h-full auto-rows-fr divide-y divide-border">
+      {exampleResults.map((result, index) => (
+        <li
+          key={result.name}
+          tabIndex={0}
+          className="group grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-4 px-4 py-4 transition-colors hover:bg-surface focus:bg-surface focus-visible:-outline-offset-2 md:grid-cols-[minmax(145px,22%)_1fr_auto] md:gap-6 sm:px-6"
+        >
+          <Project result={result} />
+          <div className="relative col-span-full row-start-2 grid gap-2.5 pr-10 md:col-span-1 md:col-start-2 md:row-start-1">
+            {series.map((key) => (
+              <div key={key} className="relative h-3">
+                <motion.div
+                  className={cn("h-full origin-left rounded-sm", barStyles[key])}
+                  style={{ width: `${(result[key].lines / maxLines) * 100}%` }}
+                  initial={{ scaleX: 0 }}
+                  whileInView={{ scaleX: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ ease, duration: 0.65, delay: index * 0.05 }}
+                />
+                <span
+                  className="absolute top-1/2 ml-2 -translate-y-1/2 font-mono text-[13px] tabular-nums"
+                  style={{ left: `${(result[key].lines / maxLines) * 100}%` }}
+                >
+                  <span className="sr-only">{words[key]} </span>
+                  {result[key].lines}
+                </span>
+              </div>
+            ))}
+            <div className="pointer-events-none absolute bottom-full z-10 mb-3 w-max max-w-full translate-y-1 rounded-lg bg-terminal px-3 py-2 text-body-sm text-terminal-text opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+              <p className="font-mono text-code text-accent">{fill(resultsSection.folder, { name: result.name })}</p>
+              <p className="mt-1">
+                {result.before.files} → {count(result.after.files, units.file)} · {formatTime(result.seconds)}
+              </p>
+              {result.removed.length > 0 && (
+                <p>{fill(resultsSection.removed, { dependencies: count(result.removed.length, units.dependency) })}</p>
+              )}
+            </div>
+          </div>
+          <div className="text-right sm:w-20">
+            <Savings result={result} />
+            <p className="mt-1 text-body-sm text-muted">{fill(words.seconds, { seconds: result.seconds })}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const labels = resultsSection.table;
 
 function Table() {
   return (
-    <div className="overflow-x-auto border-t border-border">
-      <table className="w-full min-w-[760px] text-left text-body-sm">
-        <thead className="bg-surface">
-          <tr>
-            <th className={heading}>{resultsSection.table.example}</th>
-            <th className={heading}>{resultsSection.table.before}</th>
-            <th className={heading}>{resultsSection.table.after}</th>
-            <th className={heading}>{resultsSection.table.reduced}</th>
-            <th className={heading}>{resultsSection.table.time}</th>
-            <th className={heading}>{resultsSection.table.removed}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {exampleResults.map((result) => (
-            <tr key={result.name} className="border-t border-border align-top">
-              <td className="px-5 py-4">
-                <p className="font-mono text-label text-ink">{result.name}</p>
-                <p className="text-muted">{result.kind}</p>
-              </td>
-              <td className="whitespace-nowrap px-5 py-4 text-muted">
-                {count(result.before.files, units.file)} · {count(result.before.lines, units.line)}
-              </td>
-              <td className="whitespace-nowrap px-5 py-4 text-ink">
-                {count(result.after.files, units.file)} · {count(result.after.lines, units.line)}
-              </td>
-              <td className="px-5 py-4 text-ink">
-                {reduction(result.before.lines, result.after.lines)}%
-              </td>
-              <td className="whitespace-nowrap px-5 py-4 text-muted">
-                {fill(words.seconds, { seconds: result.seconds })}
-              </td>
-              <td className="px-5 py-4 font-mono text-code text-muted">
-                {result.removed.length ? result.removed.join(", ") : words.none}
-              </td>
-            </tr>
+    <table className="h-full w-full text-left text-body-sm max-md:block">
+      <caption className="sr-only">{resultsSection.tableTitle}</caption>
+      <thead className="bg-surface font-mono text-code uppercase text-muted max-md:sr-only">
+        <tr>
+          {Object.values(labels).map((label) => (
+            <th key={label} scope="col" className="whitespace-nowrap px-3 py-3 font-normal first:pl-6 last:pr-6">
+              {label}
+            </th>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-border max-md:grid max-md:h-full">
+        {exampleResults.map((result) => (
+          <tr
+            key={result.name}
+            className="tabular-nums transition-colors hover:bg-surface max-md:grid max-md:grid-cols-[1fr_1fr_auto] max-md:items-center max-md:gap-2 max-md:px-4 max-md:py-3 md:[&>*]:px-3 md:[&>*]:py-3"
+          >
+            <th scope="row" className="col-span-2 font-normal md:first:pl-6"><Project result={result} /></th>
+            {(["lines", "files"] as const).map((field) => (
+              <td key={field} className="whitespace-nowrap">
+                <span className="block text-code text-muted md:hidden">{labels[field]}</span>
+                <span className="text-muted">{result.before[field]} → </span>
+                <span className="font-semibold">{result.after[field]}</span>
+              </td>
+            ))}
+            <td className="col-start-3 row-start-1 max-md:text-right"><Savings result={result} /></td>
+            <td className="whitespace-nowrap max-md:text-right">
+              <span className="block text-code text-muted md:hidden">{labels.time}</span>
+              {fill(words.seconds, { seconds: result.seconds })}
+            </td>
+            <td className="col-span-full font-mono text-code text-muted md:w-[28%] md:last:pr-6">
+              <span className="font-sans md:hidden">{labels.removed} · </span>
+              {result.removed.length ? result.removed.join(", ") : words.none}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

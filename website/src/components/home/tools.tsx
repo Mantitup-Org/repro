@@ -31,8 +31,9 @@ export function Tools() {
             return (
               <RevealItem key={tool.id} className="min-w-0">
                 <article
+                  id={`feature-${tool.id}`}
                   aria-labelledby={`tool-${tool.id}`}
-                  className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-panel transition-colors hover:border-border-strong focus-within:border-accent"
+                  className="flex h-full scroll-mt-6 flex-col overflow-hidden rounded-xl border border-border bg-panel transition-colors hover:border-border-strong focus-within:border-accent"
                 >
                   <Link
                     href={tool.href}

@@ -38,13 +38,6 @@ export const outputFiles: OutputFile[] = [
     lines: [
       "import { formatDate } from \"./dates\";"
     ],
-    problem: {
-      line: 1,
-      column: 10,
-      length: 10,
-      code: "TS2724",
-      message: "'\"./dates\"' has no exported member named 'formatDate'. Did you mean 'formatDay'?",
-    },
   },
   {
     path: "src/dates.ts",
@@ -71,10 +64,6 @@ export const outputFiles: OutputFile[] = [
       "    \"typescript\": \"5.9.3\"",
       "  }",
       "}"
-    ],
-    removed: [
-      { after: 10, text: "    \"nanoid\": \"5.1.6\"" },
-      { after: 12, text: "    \"vite\": \"8.4.5\"" },
     ],
   },
   {
@@ -133,26 +122,26 @@ export const outputFiles: OutputFile[] = [
 
 export const outputPoints: OutputPoint[] = [
   {
-    title: "Only the code that still fails",
-    body: "The remaining source with your original configuration, still failing with the same error. `card.ts` went from 12 lines to 1.",
+    title: "The failing import",
+    body: "card.ts asks for formatDate. The other file exports formatDay.",
     file: "src/card.ts",
     highlight: [1],
   },
   {
-    title: "Only the packages it needs",
-    body: "`package.json` and the lockfile stay. `nanoid` and `vite` are gone, because the error does not need them.",
+    title: "Package manifest",
+    body: "Only TypeScript remains in devDependencies. The lockfile pins its version.",
     file: "package.json",
-    highlight: [10],
+    highlight: [10, 12],
   },
   {
-    title: "Instructions that travel with it",
-    body: "A README with the commands to run, the expected failure and the tool versions.",
+    title: "Replay commands",
+    body: "The README shows how to install packages, run the compiler and spot the error.",
     file: "README.md",
     highlight: [6, 7, 13, 18],
   },
   {
-    title: "Checked before you see it",
-    body: "Repro replays the folder twice in a clean directory. If that fails, the README says `UNVERIFIED`.",
+    title: "Verification status",
+    body: "The error appeared twice with the original packages. A fresh install wasn’t tested.",
     file: "README.md",
     highlight: [20],
   },
@@ -162,12 +151,15 @@ export const outputSection = {
   eyebrow: "What you get",
   title: "A folder you can attach to an issue.",
   intro:
-    "Your project is never changed. Repro writes a new folder for each failure, ready to zip or push. These are the files it wrote for the gallery example.",
+    "One scan of the gallery project found two failures. Explore the six files that reproduce the TypeScript error.",
+  browse: "Choose any file to inspect the exported project.",
+  files: "Browse files",
+  close: "Hide files",
+  diagnostic: "TS2724 · No export named ‘formatDate’",
+  seeExport: "See the export in dates.ts",
+  seeImport: "See the import in card.ts",
   treeLabel: "Files in the reproduction",
   sourceFolder: "src/",
   otherFiles: "{files} files",
-  removed: "Removed:",
-  problem: "Error:",
-  verified: "Verified twice",
-  note: "`examples/gallery` was read, never written.",
+  note: "Read-only preview of `gallery-repro/1-ts2724`.",
 } satisfies SectionCopy & Record<string, string>;

@@ -17,52 +17,53 @@ export const totals = {
   slowest: Math.max(...exampleResults.map((result) => result.seconds)),
 };
 
-/** The four numbers above the chart. */
 export const resultStats = [
   {
+    id: "lines",
     label: "Fewer lines",
     value: `${reduction(totals.linesBefore, totals.linesAfter)}%`,
-    detail: `${totals.linesBefore} → ${totals.linesAfter} lines across ${exampleResults.length} examples`,
+    detail: `${totals.linesBefore} → ${totals.linesAfter} lines of code`,
   },
   {
-    label: "Files left",
+    id: "files",
+    label: "Files remaining",
     value: `${totals.filesBefore} → ${totals.filesAfter}`,
-    detail: "Most bugs end in a single file",
+    detail: `${exampleResults.filter((result) => result.after.files === 1).length} of ${exampleResults.length} reduced to one file`,
   },
   {
+    id: "packages",
     label: "Dependencies removed",
     value: String(totals.removed),
-    detail: "Taken out of package.json when the bug did not need them",
+    detail: `Across ${exampleResults.filter((result) => result.removed.length).length} projects`,
   },
   {
+    id: "time",
     label: "Time per bug",
     value: `${totals.fastest}–${totals.slowest} s`,
-    detail: "Builds and tests take longest, because every check runs them",
+    detail: "The build took longest",
   },
-];
+] as const;
 
 export const resultsSection = {
   eyebrow: "Results",
   title: "Measured on real projects.",
   intro:
-    "Every example ships in the repository with one bug. These are the numbers from running Repro on them, on Windows with Node.js 24.",
-  panelTitle: "Lines of code, before and after",
-  viewsLabel: "Show as",
+    `We ran all ${exampleResults.length} examples on Windows with Node.js 24. Each reduced project still reproduces its original bug.`,
+  panelTitle: "Lines of code",
+  tableTitle: "Run details",
+  viewsLabel: "Show results as",
   views: { chart: "Chart", table: "Table" },
-  rowLabel: "{name}: {before} lines before, {after} after, {time}",
   reduced: "−{percent}%",
-  left: "{lines} lines left",
-  axis: "lines",
   folder: "examples/{name}",
   removed: "{dependencies} removed",
   table: {
-    example: "Example",
-    before: "Before",
-    after: "After",
-    reduced: "Fewer lines",
+    example: "Project",
+    lines: "Lines",
+    files: "Files",
+    reduced: "Line change",
     time: "Time",
-    removed: "Removed from package.json",
+    removed: "Packages removed",
   },
-  footnote: "Times are wall-clock, rounded, for the whole reduction.",
+  footnote: "Times cover the full reduction, rounded to the nearest second.",
   examplesLink: "Try the examples",
 } satisfies SectionCopy & Record<string, unknown>;
