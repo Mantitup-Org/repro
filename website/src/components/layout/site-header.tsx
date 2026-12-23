@@ -4,6 +4,7 @@ import { headerLinks } from "@/config/navigation";
 import { header } from "@/data/layout";
 import { ButtonLink } from "@/components/ui/button";
 import { HeaderFrame } from "./header-frame";
+import { HideOnPage } from "./hide-on-page";
 import { Logo } from "./logo";
 import { NavLink } from "./nav-link";
 import { ThemeToggle } from "./theme-toggle";
@@ -26,6 +27,7 @@ const barClasses = [
  * The Get started button. On a page with a hero, which has its own button,
  * it waits until the hero's buttons have scrolled up past the header, then
  * widens its slot and fades in. `invisible` keeps it out of the tab order while hidden.
+ * The page it leads to does not show it at all.
  */
 const startSlotClasses = [
   // The padding leaves room for the focus ring; the negative margins cancel it out.
@@ -61,11 +63,13 @@ export function SiteHeader() {
           >
             {header.github.label}
           </ButtonLink>
-          <div className={startSlotClasses}>
-            <ButtonLink href={header.start.href} className="ml-2">
-              {header.start.label}
-            </ButtonLink>
-          </div>
+          <HideOnPage href={header.start.href}>
+            <div className={startSlotClasses}>
+              <ButtonLink href={header.start.href} className="ml-2">
+                {header.start.label}
+              </ButtonLink>
+            </div>
+          </HideOnPage>
         </div>
         <div className="ml-auto flex items-center gap-1 md:hidden">
           <ThemeToggle />
@@ -114,9 +118,11 @@ function MobileMenu() {
             </a>
           </li>
         </ul>
-        <ButtonLink href={header.start.href} className="mt-3 w-full">
-          {header.start.label}
-        </ButtonLink>
+        <HideOnPage href={header.start.href}>
+          <ButtonLink href={header.start.href} className="mt-3 w-full">
+            {header.start.label}
+          </ButtonLink>
+        </HideOnPage>
       </nav>
     </details>
   );

@@ -11,6 +11,4 @@ export const site = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://repro.mantitup.tech",
   repository: "https://github.com/Mantitup-Org/repro",
   license: "AGPL-3.0",
-  /** The company that makes Repro. */
-  maker: { name: "Mantitup", url: "https://mantitup.tech" },
 } as const;
