@@ -186,17 +186,21 @@ export function SectionSketch({ kind }: { kind: "branch" | "lens" | "bug" }) {
  * Keep artwork in the outer margins on reading pages and long desktop layouts.
  * Not on the home page: it has drawings of its own, and these would slide past
  * the pinned "How it works" stage.
+ * They stay in place while the page scrolls. The outer box clips them where the
+ * footer begins; it must be `clip`, because `hidden` would stop them sticking.
  */
 export function SiteSketches() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 -z-10 mx-auto hidden max-w-[1740px] overflow-hidden text-muted opacity-45 select-none xl:block hero-page:hidden!"
+      className="pointer-events-none absolute inset-0 -z-10 mx-auto hidden max-w-[1740px] overflow-clip text-muted opacity-45 select-none xl:block hero-page:hidden!"
     >
-      <Branch className="absolute top-[16%] right-[1.25%] w-[min(4.5vw,84px)] rotate-[32deg]" />
-      <Spark className="absolute top-[38%] left-[4%] w-6" />
-      <Shell className="absolute top-[63%] left-[1%] w-[min(5.5vw,100px)] rotate-[-10deg]" />
-      <Spark className="absolute right-[3%] bottom-[14%] w-4" />
+      <div className="sticky top-(--header-height) h-[calc(100vh-var(--header-height))]">
+        <Branch className="absolute top-[16%] right-[1.25%] w-[min(4.5vw,84px)] rotate-[32deg]" />
+        <Spark className="absolute top-[38%] left-[4%] w-6" />
+        <Shell className="absolute top-[63%] left-[1%] w-[min(5.5vw,100px)] rotate-[-10deg]" />
+        <Spark className="absolute right-[3%] bottom-[14%] w-4" />
+      </div>
     </div>
   );
 }
