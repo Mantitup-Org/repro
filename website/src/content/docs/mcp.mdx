@@ -1,4 +1,4 @@
-Connect a coding agent to a single trusted project through a local Model Context Protocol (MCP) server. You need Node.js and the Repro executable on your path.
+Connect a coding agent to a single trusted project through a local Model Context Protocol (MCP) server. You need Node.js and [Repro installed](/docs/installation).
 
 ## Configure your client
 
@@ -16,6 +16,8 @@ For a client that uses `mcpServers`, add the following configuration. Replace th
 ```
 
 If your client uses separate fields, set the command to `repro` and pass `mcp` and the project path as two arguments. The server communicates over standard input and output.
+
+On Windows, some clients cannot start commands installed with npm. If yours reports that `repro` was not found, set the command to `cmd` and pass `/c`, `repro`, `mcp` and the project path as the arguments.
 
 ## Ask your agent to investigate
 

@@ -10,6 +10,7 @@ Repro shrinks a JavaScript or TypeScript project to the few lines that still sho
 checks the result in a clean folder and hands you a folder a maintainer can run in seconds.
 
 [![CI](https://github.com/Mantitup-Org/repro/actions/workflows/ci.yml/badge.svg)](https://github.com/Mantitup-Org/repro/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@mantitup/repro?color=f5a100)](https://www.npmjs.com/package/@mantitup/repro)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f5a100)](LICENSE)
 [![Written in Rust](https://img.shields.io/badge/written%20in-Rust-17171a)](Cargo.toml)
 [![Website](https://img.shields.io/badge/docs-repro.mantitup.tech-f5a100)](https://repro.mantitup.tech)
@@ -93,14 +94,20 @@ Times are wall-clock and rounded, for the whole reduction. Repro was also tried 
 
 ## Install
 
-You need **Node.js** on your path, and **Rust 1.85 or later** with Cargo to build Repro. Repro uses no third-party Rust crates.
+You need **Node.js 18 or later**. Run Repro without installing it:
 
 ```sh
-cargo install --git https://github.com/Mantitup-Org/repro --locked
+npx @mantitup/repro scan .
+```
+
+Or install the `repro` command, which the examples below use:
+
+```sh
+npm install --global @mantitup/repro
 repro --help
 ```
 
-To run it from a clone instead, use `cargo run --quiet --` followed by the same arguments, as the examples below do.
+There are builds for Windows, macOS and Linux, on x64 and arm64. To work on Repro itself, see [Build from source](#build-from-source).
 
 ## Quick start
 
@@ -110,7 +117,7 @@ The example project installs its own TypeScript compiler.
 git clone https://github.com/Mantitup-Org/repro.git
 cd repro
 npm ci --ignore-scripts --prefix examples/shop
-cargo run --quiet -- reduce examples/shop --diagnostic TS2322 --out ../shop-repro
+repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro
 ```
 
 [The example shop](examples/shop/src) has one mistake in `cart.ts`. With TypeScript 5.9.3 on Windows, Repro reduced it from **4 files to 1** and from **55 lines to 18** in about 11 seconds.
@@ -122,7 +129,7 @@ The output folder holds the remaining source, the original configuration, the ma
 If you don't know which failure to reduce, let Repro look first.
 
 ```sh
-cargo run --quiet -- scan examples/gallery
+repro scan examples/gallery
 ```
 
 `repro scan` finds the checks the project already has: the TypeScript compiler for `tsconfig.json` and the configurations it references, Vitest or Jest, and the `build` script in `package.json`. It runs each one in a copy of the project and lists every failure with a number. In a terminal, it then asks which ones to reduce. Each one gets its own folder, such as `gallery-repro/1-ts2724` and `gallery-repro/2-build`.
@@ -151,7 +158,7 @@ npm run dev --prefix examples/storefront
 Open the address that Vite prints to see the app. Press `Ctrl+C` to stop it, then reduce the error.
 
 ```sh
-cargo run --quiet -- reduce examples/storefront --project tsconfig.app.json --diagnostic TS2322 --out ../storefront-repro
+repro reduce examples/storefront --project tsconfig.app.json --diagnostic TS2322 --out ../storefront-repro
 ```
 
 Repro reduced it from **13 files to 1** and from **240 lines to 30** in about 25 seconds with TypeScript 7.0.2. The hooks, filters, header and product list are gone. `CartSummary.tsx` now holds the cart, an empty price component and the two money helpers, whose bodies are stubs. React, React DOM, Vite and two type packages were removed from `package.json` and the lockfile, because the type error does not need them.
@@ -161,9 +168,9 @@ Repro reduced it from **13 files to 1** and from **240 lines to 30** in about 25
 The orders example needs no packages. For the others, run `npm ci --ignore-scripts --prefix examples/<name>` first.
 
 ```sh
-cargo run --quiet -- reduce examples/orders --run "node src/index.js" --out ../orders-repro
-cargo run --quiet -- reduce examples/pricing --test "discount code" --out ../pricing-repro
-cargo run --quiet -- reduce examples/gallery --build "npx vite build" --out ../gallery-repro
+repro reduce examples/orders --run "node src/index.js" --out ../orders-repro
+repro reduce examples/pricing --test "discount code" --out ../pricing-repro
+repro reduce examples/gallery --build "npx vite build" --out ../gallery-repro
 ```
 
 `typescript` was removed from the pricing example's dependencies, and `nanoid` and `typescript` from the gallery's.
@@ -220,7 +227,7 @@ Coding agents such as Claude Code, Cursor and Codex can run Repro for you. [agen
 
 ## Free investigation tools
 
-All four commands run locally without a Repro account. Build this checkout with `cargo build --locked` and use `cargo run --quiet --` in place of `repro` if the binary is not on your PATH.
+All four commands run locally without a Repro account.
 
 ### Regression Finder
 
@@ -328,7 +335,7 @@ Most of the time goes into checks, so Repro saves them in three ways.
 - Without a TypeScript parser, regular expressions that contain brackets can make blocks harder to find. The result is still checked, so this costs time, not correctness.
 - Dependencies are only removed for projects with an npm lockfile or none.
 - Every source file must be inside the project folder.
-- Windows is tested. The Linux and macOS code has been compiled but not run.
+- Windows is the most tested. The automated tests also run on Linux. On macOS, each release is only checked to start.
 
 </details>
 
@@ -337,7 +344,7 @@ Most of the time goes into checks, so Repro saves them in three ways.
 
 <br>
 
-`cargo run --quiet -- demo` shows the algorithm on its own. It reduces [a short JavaScript program](examples/checkout.cjs) from **15 lines to 5** in 64 trials, while Node.js keeps reporting the same `TypeError` from the same function.
+`repro demo` shows the algorithm on its own. It reduces [a short JavaScript program](examples/checkout.cjs) from **15 lines to 5** in 64 trials, while Node.js keeps reporting the same `TypeError` from the same function.
 
 ```js
 const cart = { total: 25, items: ["tea"] };
@@ -363,7 +370,19 @@ To see the first check at work, add `coupon: { code: "SAVE" }` to the cart in th
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: every change gets its own branch, named after what it fixes or adds, such as `fix/merge-drops-default-export`, and reaches `main` through a pull request. These are the checks it must pass:
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: every change gets its own branch, named after what it fixes or adds, such as `fix/merge-drops-default-export`, and reaches `main` through a pull request.
+
+### Build from source
+
+You need **Rust 1.85 or later** with Cargo. Repro uses no third-party Rust crates.
+
+```sh
+git clone https://github.com/Mantitup-Org/repro.git
+cd repro
+cargo run --quiet -- --help
+```
+
+Use `cargo run --quiet --` in place of `repro` to try your changes. These are the checks they must pass:
 
 ```sh
 cargo fmt --check

@@ -11,7 +11,7 @@ Use it instead of writing a minimal example yourself. An example you write is ne
 
 ## Before you start
 
-- Check that it is installed: `repro --version`. If it is not, it is installed with Rust 1.85 or later: `cargo install --git https://github.com/Mantitup-Org/repro --locked`. Ask the user before installing anything.
+- Check that it is installed: `repro --version`. If it is not, run it with `npx @mantitup/repro` in place of `repro`, or install it with `npm install --global @mantitup/repro`. Both download the package, so ask the user first.
 - Node.js must be on the path, and the project's dependencies must be installed, so `node_modules` exists. Repro uses the project's own TypeScript, test runner and build tools.
 - Repro never changes the project. It works on a temporary copy and writes its result to a new folder outside the project. The `--out` folder must not exist yet, or be empty.
 

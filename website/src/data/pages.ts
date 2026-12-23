@@ -5,17 +5,11 @@ export const installPage = {
   eyebrow: "Install",
   title: "Get Repro on your machine",
   intro:
-    "Repro is a single program written in Rust, with no third-party crates. It reads your project with the tools the project already has installed.",
+    "Install Repro from npm, or run it once with npx. It reads your project with the tools the project already has installed.",
   meta: {
     title: "Install",
-    description: "Install Repro with Cargo or build it from source. An npm package is planned.",
+    description: "Install Repro from npm, or run it once with npx, on Windows, macOS and Linux.",
   },
-  npm: {
-    title: "Coming soon to npm",
-    body: "We are publishing Repro to npm soon. Then you can install it with npm and run it without installing Rust on your computer. Until then, install it with Cargo as shown below.",
-  },
-  available: "Available",
-  planned: "Coming soon",
   check: {
     title: "Check that it works",
     body: "Run `repro --help`. Then follow the [quick start](/docs/quick-start) to reduce your first failure.",
@@ -23,7 +17,7 @@ export const installPage = {
   requirements: "Requirements",
   details: {
     title: "Installation details",
-    description: "Updating, uninstalling, and running Repro on Linux and macOS.",
+    description: "Updating, uninstalling and supported platforms.",
     href: "/docs/installation",
   },
 } satisfies PageCopy & Record<string, unknown>;
