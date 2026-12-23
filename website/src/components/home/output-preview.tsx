@@ -4,20 +4,22 @@ import {
   AltArrowRightIcon,
   BoxIcon,
   CodeFileIcon,
+  DangerTriangleIcon,
   DocumentTextIcon,
   FolderIcon,
   FolderOpenIcon,
   LockIcon,
   SettingsIcon,
+  ShieldCheckIcon,
 } from "@solar-icons/react/linear";
 import { AnimatePresence, motion } from "framer-motion";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { Fragment, type RefObject, useEffect, useRef, useState } from "react";
 
 import { outputFiles, outputFolder, outputPoints, outputSection } from "@/data/output";
 import { RichText } from "@/components/ui/rich-text";
 import { units } from "@/data/ui";
 import { count, fill } from "@/lib/format";
-import type { OutputFile } from "@/types/output";
+import type { OutputFile, OutputProblem } from "@/types/output";
 import { Container } from "@/components/ui/container";
 import { SectionIntro } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
@@ -33,8 +35,8 @@ function iconFor(path: string) {
 
 /** The folder Repro writes, as a small file browser with the real files. */
 export function OutputPreview() {
-  const [point, setPoint] = useState<number | null>(2);
-  const [path, setPath] = useState(outputPoints[2].file);
+  const [point, setPoint] = useState<number | null>(0);
+  const [path, setPath] = useState(outputPoints[0].file);
   const viewer = useRef<HTMLDivElement>(null);
 
   const file = outputFiles.find((item) => item.path === path) ?? outputFiles[0];
@@ -104,7 +106,7 @@ export function OutputPreview() {
                       {item.title}
                     </span>
                     <span className="mt-1.5 block text-body-sm leading-relaxed text-muted">
-                      {item.body}
+                      <RichText text={item.body} />
                     </span>
                   </button>
                 </li>
@@ -122,10 +124,10 @@ export function OutputPreview() {
                 <TreeRow depth={1} icon={FolderOpenIcon} label={`${outputFolder.name}/`} strong />
                 <TreeRow depth={2} icon={FolderOpenIcon} label={outputSection.sourceFolder} strong />
                 {sources.map((item) => (
-                  <FileRow key={item.path} depth={3} path={item.path} active={item.path === path} onSelect={chooseFile} />
+                  <FileRow key={item.path} depth={3} file={item} active={item.path === path} onSelect={chooseFile} />
                 ))}
                 {rootFiles.map((item) => (
-                  <FileRow key={item.path} depth={2} path={item.path} active={item.path === path} onSelect={chooseFile} />
+                  <FileRow key={item.path} depth={2} file={item} active={item.path === path} onSelect={chooseFile} />
                 ))}
                 <TreeRow
                   depth={1}
@@ -156,7 +158,7 @@ export function OutputPreview() {
                   </p>
                 </div>
 
-                <div ref={viewer} className="relative h-[380px] overflow-y-auto py-3 [scrollbar-width:thin] sm:h-[440px] lg:h-[470px]">
+                <div ref={viewer} className="relative h-[380px] overflow-x-hidden overflow-y-auto py-3 [scrollbar-width:thin] sm:h-[440px] lg:h-[470px]">
                   <AnimatePresence mode="wait" initial={false}>
                     <FileLines key={file.path} file={file} highlight={highlight} viewer={viewer} />
                   </AnimatePresence>
@@ -164,11 +166,17 @@ export function OutputPreview() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 border-t border-border px-4 py-3 text-body-sm text-muted">
-              <LockIcon size={16} className="flex-none text-accent-ink" aria-hidden />
-              <span>
-                <RichText text={outputSection.note} />
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border px-4 py-3 text-body-sm text-muted">
+              <p className="flex items-center gap-2.5">
+                <LockIcon size={16} className="flex-none text-accent-ink" aria-hidden />
+                <span>
+                  <RichText text={outputSection.note} />
+                </span>
+              </p>
+              <p className="flex items-center gap-1.5 font-medium text-ink-soft">
+                <ShieldCheckIcon size={15} className="flex-none text-success" aria-hidden />
+                {outputSection.verified}
+              </p>
             </div>
           </div>
         </Reveal>
@@ -204,15 +212,16 @@ function TreeRow({
 
 function FileRow({
   depth,
-  path,
+  file,
   active,
   onSelect,
 }: {
   depth: number;
-  path: string;
+  file: OutputFile;
   active: boolean;
   onSelect: (path: string) => void;
 }) {
+  const { path } = file;
   const Icon = iconFor(path);
   return (
     <button
@@ -238,6 +247,12 @@ function FileRow({
         aria-hidden
       />
       <span className="relative truncate">{path.split("/").pop()}</span>
+      {file.problem && <span className="relative size-1.5 flex-none rounded-full bg-danger" aria-hidden />}
+      {file.before && (
+        <span className="relative ml-auto flex-none text-[11px] text-subtle">
+          {file.before}→{file.lines.length}
+        </span>
+      )}
     </button>
   );
 }
@@ -253,6 +268,7 @@ function FileLines({
   viewer: RefObject<HTMLDivElement | null>;
 }) {
   const first = highlight[0];
+  const markdown = file.path.endsWith(".md");
 
   useEffect(() => {
     const box = viewer.current;
@@ -270,23 +286,79 @@ function FileLines({
       className="font-mono text-[12.5px] leading-[1.75]"
     >
       {file.lines.map((line, index) => {
-        const marked = highlight.includes(index + 1);
+        const number = index + 1;
+        const marked = highlight.includes(number);
+        const problem = file.problem?.line === number ? file.problem : undefined;
         return (
-          <div
-            key={index}
-            data-line={index + 1}
-            className={cn(
-              "grid grid-cols-[3rem_minmax(0,1fr)] border-l-2 pr-4 transition-colors duration-300",
-              marked ? "border-accent bg-accent-soft" : "border-transparent",
+          <Fragment key={index}>
+            <div
+              data-line={number}
+              className={cn(
+                "grid grid-cols-[3rem_minmax(0,1fr)] border-l-2 pr-4 transition-colors duration-300",
+                marked ? "border-accent bg-accent-soft" : "border-transparent",
+              )}
+            >
+              <span className={cn("select-none pr-4 text-right", marked ? "text-accent-ink" : "text-subtle")}>
+                {number}
+              </span>
+              <code className={cn("whitespace-pre-wrap break-words text-ink", markdown && lineTone(line))}>
+                {problem ? <Underlined line={line} problem={problem} /> : line || " "}
+              </code>
+            </div>
+            {problem && (
+              <div className="grid grid-cols-[3rem_minmax(0,1fr)] border-l-2 border-danger bg-danger/[0.07] py-1.5 pr-4">
+                <DangerTriangleIcon size={14} className="mt-[3px] justify-self-end mr-4 text-danger" aria-hidden />
+                <p className="min-w-0 whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-ink-soft">
+                  <span className="sr-only">{outputSection.problem} </span>
+                  <span className="mr-2 font-semibold text-danger">{problem.code}</span>
+                  {problem.message}
+                </p>
+              </div>
             )}
-          >
-            <span className={cn("select-none pr-4 text-right", marked ? "text-accent-ink" : "text-subtle")}>
-              {index + 1}
-            </span>
-            <code className="whitespace-pre-wrap break-words text-ink">{line || " "}</code>
-          </div>
+            {file.removed
+              ?.filter((item) => item.after === number)
+              .map((item) => (
+                <div
+                  key={item.text}
+                  className="grid grid-cols-[3rem_minmax(0,1fr)] border-l-2 border-danger/40 bg-danger/[0.05] pr-4"
+                >
+                  <span className="select-none pr-4 text-right text-danger/80" aria-hidden>
+                    −
+                  </span>
+                  <code className="whitespace-pre-wrap break-words text-subtle">
+                    {/^\s*/.exec(item.text)?.[0]}
+                    <del className="decoration-danger/60">
+                      <span className="sr-only">{outputSection.removed} </span>
+                      {item.text.trimStart()}
+                    </del>
+                  </code>
+                </div>
+              ))}
+          </Fragment>
         );
       })}
     </motion.pre>
+  );
+}
+
+/** Headings and code fences in a README, told apart without a full renderer. */
+function lineTone(line: string) {
+  if (line.startsWith("#")) return "font-semibold";
+  if (line.startsWith("```")) return "text-subtle";
+  return undefined;
+}
+
+/** A line with the span the compiler points at underlined. */
+function Underlined({ line, problem }: { line: string; problem: OutputProblem }) {
+  const start = problem.column - 1;
+  const end = start + problem.length;
+  return (
+    <>
+      {line.slice(0, start)}
+      <span className="underline decoration-danger decoration-wavy decoration-1 underline-offset-[5px]">
+        {line.slice(start, end)}
+      </span>
+      {line.slice(end)}
+    </>
   );
 }
