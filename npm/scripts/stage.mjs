@@ -122,6 +122,8 @@ function stageMain(included) {
   for (const entry of mainPackage.files) {
     cpSync(join(mainDir, entry), join(dir, entry), { recursive: true });
   }
+  // npm always packs README.md and shows it on the package's page.
+  copyFileSync(join(mainDir, "README.md"), join(dir, "README.md"));
   writeJson(join(dir, "package.json"), {
     ...mainPackage,
     version,

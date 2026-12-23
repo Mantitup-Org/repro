@@ -7,6 +7,7 @@
     "type": "git",
     "url": "git+https://github.com/Mantitup-Org/repro.git"
   },
+  "homepage": "https://repro.mantitup.tech",
   "bugs": "https://github.com/Mantitup-Org/repro/issues",
   "keywords": [
     "reproduction",
