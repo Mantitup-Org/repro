@@ -20,8 +20,6 @@ export const footer = {
   github: { label: "View on GitHub", href: site.repository } satisfies LinkCopy,
   wordmark: "repro",
   copyright: "© {year} {name} contributors · {license}",
-  /** Follows the copyright. {maker} becomes a link to the maker's site. */
-  madeBy: "A {maker} product",
   backToTop: "Back to top",
 };
 
