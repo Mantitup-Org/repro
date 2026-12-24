@@ -6,14 +6,17 @@ import {
   Closing,
   History,
   LargeCodebases,
+  PaperPreview,
   Reductions,
   Story,
   Systems,
   Trouble,
 } from "@/components/case-study/sections";
+import { ArrowLink } from "@/components/ui/arrow-link";
 import { Container } from "@/components/ui/container";
 import { Eyebrow, UnderlinedTitle } from "@/components/ui/section-heading";
 import { caseStudyPage } from "@/data/case-study";
+import { paper } from "@/data/paper";
 
 export const metadata: Metadata = {
   ...caseStudyPage.meta,
@@ -29,7 +32,10 @@ export default function CaseStudyPage() {
           <UnderlinedTitle title={caseStudyPage.title} words={2} double />
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-pretty text-muted sm:text-body-lg">{caseStudyPage.intro}</p>
-        <div className="mt-10 text-left sm:mt-14">
+        <p className="mt-3">
+          <ArrowLink label={paper.read} href={paper.href} />
+        </p>
+        <div className="mt-8 text-left sm:mt-10">
           <ProjectMap />
         </div>
       </Container>
@@ -40,6 +46,7 @@ export default function CaseStudyPage() {
       <Systems />
       <LargeCodebases />
       <Agents />
+      <PaperPreview />
       <Closing />
     </>
   );

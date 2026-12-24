@@ -1,7 +1,8 @@
 import { ArrowRightIcon } from "@solar-icons/react/linear";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { ButtonLink } from "@/components/ui/button";
 import { Command } from "@/components/ui/command";
 import { Container } from "@/components/ui/container";
 import { RichText } from "@/components/ui/rich-text";
@@ -19,10 +20,10 @@ import {
   systemsSection,
   troubleSection,
 } from "@/data/case-study";
+import { paper } from "@/data/paper";
 import { units } from "@/data/ui";
 import { cn } from "@/lib/cn";
 import { count } from "@/lib/format";
-import type { LinkCopy } from "@/types/copy";
 import { Snippet } from "./snippet";
 
 function Section({ title, intro, children, className }: {
@@ -39,15 +40,6 @@ function Section({ title, intro, children, className }: {
         {children}
       </Container>
     </section>
-  );
-}
-
-function ArrowLink({ label, href }: LinkCopy) {
-  return (
-    <Link href={href} className="group inline-flex min-h-11 items-center gap-1.5 text-label text-ink hover:text-accent-ink">
-      {label}
-      <ArrowRightIcon size={16} aria-hidden className="transition-transform motion-safe:group-hover:translate-x-1" />
-    </Link>
   );
 }
 
@@ -287,6 +279,34 @@ export function Agents() {
         </div>
       </div>
     </Section>
+  );
+}
+
+/** The first page of the paper, as an invitation to read the rest. */
+export function PaperPreview() {
+  return (
+    <section className="pt-20 lg:pt-28" aria-labelledby="paper-title">
+      <Container>
+        <div className="rounded-xl border border-border bg-panel px-5 py-10 sm:px-10 sm:py-14">
+          <div className="mx-auto max-w-reading">
+            <p className="text-center text-body-sm text-muted">{paper.eyebrow}</p>
+            <h2 id="paper-title" className="mx-auto mt-3 max-w-[22em] text-balance text-center text-[26px] leading-tight tracking-[-0.02em] sm:text-headline">
+              {paper.title}
+            </h2>
+            <p className="mt-4 text-center text-body-sm text-muted">
+              {paper.byline} · {paper.date}
+            </p>
+            <h3 className="mt-8 text-label-lg">{paper.abstractTitle}</h3>
+            <p className="mt-2 text-pretty text-ink-soft">{paper.abstract}</p>
+            <div className="mt-6 flex justify-center">
+              <ButtonLink href={paper.href} trailingIcon={<ArrowRightIcon size={16} aria-hidden />}>
+                {paper.read}
+              </ButtonLink>
+            </div>
+          </div>
+        </div>
+      </Container>
+    </section>
   );
 }
 

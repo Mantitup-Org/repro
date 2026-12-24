@@ -122,7 +122,7 @@ export const storySteps: CaseStep[] = [
   },
   {
     title: "Then it finds the commit",
-    body: "The bug was one of 20 commits, and its name gives nothing away: “Read the tag of every page”. `repro bisect` needed six checks to find it.",
+    body: "The bug was one of 20 commits, and its name gives nothing away: “Read the tag of every page”. `repro bisect` narrowed it down in six steps.",
     snippets: [
       {
         title: "Terminal",
