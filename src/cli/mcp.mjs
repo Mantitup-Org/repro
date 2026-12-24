@@ -15,7 +15,7 @@ const tools = [
   },
   {
     name: "repro_reduce",
-    description: "Rescan and reduce one numbered failure in the trusted project. Writes a new sibling folder.",
+    description: "Reduce a numbered failure from the last successful repro_scan. Stops if the selection changes. Writes a new sibling folder.",
     inputSchema: {
       type: "object", required: ["pick"], additionalProperties: false,
       properties: { pick: { type: "integer", minimum: 1 } },
@@ -26,6 +26,7 @@ const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", 
 const error = (id, code, message) => send({ id, error: { code, message } });
 const text = (id, value, isError) => send({ id, result: { content: [{ type: "text", text: value }], isError } });
 
+let identities = [];
 function call(id, params) {
   const { name, arguments: args = {} } = params;
   const reduce = name === "repro_reduce";
@@ -36,20 +37,27 @@ function call(id, params) {
     return error(id, -32602, "Invalid tool arguments");
   }
   const argv = ["scan", root];
+  const selected = reduce ? identities[args.pick - 1] : undefined;
+  if (reduce && !selected) return text(id, "Run repro_scan first and choose a listed failure.", true);
+  if (!reduce) identities = [];
   let out;
   if (reduce) {
     out = mkdtempSync(join(dirname(root), "repro-export-"));
     argv.push("--pick", String(args.pick), "--out", out);
   }
   const run = spawnSync(binary, argv, {
-    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
-    maxBuffer: 8 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1" },
+    input: reduce ? JSON.stringify(selected) + "\n" : "",
+    encoding: "utf8", stdio: "pipe", windowsHide: true,
+    maxBuffer: 8 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1", REPRO_MCP_SCAN: "1" },
   });
   if (out && !run.stdout?.trim()) {
     try { rmdirSync(out); } catch { /* Keep partial exports for review. */ }
   }
-  const result = [run.error?.message, run.stderr, run.stdout].filter(Boolean).join("\n").trim();
-  text(id, result || "No output", run.status !== 0 || (reduce && !run.stdout?.trim()));
+  const failed = !!run.error || run.status !== 0 || (reduce && !run.stdout?.trim());
+  if (failed) identities = [];
+  else if (!reduce) identities = JSON.parse(run.stdout);
+  const result = [run.error?.message, run.stderr, reduce && run.stdout].filter(Boolean).join("\n").trim();
+  text(id, result || "No output", failed);
 }
 
 let initialized = false;

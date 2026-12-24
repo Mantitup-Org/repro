@@ -2,7 +2,7 @@
 use repro::json::Value;
 use repro::project::Workspace;
 use std::fs;
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
@@ -147,6 +147,76 @@ fn mcp_runs_scoped_tools_and_refuses_commands() {
             .flatten()
             .any(|f| f.path().join("1-build/README.md").is_file()),
         "{text}"
+    );
+}
+
+#[test]
+fn mcp_rejects_changed_selections_and_incomplete_scans() {
+    let work = temp();
+    let dir = work.path().join("app");
+    fs::create_dir(&dir).unwrap();
+    let manifest = dir.join("package.json");
+    fs::write(
+        &manifest,
+        r#"{"name":"fixture","scripts":{"build":"node fail.js"}}"#,
+    )
+    .unwrap();
+    let script = dir.join("fail.js");
+    fs::write(&script, "throw new Error('missing first');").unwrap();
+    let mut child = repro()
+        .arg("mcp")
+        .arg(&dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    let mut call = |id: u8, method: &str, params: &str| {
+        writeln!(
+            input,
+            r#"{{"jsonrpc":"2.0","id":{id},"method":"{method}","params":{params}}}"#
+        )
+        .unwrap();
+        let mut line = String::new();
+        output.read_line(&mut line).unwrap();
+        Value::parse(&line).unwrap().get("result").unwrap().clone()
+    };
+    let scan = r#"{"name":"repro_scan"}"#;
+    let reduce = r#"{"name":"repro_reduce","arguments":{"pick":1}}"#;
+    call(1, "initialize", "{}");
+    assert_eq!(
+        call(2, "tools/call", reduce).get("isError"),
+        Some(&Value::Bool(true))
+    );
+    let first = call(3, "tools/call", scan);
+    assert!(first.write("").contains("first"), "{first:?}");
+    fs::write(&script, "throw new Error('missing second');").unwrap();
+    let stale = call(4, "tools/call", reduce);
+    assert_eq!(stale.get("isError"), Some(&Value::Bool(true)));
+    assert!(
+        stale.write("").contains("selected failure changed"),
+        "{stale:?}"
+    );
+    fs::write(manifest, "{}").unwrap();
+    let runner = dir.join("node_modules/vitest");
+    fs::create_dir_all(&runner).unwrap();
+    fs::write(runner.join("package.json"), r#"{"bin":"index.js"}"#).unwrap();
+    fs::write(runner.join("index.js"), "process.exit(1)").unwrap();
+    let incomplete = call(5, "tools/call", scan);
+    assert_eq!(incomplete.get("isError"), Some(&Value::Bool(true)));
+    assert!(
+        incomplete.write("").contains("Scan incomplete"),
+        "{incomplete:?}"
+    );
+    assert!(!incomplete.write("").contains("No failures found"));
+    drop(input);
+    assert!(child.wait().unwrap().success());
+    assert!(
+        !fs::read_dir(work.path())
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with("repro-export-"))
     );
 }
 
