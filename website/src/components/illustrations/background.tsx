@@ -198,7 +198,7 @@ export function SectionSketch({ kind }: { kind: "branch" | "lens" | "bug" }) {
 /**
  * Keep artwork in the outer margins on reading pages and long desktop layouts.
  * Not on the home page: it has drawings of its own, and these would slide past
- * the pinned "How it works" stage.
+ * the pinned "How it works" stage. Not with `LongPageSketches`, which replace them.
  * They stay in place while the page scrolls, except on a page marked
  * `data-scroll-sketches`, where they move with the content. The outer box clips them where the
  * footer begins; it must be `clip`, because `hidden` would stop them sticking.
@@ -207,7 +207,7 @@ export function SiteSketches() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 -z-10 mx-auto hidden max-w-[1740px] overflow-clip text-muted opacity-45 select-none xl:block hero-page:hidden!"
+      className="pointer-events-none absolute inset-0 -z-10 mx-auto hidden max-w-[1740px] overflow-clip text-muted opacity-45 select-none xl:block hero-page:hidden! long-page:hidden!"
     >
       <div className="sticky top-(--header-height) h-[calc(100vh-var(--header-height))] scroll-sketches:static scroll-sketches:h-full">
         <Branch className="absolute top-[16%] right-[1.25%] w-[min(4.5vw,84px)] rotate-[32deg]" />
@@ -215,6 +215,40 @@ export function SiteSketches() {
         <Shell className="absolute top-[63%] left-[1%] w-[min(5.5vw,100px)] rotate-[-10deg]" />
         <Spark className="absolute right-[3%] bottom-[14%] w-4" />
       </div>
+    </div>
+  );
+}
+
+/** Enough groups for the case study page; the outer box clips the rest. */
+const longPageGroups = Array.from({ length: 8 }, (_, index) => index);
+
+/** Margin drawings that move with the content, repeated all the way down a long page. */
+export function LongPageSketches() {
+  return (
+    <div
+      aria-hidden
+      data-long-page
+      className="pointer-events-none absolute inset-0 -z-10 mx-auto hidden max-w-[1740px] overflow-clip text-muted opacity-45 select-none xl:block"
+    >
+      {longPageGroups.map((group) => (
+        <div key={group} className="relative h-[1100px]">
+          {group % 2 === 0 ? (
+            <>
+              <Branch className="absolute top-[130px] right-[1.25%] w-[min(4.5vw,84px)] rotate-[32deg]" />
+              <Spark className="absolute top-[300px] left-[4%] w-6" />
+              <Shell className="absolute top-[500px] left-[1%] w-[min(5.5vw,100px)] rotate-[-10deg]" />
+              <Spark className="absolute top-[800px] right-[3%] w-4" />
+            </>
+          ) : (
+            <>
+              <Lens className="absolute top-[60px] left-[1.25%] w-[min(5vw,92px)]" />
+              <Spark className="absolute top-[330px] right-[4%] w-6" />
+              <Folder className="absolute top-[540px] right-[1%] w-[min(5.5vw,100px)]" />
+              <Spark className="absolute top-[820px] left-[3%] w-4" />
+            </>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

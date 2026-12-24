@@ -12,6 +12,7 @@ import {
   Systems,
   Trouble,
 } from "@/components/case-study/sections";
+import { LongPageSketches } from "@/components/illustrations/background";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Container } from "@/components/ui/container";
 import { Eyebrow, UnderlinedTitle } from "@/components/ui/section-heading";
@@ -26,6 +27,7 @@ export const metadata: Metadata = {
 export default function CaseStudyPage() {
   return (
     <>
+      <LongPageSketches />
       <Container className="pt-10 text-center sm:pt-14 lg:pt-16">
         <Eyebrow>{caseStudyPage.eyebrow}</Eyebrow>
         <h1 className="mx-auto mt-6 max-w-[15em] text-balance text-[clamp(32px,5.4vw,56px)] leading-[1.09] tracking-[-0.035em]">

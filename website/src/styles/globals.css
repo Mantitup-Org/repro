@@ -8,6 +8,8 @@
 @custom-variant hero-page (&:where(:root:has([data-hero]) *));
 /* Pages whose margin drawings move with the content (marked data-scroll-sketches). */
 @custom-variant scroll-sketches (&:where(:root:has([data-scroll-sketches]) *));
+/* Pages with LongPageSketches, which replace the site's own margin drawings. */
+@custom-variant long-page (&:where(:root:has([data-long-page]) *));
 
 /* A wide but short screen, such as a 1280 × 720 laptop. */
 @custom-variant short (@media (min-width: 64rem) and (max-height: 820px));
