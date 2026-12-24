@@ -1,4 +1,4 @@
-import { Book2Icon, CompassIcon, DownloadMinimalisticIcon, TagPriceIcon } from "@solar-icons/react/linear";
+import { Book2Icon, BugIcon, CompassIcon, DownloadMinimalisticIcon, TagPriceIcon } from "@solar-icons/react/linear";
 
 import type { FooterGroup, NavLink } from "@/types/navigation";
 import { site } from "./site";
@@ -6,6 +6,7 @@ import { site } from "./site";
 export const headerLinks: (NavLink & { icon: typeof Book2Icon })[] = [
   { title: "Docs", href: "/docs", icon: Book2Icon },
   { title: "Guides", href: "/guides", icon: CompassIcon },
+  { title: "Case study", href: "/case-study", icon: BugIcon },
   { title: "Install", href: "/install", icon: DownloadMinimalisticIcon },
   { title: "Pricing", href: "/pricing", outside: true, icon: TagPriceIcon },
 ];
@@ -36,6 +37,7 @@ export const footerGroups: FooterGroup[] = [
     links: [
       { title: "Docs", href: "/docs" },
       { title: "Guides", href: "/guides" },
+      { title: "Case study", href: "/case-study" },
       { title: "How it works", href: "/docs/how-it-works" },
       { title: "AI agents", href: "/docs/ai-agents" },
       { title: "Safety", href: "/docs/safety" },
