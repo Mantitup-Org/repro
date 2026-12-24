@@ -35,9 +35,10 @@ export default function CaseStudyPage() {
             <UnderlinedTitle title={caseStudyPage.title} words={2} double />
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-balance text-muted sm:text-body-lg">{caseStudyPage.intro}</p>
-          <ButtonLink href={paper.href} className="mt-6">
-            {paper.read}
-          </ButtonLink>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <ButtonLink href="#reductions">Explore the bug lab</ButtonLink>
+            <ButtonLink href={paper.href} variant="secondary">{paper.read}</ButtonLink>
+          </div>
         </Container>
       </div>
       <Container className="mt-8 sm:mt-10">

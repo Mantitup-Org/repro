@@ -27,6 +27,8 @@ export interface CaseStep {
 
 /** A bug from the website copy, before and after `repro reduce`. */
 export interface CaseReduction {
+  commit: string;
+  report: string;
   kind: string;
   error: string;
   before: { files: number; lines: number };
