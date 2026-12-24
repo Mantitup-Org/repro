@@ -14,15 +14,9 @@ function PlanCard({ plan }: { plan: Plan }) {
     <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-panel dark:bg-linear-to-b dark:from-surface dark:to-panel dark:to-50%">
       <div className="relative px-5 py-6 sm:px-7 lg:px-9 short:py-4">
         <h2 className="text-headline-mobile">{plan.name}</h2>
-        <p className="mt-3 flex h-12 items-center gap-2 sm:h-14 short:mt-2 short:h-12">
-          {pro ? (
-            <span className="font-display text-[clamp(21px,6.5vw,32px)] font-semibold tracking-tight md:text-[clamp(25px,3.25vw,34px)]">{plan.status}</span>
-          ) : (
-            <span className="flex items-baseline gap-2">
-              <span className="font-display text-display tracking-tight sm:text-[52px] short:text-display">{plan.price}</span>
-              <span className="text-body-sm text-muted">{plan.per}</span>
-            </span>
-          )}
+        {/* Free has no price to show. The empty line keeps the two cards level when they are side by side. */}
+        <p className={"mt-3 flex h-12 items-center sm:h-14 short:mt-2 short:h-12" + (pro ? "" : " max-md:hidden")}>
+          {pro && <span className="font-display text-[clamp(21px,6.5vw,32px)] font-semibold tracking-tight md:text-[clamp(25px,3.25vw,34px)]">{plan.status}</span>}
         </p>
         <PlanSketch plan={plan.id} />
       </div>
