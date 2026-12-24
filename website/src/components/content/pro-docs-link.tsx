@@ -1,32 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { usePro } from "@/components/layout/plan";
 
-/**
- * A sidebar link to documentation that only Pro users can read. It asks the
- * Pro app who is signed in, which answers the same way for everyone who is
- * not on a paid plan, so the link stays out of sight for them.
- */
 export function ProDocsLink() {
-  const [show, setShow] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/g", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ o: "a1" }),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.d?.plan === "pro") setShow(true);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+  const show = usePro();
   if (!show) return null;
   return (
     <div>

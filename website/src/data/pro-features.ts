@@ -1,7 +1,7 @@
 export const proSection = {
-  eyebrow: "Repro Pro · Coming soon",
+  eyebrow: "Repro Pro",
   title: "Share the bug. Check the fix.",
-  intro: "Repro Pro will add private sharing, team review and automated checks to the free CLI.",
+  intro: "Repro Pro adds private sharing, team review and regression tests to the free CLI.",
   previewIntro: "Follow a one-cent discount error from the first report to the fix.",
   tabsLabel: "Repro Pro preview",
   pause: "Pause autoplay",
@@ -10,7 +10,7 @@ export const proSection = {
   pricing: "Compare Free and Pro",
 };
 
-// Illustrative previews of planned features, based on examples/pricing.
+// Illustrative previews, based on examples/pricing. Managed CI is not built yet.
 export const proFeatures = [
   {
     id: "share",
@@ -37,7 +37,7 @@ export const proFeatures = [
     id: "ci",
     title: "Managed CI",
     headline: "Check the fix across systems.",
-    description: "Run the same check across operating systems and Node.js versions. Compare the results to see whether a fix holds outside your development machine.",
+    description: "Planned for Pro: run the same check across operating systems and Node.js versions. Compare the results to see whether a fix holds outside your development machine.",
     caption: "Environment matrix",
   },
 ] as const;

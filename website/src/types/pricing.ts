@@ -19,7 +19,8 @@ export type Plan = {
   highlights: string[];
 } & (
   | { id: "free"; price: string; per: string; cta: LinkCopy }
-  | { id: "pro"; status: string }
+  /** `open`: people can pay for it now. Otherwise the button only shows `status`. */
+  | { id: "pro"; status: string; open?: boolean }
 );
 
 /** The words around the comparison table. */
