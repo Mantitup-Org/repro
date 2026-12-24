@@ -20,7 +20,6 @@ import { count, fill } from "@/lib/format";
 import type { OutputFile } from "@/types/output";
 import { Container } from "@/components/ui/container";
 import { SectionIntro } from "@/components/ui/section-heading";
-import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/cn";
 import { ImportMismatch } from "@/components/illustrations/output";
 
@@ -85,13 +84,16 @@ export function OutputPreview() {
   return (
     <section id="output" aria-labelledby="output-title" className="py-20 lg:py-28">
       <Container>
-        <Reveal>
-          <SectionIntro id="output-title" eyebrow={outputSection.eyebrow} title={outputSection.title}>
-            {outputSection.intro}
-          </SectionIntro>
-        </Reveal>
+        <SectionIntro
+          id="output-title"
+          eyebrow={outputSection.eyebrow}
+          title={outputSection.title}
+          underlineLast={2}
+        >
+          {outputSection.intro}
+        </SectionIntro>
 
-        <Reveal delay={0.1} className="mt-10 grid gap-6 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.25fr)] lg:items-center lg:gap-14">
+        <div className="mt-10 grid gap-6 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.25fr)] lg:items-center lg:gap-14">
           <div>
             <ol className="grid grid-cols-2 gap-x-4 lg:block">
               {outputPoints.map((item, index) => {
@@ -190,7 +192,7 @@ export function OutputPreview() {
                   tabIndex={0}
                   role="region"
                   aria-label={file.path}
-                  className="relative h-[330px] overflow-y-auto py-4 [scrollbar-width:thin] md:h-[370px] dark:bg-terminal"
+                  className="relative h-[330px] overflow-y-auto py-4 md:h-[370px] dark:bg-terminal"
                 >
                   <FileLines file={file} highlight={highlight} />
                   {file.path.endsWith(".ts") && (
@@ -215,7 +217,7 @@ export function OutputPreview() {
               <span><RichText text={outputSection.note} /></span>
             </div>
           </div>
-        </Reveal>
+        </div>
       </Container>
     </section>
   );

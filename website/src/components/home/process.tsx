@@ -27,7 +27,6 @@ import { units } from "@/data/ui";
 import { count as formatCount, fill } from "@/lib/format";
 import { Container } from "@/components/ui/container";
 import { SectionIntro } from "@/components/ui/section-heading";
-import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/cn";
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -99,16 +98,14 @@ export function Process() {
   return (
     <section id="process" aria-labelledby="process-title" className="pt-20 lg:pt-28">
       <Container>
-        <Reveal>
-          <SectionIntro id="process-title" eyebrow={processSection.eyebrow} title={processSection.title}>
-            {processSection.intro}
-          </SectionIntro>
-          <div id="why-repro" className="mt-4 text-center">
-            <Link href="/docs/why-repro" className="text-label text-ink-soft underline decoration-accent underline-offset-4 hover:text-accent-ink">
-              {processSection.more}
-            </Link>
-          </div>
-        </Reveal>
+        <SectionIntro id="process-title" eyebrow={processSection.eyebrow} title={processSection.title}>
+          {processSection.intro}
+        </SectionIntro>
+        <div id="why-repro" className="mt-4 text-center">
+          <Link href="/docs/why-repro" className="text-label text-ink-soft underline decoration-accent underline-offset-4 hover:text-accent-ink">
+            {processSection.more}
+          </Link>
+        </div>
         <ol className="sr-only">
           {processSteps.map((item) => (
             <li key={item.title}>

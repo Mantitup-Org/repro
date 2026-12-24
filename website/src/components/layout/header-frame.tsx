@@ -26,6 +26,39 @@ export function HeaderFrame({ children }: { children: ReactNode }) {
   const [pastHeroCta, setPastHeroCta] = useState(false);
 
   useEffect(() => {
+    const menu = ref.current?.querySelector("details");
+    if (!menu) return;
+
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const close = () => {
+      menu.open = false;
+    };
+    const dismiss = (event: Event) => {
+      if (!menu.open || !(event.target instanceof Element)) return;
+      if (!menu.contains(event.target) || (event.type === "click" && event.target.closest("a"))) {
+        close();
+      }
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (menu.open && event.key === "Escape") {
+        close();
+        menu.querySelector("summary")?.focus();
+      }
+    };
+
+    desktop.addEventListener("change", close);
+    document.addEventListener("click", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      desktop.removeEventListener("change", close);
+      document.removeEventListener("click", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
+
+  useEffect(() => {
     let lastY = window.scrollY;
     let frame = 0;
 
@@ -84,6 +117,7 @@ export function HeaderFrame({ children }: { children: ReactNode }) {
   return (
     <header
       ref={ref}
+      data-site-header
       data-hidden={hidden || undefined}
       data-top={atTop || undefined}
       data-past-hero={pastHeroCta || undefined}

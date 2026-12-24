@@ -1,7 +1,8 @@
 export const proSection = {
   eyebrow: "Repro Pro · Coming soon",
   title: "Share the bug. Check the fix.",
-  intro: "Repro Pro will add private sharing, team review and automated checks to the free CLI. Follow a one-cent discount error from the first report to the fix.",
+  intro: "Repro Pro will add private sharing, team review and automated checks to the free CLI.",
+  previewIntro: "Follow a one-cent discount error from the first report to the fix.",
   tabsLabel: "Repro Pro preview",
   pause: "Pause autoplay",
   play: "Start autoplay",

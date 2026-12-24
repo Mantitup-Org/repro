@@ -6,21 +6,49 @@
 @custom-variant header-hidden (&:where([data-header-hidden] *));
 /* Pages that open with a hero (the element marked data-hero), such as the home page. */
 @custom-variant hero-page (&:where(:root:has([data-hero]) *));
+/* Pages whose margin drawings move with the content (marked data-scroll-sketches). */
+@custom-variant scroll-sketches (&:where(:root:has([data-scroll-sketches]) *));
 
 /* A wide but short screen, such as a 1280 × 720 laptop. */
 @custom-variant short (@media (min-width: 64rem) and (max-height: 820px));
 
 /*
- * A thin scrollbar that is invisible until the pointer or keyboard focus is
- * in the box. It keeps its space, so nothing moves when it appears.
+ * A scrollbar that is invisible until the pointer is over the box. It keeps
+ * its space, so nothing moves when it appears. The color is a variable on the
+ * box because Chrome does not redraw a scrollbar styled through `:hover` alone.
  */
 @utility scrollbar-subtle {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+  &:not(:hover) {
+    --scrollbar-thumb: transparent;
+  }
+}
 
-  &:hover,
-  &:focus-within {
-    scrollbar-color: var(--color-border-strong) transparent;
+/*
+ * Every scrollbar is a thin accent line with no track or arrows. Chrome, Edge
+ * and Safari ignore these rules on an element that also has `scrollbar-width`
+ * or `scrollbar-color`, so only Firefox gets those.
+ */
+@layer base {
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: var(--scrollbar-thumb, var(--color-accent));
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb, var(--color-accent)) transparent;
+    }
   }
 }
 
@@ -176,7 +204,6 @@
   --color-terminal-error: #ff9589;
 
   background-color: var(--color-canvas);
-  scrollbar-color: var(--color-border-strong) var(--color-canvas);
 }
 
 /* Illustrations need softer lines than text, especially around gold shapes. */
@@ -209,24 +236,29 @@
     background-repeat: no-repeat;
   }
 
-  :root.dark [data-hero] {
+  [data-hero] {
+    --hero-dot: #17171a47;
     position: relative;
     isolation: isolate;
   }
 
-  :root.dark [data-hero]::before {
+  :root.dark [data-hero] {
+    --hero-dot: #c8ccd526;
+  }
+
+  [data-hero]::before {
     content: "";
     position: absolute;
     inset: 0;
     z-index: -2;
     pointer-events: none;
-    background: radial-gradient(circle, #c8ccd526 0.9px, transparent 1px) center / 20px 20px;
+    background: radial-gradient(circle, var(--hero-dot) 0.9px, transparent 1px) center / 20px 20px;
     mask-image: radial-gradient(ellipse 34% 50% at 9% 44%, black, transparent),
       radial-gradient(ellipse 34% 50% at 91% 44%, black, transparent);
   }
 
   @media (width < 64rem) {
-    :root.dark [data-hero]::before {
+    [data-hero]::before {
       height: 12rem;
       mask-image: radial-gradient(ellipse 40% 70% at 0 15%, black, transparent),
         radial-gradient(ellipse 40% 70% at 100% 15%, black, transparent);
@@ -329,4 +361,89 @@
 }
 :where(input:not([type="button"], [type="submit"], [type="checkbox"], [type="radio"]), textarea, [contenteditable="true"]) {
   cursor: text;
+}
+
+/*
+ * Switching theme: the new colors spread in a circle from the theme button.
+ * `lib/theme.ts` sets the attribute and the variables while it runs.
+ */
+:root[data-theme-reveal]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-theme-reveal]::view-transition-new(root) {
+  animation: theme-reveal 450ms ease-in-out both;
+  mix-blend-mode: normal;
+}
+/* Stop colors fading on their own inside the circle. */
+:root[data-theme-reveal] *,
+:root[data-theme-reveal] *::before,
+:root[data-theme-reveal] *::after {
+  transition: none !important;
+}
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0% at var(--theme-reveal-x) var(--theme-reveal-y));
+  }
+  to {
+    clip-path: circle(var(--theme-reveal-radius) at var(--theme-reveal-x) var(--theme-reveal-y));
+  }
+}
+
+/*
+ * Changing page: inside one app, `PageTransition` fades and lifts the content.
+ * The public site and Repro Pro are separate apps, so a link between them loads
+ * a new document, and the browser crossfades the two.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+/* Let clicks through to the page while it fades in. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+::view-transition-old(.page) {
+  animation: page-fade 110ms ease-in reverse both;
+}
+::view-transition-new(.page) {
+  animation:
+    page-fade 200ms ease-out 70ms both,
+    page-rise 340ms cubic-bezier(0.165, 0.84, 0.44, 1) 70ms both;
+}
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes page-rise {
+  from {
+    transform: translateY(10px);
+  }
+}
+/* The header stays still above the page. It joins the circle when the theme changes. */
+:root:not([data-theme-reveal]) [data-site-header] {
+  view-transition-name: site-header;
+}
+::view-transition-group(site-header) {
+  z-index: 1;
+  animation: none;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

@@ -26,7 +26,7 @@ function Capture() {
   );
 }
 
-function Reduce() {
+export function Reduce() {
   return (
     <svg {...frame}>
       <g transform="rotate(7 57 35)">
@@ -59,7 +59,7 @@ function Check() {
   );
 }
 
-function Export() {
+export function Export() {
   return (
     <svg {...frame}>
       <path d="M11 25q0-5 5-5h20l7 7h32v36H11Z" className="fill-panel" />

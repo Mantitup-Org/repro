@@ -11,16 +11,52 @@ export function Eyebrow({ children, className }: { children: ReactNode; classNam
   );
 }
 
+/** Keep the final phrase and its brush stroke together as the title wraps. */
+export function UnderlinedTitle({
+  title,
+  words = 1,
+  double = false,
+}: {
+  title: string;
+  words?: number;
+  double?: boolean;
+}) {
+  const phrase = title.split(" ").slice(-words).join(" ");
+  return (
+    <>
+      {title.slice(0, -phrase.length)}
+      <span className="relative isolate whitespace-nowrap">
+        {phrase}
+        <svg
+          aria-hidden
+          viewBox="0 0 500 30"
+          preserveAspectRatio="none"
+          className={cn(
+            "pointer-events-none absolute left-0 -z-10 w-full fill-accent",
+            double ? "-bottom-[0.06em] h-[0.39em]" : "-bottom-[0.01em] h-[0.28em]",
+          )}
+        >
+          <path d="M3 21C98 2 331-6 480 11Q503 14 495 21C366 7 147 11 6 26Q-2 27 3 21Z" />
+          {double && <path d="M249 21Q363 9 462 25Q466 28 460 28Q360 18 249 24Q244 23 249 21Z" />}
+        </svg>
+      </span>
+    </>
+  );
+}
+
 /** The label, title and introduction at the top of a home page section, centred. */
 export function SectionIntro({
   eyebrow,
   title,
+  underlineLast,
   children,
   id,
   className,
 }: {
   eyebrow: string;
   title: string;
+  /** Number of words to underline at the end of the title. */
+  underlineLast?: number;
   children?: ReactNode;
   /** For the section's aria-labelledby. */
   id?: string;
@@ -33,7 +69,7 @@ export function SectionIntro({
         id={id}
         className="mt-5 text-balance text-display-mobile sm:text-display lg:text-[60px] lg:leading-[1.05]"
       >
-        {title}
+        {underlineLast ? <UnderlinedTitle title={title} words={underlineLast} /> : title}
       </h2>
       {children && <p className="mt-5 w-full text-balance text-body-lg text-muted sm:text-pretty">{children}</p>}
     </div>

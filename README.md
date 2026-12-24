@@ -2,7 +2,7 @@
 
 <img src="website/src/app/icon.svg" alt="" width="72" height="72">
 
-# Repro
+# repro.
 
 **Turn a big bug into a tiny reproduction.**
 

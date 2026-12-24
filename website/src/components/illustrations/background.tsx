@@ -172,6 +172,18 @@ export function HeroSketches() {
   );
 }
 
+/** Flank the guides title on wide screens and sit above it on smaller ones. */
+export function GuideSketches() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 mx-auto max-w-[1240px] select-none text-ink-soft">
+      <Shell className="absolute top-5 left-[6%] w-16 sm:top-6 sm:left-[8%] sm:w-20 lg:top-10 lg:left-[2%] xl:top-14 xl:left-[4%] xl:w-32" />
+      <BugTrail className="absolute top-3 right-[3%] w-24 sm:right-[6%] sm:w-32 lg:top-8 lg:right-[1%] lg:w-28 xl:top-10 xl:w-48" />
+      <Spark className="absolute top-12 left-[30%] w-3 lg:top-14 lg:left-[25%] lg:w-4" />
+      <Spark className="absolute right-[14%] bottom-4 hidden w-5 lg:block" />
+    </div>
+  );
+}
+
 /** Use the empty space between sections on the landing page, even on narrow screens. */
 export function SectionSketch({ kind }: { kind: "branch" | "lens" | "bug" }) {
   return (
@@ -187,7 +199,8 @@ export function SectionSketch({ kind }: { kind: "branch" | "lens" | "bug" }) {
  * Keep artwork in the outer margins on reading pages and long desktop layouts.
  * Not on the home page: it has drawings of its own, and these would slide past
  * the pinned "How it works" stage.
- * They stay in place while the page scrolls. The outer box clips them where the
+ * They stay in place while the page scrolls, except on a page marked
+ * `data-scroll-sketches`, where they move with the content. The outer box clips them where the
  * footer begins; it must be `clip`, because `hidden` would stop them sticking.
  */
 export function SiteSketches() {
@@ -196,7 +209,7 @@ export function SiteSketches() {
       aria-hidden
       className="pointer-events-none absolute inset-0 -z-10 mx-auto hidden max-w-[1740px] overflow-clip text-muted opacity-45 select-none xl:block hero-page:hidden!"
     >
-      <div className="sticky top-(--header-height) h-[calc(100vh-var(--header-height))]">
+      <div className="sticky top-(--header-height) h-[calc(100vh-var(--header-height))] scroll-sketches:static scroll-sketches:h-full">
         <Branch className="absolute top-[16%] right-[1.25%] w-[min(4.5vw,84px)] rotate-[32deg]" />
         <Spark className="absolute top-[38%] left-[4%] w-6" />
         <Shell className="absolute top-[63%] left-[1%] w-[min(5.5vw,100px)] rotate-[-10deg]" />

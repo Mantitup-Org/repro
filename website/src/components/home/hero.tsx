@@ -3,7 +3,7 @@ import { hero } from "@/data/hero";
 import { ButtonLink } from "@/components/ui/button";
 import { Command } from "@/components/ui/command";
 import { Container } from "@/components/ui/container";
-import { Reveal } from "@/components/motion/reveal";
+import { UnderlinedTitle } from "@/components/ui/section-heading";
 
 function HeroEyebrow() {
   return (
@@ -32,22 +32,9 @@ function HeroEyebrow() {
 }
 
 function Headline() {
-  const lastWord = hero.title.lastIndexOf(" ") + 1;
   return (
     <h1 className="mt-7 max-w-4xl text-hero-mobile max-[340px]:text-balance sm:text-hero lg:text-balance">
-      {hero.title.slice(0, lastWord)}
-      <span className="relative isolate whitespace-nowrap">
-        {hero.title.slice(lastWord)}
-        <svg
-          aria-hidden
-          viewBox="0 0 500 30"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute -bottom-[0.06em] left-0 -z-10 h-[0.39em] w-full fill-accent"
-        >
-          <path d="M3 21C98 2 331-6 480 11Q503 14 495 21C366 7 147 11 6 26Q-2 27 3 21Z" />
-          <path d="M249 21Q363 9 462 25Q466 28 460 28Q360 18 249 24Q244 23 249 21Z" />
-        </svg>
-      </span>
+      <UnderlinedTitle title={hero.title} double />
     </h1>
   );
 }
@@ -77,44 +64,34 @@ export function Hero() {
     <section data-hero className="relative isolate">
       <HeroSketches />
       <Container className="flex flex-col items-center pb-14 pt-20 text-center sm:pt-28 lg:pt-36">
-        <Reveal>
-          <HeroEyebrow />
-        </Reveal>
-        <Reveal delay={0.06}>
-          <Headline />
-        </Reveal>
-        <Reveal delay={0.12}>
-          <p className="mx-auto mt-6 max-w-3xl text-body-lg text-muted sm:text-pretty">{hero.intro}</p>
-        </Reveal>
-        <Reveal delay={0.18} className="mt-10 max-w-full">
-          <Command command={hero.command} />
-        </Reveal>
-        <Reveal delay={0.24} className="mt-5">
-          {/* The header shows its own Get started button once these have scrolled past it. */}
-          <div data-hero-cta className="relative flex flex-wrap justify-center gap-3">
-            <StartArrow />
-            <ButtonLink href={hero.primary.href}>
-              {hero.primary.label}
-            </ButtonLink>
-            <ButtonLink href={hero.secondary.href} variant="secondary">
-              {hero.secondary.label}
-            </ButtonLink>
-            <svg
-              data-sketch
-              aria-hidden
-              viewBox="0 0 110 42"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="pointer-events-none absolute left-16 top-full mt-1 w-28 text-ink-soft lg:hidden"
-            >
-              <path d="M106 11C79 44 24 41 7 6" strokeDasharray="1 6" />
-              <path d="M4 17 6 4l12 5" />
-            </svg>
-          </div>
-        </Reveal>
+        <HeroEyebrow />
+        <Headline />
+        <p className="mx-auto mt-6 max-w-3xl text-body-lg text-muted sm:text-pretty">{hero.intro}</p>
+        <Command command={hero.command} className="mt-10" />
+        {/* The header shows its own Get started button once these have scrolled past it. */}
+        <div data-hero-cta className="relative mt-5 flex flex-wrap justify-center gap-3">
+          <StartArrow />
+          <ButtonLink href={hero.primary.href}>
+            {hero.primary.label}
+          </ButtonLink>
+          <ButtonLink href={hero.secondary.href} variant="secondary">
+            {hero.secondary.label}
+          </ButtonLink>
+          <svg
+            data-sketch
+            aria-hidden
+            viewBox="0 0 110 42"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="pointer-events-none absolute left-16 top-full mt-1 w-28 text-ink-soft lg:hidden"
+          >
+            <path d="M106 11C79 44 24 41 7 6" strokeDasharray="1 6" />
+            <path d="M4 17 6 4l12 5" />
+          </svg>
+        </div>
       </Container>
     </section>
   );

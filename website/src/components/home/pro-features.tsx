@@ -10,7 +10,6 @@ import {
 
 import { AutoplayControl, useFeatureTabs } from "@/components/home/feature-tabs";
 import { proArt } from "@/components/illustrations/pro";
-import { Reveal } from "@/components/motion/reveal";
 import { Container } from "@/components/ui/container";
 import { SectionIntro } from "@/components/ui/section-heading";
 import { proFeatures, proSection, type ProFeature } from "@/data/pro-features";
@@ -23,13 +22,18 @@ export function ProFeatures() {
   return (
     <section id="pro" aria-labelledby="pro-title" className="py-20 lg:py-28 short:pt-14">
       <Container>
-        <Reveal>
-          <SectionIntro id="pro-title" eyebrow={proSection.eyebrow} title={proSection.title} className="[&>p]:text-balance">
-            {proSection.intro}
-          </SectionIntro>
-        </Reveal>
+        <SectionIntro
+          id="pro-title"
+          eyebrow={proSection.eyebrow}
+          title={proSection.title}
+          underlineLast={2}
+          className="[&>p]:text-balance"
+        >
+          {proSection.intro}
+          <span className="hidden md:inline"> {proSection.previewIntro}</span>
+        </SectionIntro>
 
-        <Reveal className="mx-auto mt-10 max-w-5xl lg:mt-14 short:mt-9">
+        <div className="mx-auto mt-10 max-w-5xl lg:mt-14 short:mt-9">
           <div
             {...tabListProps}
             aria-label={proSection.tabsLabel}
@@ -82,14 +86,14 @@ export function ProFeatures() {
           </div>
 
           {/* Hidden examples keep their space. Only the incoming text fades in. */}
-          <div {...panelProps} className="mx-auto mt-10 grid max-w-4xl gap-y-6 focus-visible:outline-offset-8 lg:mt-14 short:mt-9">
+          <div {...panelProps} className="mx-auto mt-8 grid max-w-4xl focus-visible:outline-offset-8 md:mt-10 lg:mt-14 short:mt-9">
             {proFeatures.map((feature, index) => (
               <div
                 key={feature.id}
                 inert={selected !== index}
                 aria-hidden={selected !== index}
                 className={cn(
-                  "col-start-1 row-start-1 grid min-w-0 max-md:row-end-3 max-md:grid-rows-subgrid md:grid-cols-2 md:gap-x-12 lg:gap-x-20",
+                  "col-start-1 row-start-1 min-w-0 md:grid md:grid-cols-2 md:gap-x-12 lg:gap-x-20",
                   selected === index ? "opacity-100 transition-opacity duration-300" : "invisible opacity-0",
                 )}
               >
@@ -98,14 +102,14 @@ export function ProFeatures() {
             ))}
           </div>
 
-          <div className="mx-auto mt-7 flex max-w-4xl flex-wrap items-center justify-between gap-x-6 max-sm:justify-center">
+          <div className="mx-auto mt-4 flex max-w-4xl flex-wrap items-center justify-between gap-x-4 max-sm:justify-center md:mt-7 md:gap-x-6">
             <a href="/pricing" className="group inline-flex min-h-12 items-center gap-2 text-label-lg hover:text-accent-ink">
               {proSection.pricing}
               <ArrowRightIcon size={18} aria-hidden className="transition-transform motion-safe:group-hover:translate-x-1" />
             </a>
             <AutoplayControl autoplay={autoplay} section={proSection} />
           </div>
-        </Reveal>
+        </div>
       </Container>
     </section>
   );
@@ -119,7 +123,7 @@ function Example({ feature }: { feature: ProFeature }) {
         <h3 className="text-balance text-headline-mobile lg:text-[32px] lg:leading-tight">{feature.headline}</h3>
         <p className="mt-3 text-pretty text-muted">{feature.description}</p>
       </div>
-      <figure className="min-w-0 text-body-sm text-ink-soft">
+      <figure className="hidden min-w-0 text-body-sm text-ink-soft md:block">
         <figcaption className="mb-4 flex items-center gap-3 font-mono text-code text-muted">
           <span className="uppercase text-accent-ink">{proSection.preview}</span>
           <span className="h-px flex-1 bg-border-strong" />

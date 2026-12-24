@@ -1,7 +1,6 @@
 import { ArrowDownIcon, ArrowRightDownIcon, ArrowUpIcon } from "@solar-icons/react/linear";
 
 import { featureArt, featureIcons } from "@/components/illustrations/features";
-import { Reveal } from "@/components/motion/reveal";
 import { Container } from "@/components/ui/container";
 import { SectionIntro } from "@/components/ui/section-heading";
 import { coreFeatures, featuresSection, moreFeatures } from "@/data/features";
@@ -23,18 +22,16 @@ export function Features() {
   return (
     <section id="features" aria-labelledby="features-title" className="pb-14 pt-16 sm:pb-20 lg:pt-20">
       <Container>
-        <Reveal>
-          <SectionIntro
-            id="features-title"
-            eyebrow={featuresSection.eyebrow}
-            title={featuresSection.title}
-            className="[&>p]:text-balance"
-          >
-            {featuresSection.intro}
-          </SectionIntro>
-        </Reveal>
+        <SectionIntro
+          id="features-title"
+          eyebrow={featuresSection.eyebrow}
+          title={featuresSection.title}
+          className="[&>p]:text-balance"
+        >
+          {featuresSection.intro}
+        </SectionIntro>
 
-        <Reveal className="mt-10 sm:mt-12">
+        <div className="mt-10 sm:mt-12">
           <ul className="grid gap-4 md:grid-cols-3 lg:gap-6">
             {coreFeatures.map(({ id, title, description }) => {
               const Art = featureArt[id];
@@ -57,31 +54,29 @@ export function Features() {
               );
             })}
           </ul>
-        </Reveal>
+        </div>
 
-        <Reveal>
-          <ul className="mt-5 grid sm:grid-cols-2 sm:gap-x-7 lg:grid-cols-3 lg:gap-x-6">
-            {moreFeatures.map(({ id, anchor, title }) => {
-              const Icon = featureIcons[id];
-              return (
-                <li key={id} className="border-b border-border-strong">
-                  <a
-                    href={`#${anchor}`}
-                    className="group flex h-full items-center gap-3 py-3 sm:py-4 min-[1140px]:px-2"
-                  >
-                    <Icon />
-                    <div className="min-w-0 flex-1">
-                      <FeatureTitle title={title} />
-                    </div>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </Reveal>
+        <ul className="mt-5 grid sm:grid-cols-2 sm:gap-x-7 lg:grid-cols-3 lg:gap-x-6">
+          {moreFeatures.map(({ id, anchor, title }) => {
+            const Icon = featureIcons[id];
+            return (
+              <li key={id} className="border-b border-border-strong">
+                <a
+                  href={`#${anchor}`}
+                  className="group flex h-full items-center gap-3 py-3 sm:py-4 min-[1140px]:px-2"
+                >
+                  <Icon />
+                  <div className="min-w-0 flex-1">
+                    <FeatureTitle title={title} />
+                  </div>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-label">
-          <a href="#scan" className="inline-flex min-h-11 items-center gap-2 hover:text-accent-ink">
+          <a href="#scan" className="hidden min-h-11 items-center gap-2 hover:text-accent-ink md:inline-flex">
             {featuresSection.demo}
             <ArrowUpIcon size={16} aria-hidden />
           </a>
