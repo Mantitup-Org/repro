@@ -8,6 +8,7 @@ import { fill } from "@/lib/format";
 import { FooterSketches } from "@/components/illustrations/background";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
+import { PolicyLinks } from "./policy-links";
 import { BackToTop } from "./back-to-top";
 
 const linkClasses = "text-body text-muted transition-colors hover:text-ink";
@@ -71,7 +72,7 @@ export function SiteFooter() {
           <FooterSketches />
         </p>
 
-        <div className="flex flex-col gap-4 border-t border-border py-6 text-body-sm text-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 border-t border-border py-6 text-body-sm text-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <p>
             {fill(footer.copyright, {
               year: new Date().getFullYear(),
@@ -79,6 +80,7 @@ export function SiteFooter() {
               license: site.license,
             })}
           </p>
+          <PolicyLinks />
           <BackToTop className="-ml-3 self-start sm:ml-0 sm:self-auto" />
         </div>
       </Container>
