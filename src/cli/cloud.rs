@@ -531,8 +531,7 @@ fn ensure_signed_in(ui: &Ui) -> Result<(Credentials, Me), String> {
     Ok((credentials, who))
 }
 
-/// A Pro command. Repro Cloud itself is not built yet, so this checks the
-/// sign-in and the plan and then says so.
+/// Check the sign-in and the plan, then point to what Repro Cloud can do.
 pub fn cloud(ui: &Ui) -> Result<(), String> {
     ui.banner("cloud", "");
     let (_, who) = ensure_signed_in(ui)?;
@@ -543,7 +542,8 @@ pub fn cloud(ui: &Ui) -> Result<(), String> {
             base_url()
         ));
     }
-    ui.info("Repro Cloud is not available yet. Your Pro account is ready for when it is.");
+    ui.info("Share a reproduction: repro share <folder>");
+    ui.info(format!("Your links and devices: {}/app", base_url()));
     Ok(())
 }
 
@@ -768,6 +768,24 @@ pub fn share(options: &ShareOptions, ui: &Ui) -> Result<(), String> {
             base_url()
         )),
         429 => Err("You have shared a lot in the last hour. Try again later.".to_owned()),
+        422 => {
+            let names: Vec<_> = reply
+                .get("users")
+                .map(Value::items)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(Value::as_str)
+                .map(|name| format!("@{name}"))
+                .collect();
+            Err(format!(
+                "GitHub has no personal account named {}. Nothing was uploaded. Check the names after --only.",
+                names.join(" or ")
+            ))
+        }
+        503 => Err(
+            "Repro Cloud could not check the names after --only with GitHub. Nothing was uploaded. Try again in a minute."
+                .to_owned(),
+        ),
         400 => Err(
             "Repro Cloud could not accept these files. Check the limits in the docs.".to_owned(),
         ),
