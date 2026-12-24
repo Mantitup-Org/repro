@@ -267,9 +267,12 @@ fn save(credentials: &Credentials) -> io::Result<()> {
     options.open(path)?.write_all(value.write("  ").as_bytes())
 }
 
-fn forget() {
-    if let Some(path) = credentials_path() {
-        let _ = fs::remove_file(path);
+fn forget() -> Result<(), String> {
+    let path = credentials_path().ok_or("Cannot locate the saved sign-in.")?;
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(format!("Could not remove the saved sign-in: {err}")),
     }
 }
 
@@ -449,20 +452,27 @@ pub fn logout(ui: &Ui) -> Result<(), String> {
         ui.info("You were not connected.");
         return Ok(());
     };
-    // Stop the token working on the server too. Without a network it is still forgotten here.
-    let revoked = matches!(
+    // A short-lived access token may have expired while the device is still signed in.
+    let revoke = |current: &Credentials| {
         post(
-            &credentials.url,
+            &current.url,
             "/api/d/revoke",
-            Some(&credentials.access),
-            &object(&[])
-        ),
-        Ok((200, _))
-    );
-    forget();
-    ui.ok("Signed out of Repro Cloud.");
-    if !revoked {
-        ui.warn("Could not reach Repro Cloud, so this computer may still be listed there. Remove it in your dashboard.");
+            Some(&current.access),
+            &object(&[]),
+        )
+    };
+    let revoked = match revoke(&credentials) {
+        Ok((200, _)) => true,
+        Ok((401, _)) => {
+            refresh(&credentials).is_ok_and(|fresh| matches!(revoke(&fresh), Ok((200, _))))
+        }
+        _ => false,
+    };
+    forget()?;
+    if revoked {
+        ui.ok("Signed out of Repro Cloud.");
+    } else {
+        ui.warn("Signed out locally. Cloud revocation was not confirmed. Remove this device in your dashboard.");
     }
     Ok(())
 }
@@ -565,20 +575,6 @@ const SKIPPED_FOLDERS: &[&str] = &[
     ".cache",
 ];
 
-/// Files that often hold secrets, and are never uploaded.
-fn is_secret(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    lower == ".env"
-        || lower.starts_with(".env.")
-        || lower.starts_with("id_rsa")
-        || lower.starts_with("id_ed25519")
-        || [".pem", ".key", ".p12", ".pfx", ".keystore"]
-            .iter()
-            .any(|end| lower.ends_with(end))
-        || lower == ".npmrc"
-        || lower == "credentials.json"
-}
-
 struct Collected {
     files: Vec<(String, String)>,
     /// Left out, and why.
@@ -605,8 +601,10 @@ fn collect(root: &std::path::Path) -> io::Result<Collected> {
             let kind = entry.file_type()?;
             if kind.is_symlink() {
                 found.skipped.push((relative, "a link"));
+            } else if repro::project::looks_like_credentials(&name) {
+                found.skipped.push((relative, "may contain secrets"));
             } else if kind.is_dir() {
-                if SKIPPED_FOLDERS.contains(&name.as_str()) {
+                if SKIPPED_FOLDERS.contains(&name.to_ascii_lowercase().as_str()) {
                     found.skipped.push((
                         format!("{relative}/"),
                         "a folder that is not part of the bug",
@@ -614,8 +612,8 @@ fn collect(root: &std::path::Path) -> io::Result<Collected> {
                 } else {
                     pending.push(path);
                 }
-            } else if is_secret(&name) {
-                found.skipped.push((relative, "may contain secrets"));
+            } else if !kind.is_file() {
+                found.skipped.push((relative, "not a regular file"));
             } else if entry.metadata()?.len() > MAX_FILE {
                 found.skipped.push((relative, "over 200 KB"));
             } else {
@@ -653,17 +651,21 @@ fn ask(question: &str) -> bool {
 
 pub fn share(options: &ShareOptions, ui: &Ui) -> Result<(), String> {
     ui.banner("share", options.folder.display());
-    let readme = fs::read_to_string(options.folder.join("README.md")).map_err(|_| {
-        "Choose a folder Repro made, with its README.md. Run `repro reduce` or `repro scan` first.".to_owned()
-    })?;
+    // Derive metadata only from the same reviewed, size-limited files we upload.
+    let found =
+        collect(&options.folder).map_err(|err| format!("Could not read the folder: {err}"))?;
+    let readme = found
+        .files
+        .iter()
+        .find(|(path, _)| path == "README.md")
+        .map(|(_, content)| content.as_str())
+        .ok_or("Choose a Repro folder with a regular README.md under 200 KB.")?;
     let title = readme
         .strip_prefix("# Reproduction of ")
         .and_then(|rest| rest.lines().next())
         .ok_or("Choose a folder Repro made, with its README.md. Run `repro reduce` or `repro scan` first.")?
         .trim()
         .to_owned();
-    let found =
-        collect(&options.folder).map_err(|err| format!("Could not read the folder: {err}"))?;
     let total: usize = found.files.iter().map(|(_, content)| content.len()).sum();
     if found.files.len() > MAX_FILES || total > MAX_TOTAL {
         return Err(format!(
@@ -719,10 +721,7 @@ pub fn share(options: &ShareOptions, ui: &Ui) -> Result<(), String> {
     }
     let body = Value::Object(vec![
         ("title".to_owned(), Value::String(title)),
-        (
-            "output".to_owned(),
-            Value::String(expected_failure(&readme)),
-        ),
+        ("output".to_owned(), Value::String(expected_failure(readme))),
         ("expires".to_owned(), Value::String(options.expires.clone())),
         (
             "files".to_owned(),

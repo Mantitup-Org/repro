@@ -18,7 +18,7 @@ export const safetyPoints: SafetyPoint[] = [
     id: "local",
     title: "Stays on your computer",
     description:
-      "The CLI uploads nothing. Review the remaining code, package names and error messages before sharing the folder.",
+      "Reductions run locally. Review the code, package names and error messages before uploading a folder with `repro share`.",
   },
 ];
 
