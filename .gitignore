@@ -1,4 +1,6 @@
 /target/
+# Local reductions generated beside the bundled examples
+/examples/*-repro/
 node_modules/
 /npm/dist/
 /.next/

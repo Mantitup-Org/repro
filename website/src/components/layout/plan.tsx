@@ -93,9 +93,13 @@ export function usePro() {
   return useContext(PlanContext) === "pro";
 }
 
-export function DashboardLink() {
+export function useDashboard() {
   const plan = useContext(PlanContext);
-  if (plan !== "pro" && plan !== "former") return null;
+  return plan === "pro" || plan === "former";
+}
+
+export function DashboardLink() {
+  if (!useDashboard()) return null;
   return (
     <a data-dashboard-link href="/app" aria-label="Open dashboard" title="Open dashboard"
       className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-accent-soft hover:text-accent-ink">

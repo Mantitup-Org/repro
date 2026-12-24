@@ -8,6 +8,7 @@ import { GitHubIcon } from "@/components/ui/github-icon";
 import { reductions } from "@/data/case-study";
 import { labCommits } from "@/data/lab-commits";
 import { cn } from "@/lib/cn";
+import run from "../../../public/bug-lab-results.json";
 
 const repo = "https://github.com/Mantitup-Org/repro-bug-lab";
 const revision = "9d9eb86aee3a507a21b291b1c0627a87fe8d5ca7";
@@ -109,11 +110,26 @@ export function BugExplorer() {
   const [group, setGroup] = useState(groups[0]);
   const [bug, select] = useState(group.bugs[0]);
   const result = reductions.find((item) => item.commit === bug.commit);
-  const source = `/blob/${bug.commit}/${bug.path}${bug.path.endsWith(".mdx") ? "?plain=1" : ""}#L${bug.line}`;
+  const replay = run.cases.find((item) => item.commit === bug.commit);
+  const source = `/blob/${bug.commit}/${bug.path}${bug.path.endsWith(".mdx") ? "?plain=1" : ""}${bug.line ? "#L" + bug.line : ""}`;
   const command = `repro bisect . --good good --bad origin/bug/${bug.branch} ${bug.check}`;
 
   return (
     <div className="mt-8">
+      <div className="mb-6 border-l-4 border-accent pl-4 text-body-sm text-muted">
+        <h3 className="text-label-lg text-ink">Lab replay · {run.date} · {run.environment}</h3>
+        <p className="mt-1 max-w-3xl">
+          We checked each planted change against a working copy. {run.cases.filter(item => item.reproduced).length} of {run.cases.length} checks
+          reproduced the expected failure. This counts failures we could trigger, separately from the commits Repro traced below.
+        </p>
+        <p className="mt-2 max-w-3xl">
+          The explorer covers the 55 bisect commands. Two more scripts needed separate checks.
+          The navigation script overflowed the stack and Repro’s two runs disagreed.
+          Release notes worked with Chalk 4.1.2 and failed with 5.6.2.
+        </p>
+        <a className="mt-3 inline-block text-label text-ink underline underline-offset-4 hover:text-accent-ink"
+          href="/bug-lab-results.json" download>Download all {run.cases.length} results (JSON)</a>
+      </div>
       <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Failure type">
         {groups.map((item) => (
           <button key={item.name} type="button" aria-pressed={item === group}
@@ -170,9 +186,15 @@ export function BugExplorer() {
             className="h-[clamp(30rem,75svh,44rem)] min-w-0 overflow-y-auto p-4 [scrollbar-gutter:stable] focus-visible:-outline-offset-2 sm:p-6 lg:h-[49rem] lg:p-8"
           >
             <Workflow bug={bug} />
+            {replay && (
+              <p className="mb-4 text-body-sm text-muted [overflow-wrap:anywhere]">
+                <strong className="text-ink">{replay.reproduced ? "Reproduced" : "Inconclusive"}</strong>
+                {" · "}{replay.observed}
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 font-mono text-code">
               <span className="text-muted [overflow-wrap:anywhere]">{bug.path}</span>
-              <LabLink to={source}>View line {bug.line}</LabLink>
+              <LabLink to={source}>{bug.line ? `View line ${bug.line}` : "View file"}</LabLink>
             </div>
             <div className="mt-3 mb-5 font-mono text-[13px] leading-relaxed [overflow-wrap:anywhere]">
               {bug.previous && <div className="flex gap-3 rounded-t-md bg-surface px-3 py-2 text-muted">

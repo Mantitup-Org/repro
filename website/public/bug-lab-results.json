@@ -1,0 +1,476 @@
+{
+  "date": "24 Dec 2026",
+  "environment": "Windows x64, Node.js 24.24.0",
+  "lab": "https://github.com/Mantitup-Org/repro-bug-lab",
+  "revision": "9d9eb86aee3a507a21b291b1c0627a87fe8d5ca7",
+  "control": "478c3c1669d87d84a11da12b44bb473b4b2651a1",
+  "method": "Installed the lab main lockfile with peer dependencies. Ran each check on the good snapshot and applied the files changed by one planted commit at a time. Reused passing controls. Compared Chalk separately with the same release notes script. Commit IDs identify planted changes. Only entries with a bisect field were retraced with Repro 0.2.0 in this run.",
+  "cases": [
+    {
+      "commit": "179a33f6d6107af2b4156acaddf57463889b3db7",
+      "check": "drops accents from headings",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: drops accents from headings",
+      "reproduced": true,
+      "bisect": "Matched the planted commit"
+    },
+    {
+      "commit": "683103bc576d1b98cfbc2fe7a4f4d40d6bf1db6e",
+      "check": "numbers repeated headings",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: numbers repeated headings",
+      "reproduced": true
+    },
+    {
+      "commit": "bf438b6c2706f8233cb163ea692e7cd3884bb1e1",
+      "check": "ignores comments inside code blocks",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: ignores comments inside code blocks",
+      "reproduced": true
+    },
+    {
+      "commit": "8e58857b29d5b39bc1e0b732191189b89f1013e2",
+      "check": "rounds reading time up",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: rounds reading time up",
+      "reproduced": true
+    },
+    {
+      "commit": "2a6ec684576335d809207d4ab0d4915509ec1dd3",
+      "check": "uses the guide tag",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: uses the guide tag",
+      "reproduced": true
+    },
+    {
+      "commit": "30c7c7404106d3f4052761812e87eee604c8b6ba",
+      "check": "marks the matching part",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: marks the matching part",
+      "reproduced": true
+    },
+    {
+      "commit": "2b2a293248f8b545d433c4b29a3311c3441d979d",
+      "check": "counts a partly filled last page",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: counts a partly filled last page",
+      "reproduced": true
+    },
+    {
+      "commit": "1748359397d09d6bf6eff701adf329d8d3b22067",
+      "check": "marks gaps between page numbers",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: marks gaps between page numbers",
+      "reproduced": true
+    },
+    {
+      "commit": "1ca4d716ff32a50a4c001bdabc5f2c6d5891f7a1",
+      "check": "shows minutes and seconds",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: shows minutes and seconds",
+      "reproduced": true
+    },
+    {
+      "commit": "80fff559f0857c9bd00f9c15eea0b52eb9ca1c6f",
+      "check": "reads days for share links",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: reads days for share links",
+      "reproduced": true
+    },
+    {
+      "commit": "f24a4e9f1622ee7bc1548a9ab0209d522b6c7b90",
+      "check": "sorts 1.10 after 1.9",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: sorts 1.10 after 1.9",
+      "reproduced": true
+    },
+    {
+      "commit": "44c11e626e08375ff78b7085c60b6bc7c616d7f9",
+      "check": "takes the middle of an even list",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: takes the middle of an even list",
+      "reproduced": true
+    },
+    {
+      "commit": "c855ea87d67a1b140fe4e31eddda2e74ccebfe38",
+      "check": "keeps a page that was just read",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: keeps a page that was just read",
+      "reproduced": true
+    },
+    {
+      "commit": "8ad05b127193d45ece10c25cec9f292b909049c4",
+      "check": "never runs more than the limit at once",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: never runs more than the limit at once",
+      "reproduced": true
+    },
+    {
+      "commit": "f06f0989d64aba05d9382fe880efde2caf130922",
+      "check": "gives up with the last error",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: gives up with the last error",
+      "reproduced": true
+    },
+    {
+      "commit": "1edb4b294b1af2ef6c31f978fe938e56a8f19ec6",
+      "check": "shows a change as removed, then added",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: shows a change as removed, then added",
+      "reproduced": true
+    },
+    {
+      "commit": "69d515cf4ec7c061a8b110ad79d0977b562391e9",
+      "check": "keeps a zero in the query",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: keeps a zero in the query",
+      "reproduced": true
+    },
+    {
+      "commit": "27622570a042352979b6b1fd45f85e3d9ed05076",
+      "check": "knows mail links are external",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: knows mail links are external",
+      "reproduced": true
+    },
+    {
+      "commit": "4385e8b50d8a8e5a8b49e249efa7ade412506bb8",
+      "check": "has no page before the first",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: has no page before the first",
+      "reproduced": true
+    },
+    {
+      "commit": "9422e62f2a9c2d76b4ebb562a4c0cedaff918d12",
+      "check": "fills names in copy",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Failed assertion: fills names in copy",
+      "reproduced": true
+    },
+    {
+      "commit": "94e016c8526b0356d3c7dfe8941747cb6b97caad",
+      "check": "node scripts/search-index.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "TypeError: Cannot read properties of undefined (reading 'toLowerCase')",
+      "reproduced": true,
+      "bisect": "Matched the planted commit",
+      "reduction": {
+        "command": "repro reduce . --run \"node scripts/search-index.mjs\" --out ../search-reduced --jobs 2",
+        "input": "Lab main including archived reductions",
+        "trials": 408,
+        "sourceFiles": 3,
+        "sourceLines": 33,
+        "verification": "Repro replayed the crash twice with linked packages. After npm ci --ignore-scripts the reduced script threw the same TypeError in keywords twice more."
+      }
+    },
+    {
+      "commit": "10fcc3f0fe79c9b7ab7e875956e4b09d6c023ddb",
+      "check": "node scripts/check-links.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "BrokenLinkError: /docs/quick-start links to /docs/scan-options, which does not exist",
+      "reproduced": true
+    },
+    {
+      "commit": "fb78ddb341727e967631d24f7153a8644a0ccdbd",
+      "check": "node scripts/release-feed.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "RangeError: Invalid time value",
+      "reproduced": true
+    },
+    {
+      "commit": "add3b55a894bffe7877ae8975b9cdb4119d80e13",
+      "check": "node scripts/site-config.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "SyntaxError: Expected double-quoted property name in JSON at position 107 (line 4 column 43)",
+      "reproduced": true
+    },
+    {
+      "commit": "d9916dcfdaf261d1fbec8f97245af970c7c45faf",
+      "check": "node scripts/reading-times.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "RangeError: Invalid count value: -1",
+      "reproduced": true
+    },
+    {
+      "commit": "0e0e589594662aa10e8d935f8ae9d53be19e8e1b",
+      "check": "node scripts/share-links.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "URIError: URI malformed",
+      "reproduced": true
+    },
+    {
+      "commit": "e719b71acb3aa220c670674ec0d01c042afd0bf1",
+      "check": "node scripts/prerender-check.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "TypeError: Cannot read properties of undefined (reading 'path')",
+      "reproduced": true
+    },
+    {
+      "commit": "ea037246f51461f83470ff8800dfac0a548158ae",
+      "check": "node scripts/build-id.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "TypeError: Cannot mix BigInt and other types, use explicit conversions",
+      "reproduced": true
+    },
+    {
+      "commit": "4e58cfe12275fd090bbb37ed181b06171c6c8a27",
+      "check": "TS2322",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/data/examples.ts(15,5): error TS2322: Type 'string' is not assignable to type 'number'.",
+      "reproduced": true
+    },
+    {
+      "commit": "c1517db3d32da08aaeee8336e2cc9e92ee38d916",
+      "check": "TS2345",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/lib/content-routes.ts(12,25): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Collection'.",
+      "reproduced": true
+    },
+    {
+      "commit": "f4231144167863092090ff8887c305b862433236",
+      "check": "TS2339",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/content/content-nav.tsx(14,28): error TS2339: Property 'pages' does not exist on type 'ContentGroup'.",
+      "reproduced": true
+    },
+    {
+      "commit": "01de44b3b7a634157ebcae07c8aa863e985766c7",
+      "check": "TS2551",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/content/pager.tsx(23,27): error TS2551: Property 'titel' does not exist on type 'ContentItem'. Did you mean 'title'?",
+      "reproduced": true
+    },
+    {
+      "commit": "9d6d768cc2d360c9adebdbdb010777a91c06a023",
+      "check": "TS7053",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/home/tools.tsx(26,25): error TS7053: Element implicitly has an 'any' type because expression of type '\"bisect\" | \"dependencies\" | \"issue\" | \"mcp\"' can't be used to index type '{ bisect: () => Element; dependencies: () => Element; issue: () => Element; }'.",
+      "reproduced": true
+    },
+    {
+      "commit": "1f4743020e9e4ad3ab85905a0dda841d9276d346",
+      "check": "TS2322",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/data/tools.ts(33,5): error TS2322: Type '\"agent\"' is not assignable to type '\"bisect\" | \"dependencies\" | \"issue\" | \"mcp\"'.",
+      "reproduced": true
+    },
+    {
+      "commit": "669ca69284c088ff457503040ca62cadbb3ab485",
+      "check": "TS2531",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/layout/back-to-top.tsx(21,33): error TS2531: Object is possibly 'null'.",
+      "reproduced": true
+    },
+    {
+      "commit": "884d0cdcfb2e010cd01705e78b6371636837f9c9",
+      "check": "TS2322",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/app/sitemap.ts(15,3): error TS2322: Type '{ url: URL; }[]' is not assignable to type 'SitemapFile'.",
+      "reproduced": true
+    },
+    {
+      "commit": "720d75eb2098c2d44c2f1a0bf308cd6a345f5b94",
+      "check": "TS2353",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/app/robots.ts(10,14): error TS2353: Object literal may only specify known properties, and 'userAgents' does not exist in type '(RobotsRuleBase & { userAgent?: string | string[] | undefined; }) | (RobotsRuleBase & { userAgent: string | string[]; })[]'.",
+      "reproduced": true
+    },
+    {
+      "commit": "4436cdec897aff56c2d7f25900df25f7cdb9e11d",
+      "check": "TS2554",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/ui/command.tsx(18,32): error TS2554: Expected 0 arguments, but got 1.",
+      "reproduced": true
+    },
+    {
+      "commit": "fc45ab04a4df735b8cc39be403b54530de32b1b1",
+      "check": "TS18048",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/content/content-page.tsx(32,67): error TS18048: 'item' is possibly 'undefined'.",
+      "reproduced": true
+    },
+    {
+      "commit": "4d51bf10b0c95c4a374d00d519e332d0eca09b36",
+      "check": "TS2345",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/ui/rich-text.tsx(16,32): error TS2345: Argument of type '(part: string, index: string) => Element' is not assignable to parameter of type '(value: string, index: number, array: string[]) => Element'.",
+      "reproduced": true
+    },
+    {
+      "commit": "fabe2025d365375c4db74dedd0ca67b6e976b19a",
+      "check": "TS2724",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/install/install-methods.tsx(1,10): error TS2724: '\"@/data/install\"' has no exported member named 'installMethod'. Did you mean 'installMethods'?",
+      "reproduced": true
+    },
+    {
+      "commit": "f1c940f1e22bfa4c4c2478d0ad3d73a2ae5aba9c",
+      "check": "TS2349",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/ui/badge.tsx(24,9): error TS2349: This expression is not callable.",
+      "reproduced": true
+    },
+    {
+      "commit": "bfa71aa367d33f46a64ca024c0f2bc36618c8afb",
+      "check": "TS2540",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/lib/motion.ts(6,8): error TS2540: Cannot assign to '0' because it is a read-only property.",
+      "reproduced": true
+    },
+    {
+      "commit": "7eb6fbd493f866b2c7330a08d4f5c736900394de",
+      "check": "TS2367",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/layout/nav-link.tsx(11,32): error TS2367: This comparison appears to be unintentional because the types 'string' and 'number' have no overlap.",
+      "reproduced": true
+    },
+    {
+      "commit": "3d72109f118d33cb4f51fbe5099822dd59da0aee",
+      "check": "TS2741",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/lib/collections.ts(11,14): error TS2741: Property 'basePath' is missing in type '{ groups: ContentGroup[]; load: (slug: string) => Promise<any>; }' but required in type 'Collection'.",
+      "reproduced": true
+    },
+    {
+      "commit": "f93f307803c9e065abdc2e64b38086d2c9a8b917",
+      "check": "TS2307",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/home/safety.tsx(8,27): error TS2307: Cannot find module '@/components/illustrations/safety-art' or its corresponding type declarations.",
+      "reproduced": true
+    },
+    {
+      "commit": "bc772ecde58e5df4475748ef4edcfb23b1c72a96",
+      "check": "TS7031",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/layout/hide-on-page.tsx(7,30): error TS7031: Binding element 'href' implicitly has an 'any' type.",
+      "reproduced": true
+    },
+    {
+      "commit": "0f0cdaded80dcf3a05dd24dedf98a50cb56fe886",
+      "check": "TS2304",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/components/ui/card.tsx(29,54): error TS2304: Cannot find name 'count'.",
+      "reproduced": true
+    },
+    {
+      "commit": "5c9141e794ac4279436cf87602d8dacf79e09518",
+      "check": "TS2353",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/config/docs.ts(14,9): error TS2353: Object literal may only specify known properties, and 'description' does not exist in type 'ContentItem'.",
+      "reproduced": true
+    },
+    {
+      "commit": "1bb5542112cd86e9d89cd67953e1e5b0b65e460a",
+      "check": "TS2353",
+      "controlExit": 0,
+      "changedExit": 2,
+      "observed": "src/data/terminal.ts(8,21): error TS2353: Object literal may only specify known properties, and 'text' does not exist in type 'TerminalLine'.",
+      "reproduced": true
+    },
+    {
+      "commit": "2f18a39bc86d8bfc7aa837090dd245f7f8115dde",
+      "check": "node scripts/navigation-tree.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "RangeError: Maximum call stack size exceeded",
+      "reproduced": true,
+      "bisect": "Inconclusive. Two checks disagreed."
+    },
+    {
+      "commit": "06f652372e16d970aa36c9bf060c44c1e9609ba4",
+      "check": "npx next build --webpack",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Next.js could not resolve @solar-icons/react/line-duotone-icons.",
+      "reproduced": true
+    },
+    {
+      "commit": "a661a7e5aaacee6ef1f7b8ff7150baf02b15e3a5",
+      "check": "npx next build --webpack",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Next.js rejected useEffect in the copy button after the client directive was removed.",
+      "reproduced": true
+    },
+    {
+      "commit": "401604c4d7b0feef14f314c33bde095ab043ba92",
+      "check": "npx vite build --config embed/search/vite.config.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Vite reported a missing formatCount export in embed/search/format.js.",
+      "reproduced": true
+    },
+    {
+      "commit": "0a5aac14a64b2734062577ec62377191372c86e9",
+      "check": "npx vite build --config embed/badge/vite.config.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Vite could not resolve ./theme.js in embed/badge/main.js.",
+      "reproduced": true
+    },
+    {
+      "commit": "4edace9d74e1fea299e3874c6915c9ba33c0e373",
+      "check": "npx vite build --config embed/sitemap/vite.config.mjs",
+      "controlExit": 0,
+      "changedExit": 1,
+      "observed": "Vite's JSON plugin failed on the sitemap with a trailing comma.",
+      "reproduced": true
+    },
+    {
+      "commit": "0f6b3103155eb7420359e440bb1f893b67b46e50",
+      "check": "node scripts/release-notes.cjs",
+      "dependencies": "Repro 0.2.0 verified the rollback twice.",
+      "observed": "Chalk 4.1.2 printed the notes. Chalk 5.6.2 threw TypeError: chalk.green is not a function.",
+      "reproduced": true
+    }
+  ]
+}
