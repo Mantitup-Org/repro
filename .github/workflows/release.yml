@@ -5,6 +5,10 @@
 # v0.1.0. Running the workflow by hand builds everything and does a dry run,
 # unless "publish" is ticked.
 #
+# If GitHub has no Mac free for the tag's run, publish the programs from an
+# earlier run of the same commit, such as the practice run:
+#   gh workflow run release.yml --ref main -f publish=true -f programs_from=<run id>
+#
 # Needs an NPM_TOKEN secret: an npm automation token that may publish the
 # @mantitup packages.
 
@@ -19,6 +23,10 @@ on:
         description: Publish to npm (otherwise a dry run)
         type: boolean
         default: false
+      programs_from:
+        description: Build nothing, and use the programs of this earlier run (its id)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -41,6 +49,7 @@ jobs:
   build:
     name: build ${{ matrix.name }}
     needs: plan
+    if: ${{ !inputs.programs_from }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -68,9 +77,13 @@ jobs:
 
   publish:
     needs: [plan, build]
+    # A skipped build is fine only when the programs come from an earlier run.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || (inputs.programs_from && needs.build.result == 'skipped')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # To download programs from an earlier run.
+      actions: read
       # For npm provenance.
       id-token: write
     steps:
@@ -81,11 +94,26 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
+      - name: Check the earlier run
+        if: inputs.programs_from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.programs_from }}
+          TAG: v${{ needs.plan.outputs.version }}
+        run: |
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '[.path, .conclusion, .head_sha] | join(" ")')"
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+          echo "Earlier run: $run"
+          echo "$TAG: $commit"
+          test "$run" = ".github/workflows/release.yml success $commit"
+
       - uses: actions/download-artifact@v4
         with:
           pattern: programs-*
           path: artifacts
           merge-multiple: true
+          run-id: ${{ inputs.programs_from || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Stage the packages
         run: node npm/scripts/stage.mjs --artifacts artifacts --out npm/dist
