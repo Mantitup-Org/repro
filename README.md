@@ -374,7 +374,7 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: every 
 
 ### Build from source
 
-You need **Rust 1.85 or later** with Cargo. Repro uses no third-party Rust crates.
+You need **Rust 1.89 or later** with Cargo. Repro uses no third-party Rust crates.
 
 ```sh
 git clone https://github.com/Mantitup-Org/repro.git
