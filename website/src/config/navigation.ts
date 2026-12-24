@@ -6,8 +6,8 @@ import { site } from "./site";
 export const headerLinks: (NavLink & { icon: typeof Book2Icon })[] = [
   { title: "Docs", href: "/docs", icon: Book2Icon },
   { title: "Guides", href: "/guides", icon: CompassIcon },
-  { title: "Case study", href: "/case-study", icon: BugIcon },
   { title: "Install", href: "/install", icon: DownloadMinimalisticIcon },
+  { title: "Case study", href: "/case-study", icon: BugIcon },
   { title: "Pricing", href: "/pricing", icon: TagPriceIcon },
 ];
 
