@@ -13,11 +13,17 @@ function PlanCard({ plan }: { plan: Plan }) {
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-panel dark:bg-linear-to-b dark:from-surface dark:to-panel dark:to-50%">
       <div className="relative px-5 py-6 sm:px-7 lg:px-9 short:py-4">
-        <h2 className="text-headline-mobile">{plan.name}</h2>
-        {/* Free has no price to show. The empty line keeps the two cards level when they are side by side. */}
-        <p className={"mt-3 flex h-12 items-center sm:h-14 short:mt-2 short:h-12" + (pro ? "" : " max-md:hidden")}>
-          {pro && <span className="font-display text-[clamp(21px,6.5vw,32px)] font-semibold tracking-tight md:text-[clamp(25px,3.25vw,34px)]">{plan.status}</span>}
-        </p>
+        {pro ? (
+          <>
+            <h2 className="text-headline-mobile">{plan.name}</h2>
+            <p className="mt-3 flex h-12 items-center sm:h-14 short:mt-2 short:h-12">
+              <span className="font-display text-[clamp(21px,6.5vw,32px)] font-semibold tracking-tight md:text-[clamp(25px,3.25vw,34px)]">{plan.status}</span>
+            </p>
+          </>
+        ) : (
+          // Free has no price, so beside Pro its name fills both lines: 33.8px for the name, the rest for the price.
+          <h2 className="flex items-center text-headline-mobile md:h-[calc(33.8px+4.25rem)] md:text-[72px] md:tracking-[-0.035em] short:h-[calc(33.8px+3.5rem)] short:text-[64px]">{plan.name}</h2>
+        )}
         <PlanSketch plan={plan.id} />
       </div>
       <div aria-hidden className="relative mx-5 border-t border-dashed border-border-strong sm:mx-7 lg:mx-9">
