@@ -70,7 +70,15 @@ export function Comparison({ compare, groups }: { compare: CompareCopy; groups: 
                   >
                     <th scope="row" className="py-3 pr-2 font-normal text-ink-soft">{row.name}</th>
                     <td><Mark on={row.free} compare={compare} /></td>
-                    <td><Mark on={row.pro} compare={compare} /></td>
+                    <td className="text-center">
+                      {row.soon ? (
+                        <Badge tone="accent" className="max-sm:h-auto max-sm:whitespace-normal max-sm:rounded-lg max-sm:px-1.5 max-sm:py-1 max-sm:leading-tight">
+                          {compare.soon}
+                        </Badge>
+                      ) : (
+                        <Mark on={row.pro} compare={compare} />
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

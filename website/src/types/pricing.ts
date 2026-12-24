@@ -36,7 +36,8 @@ export interface CompareCopy {
 
 export interface FeatureGroup {
   title: string;
-  /** Pro-only rows that are not built yet. */
+  /** None of the rows are built yet. */
   soon?: boolean;
-  rows: { name: string; free: boolean; pro: boolean }[];
+  /** `soon`: planned for Pro, but not built yet. */
+  rows: { name: string; free: boolean; pro: boolean; soon?: boolean }[];
 }
