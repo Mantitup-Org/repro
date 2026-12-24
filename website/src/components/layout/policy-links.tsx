@@ -2,7 +2,7 @@
 export const policyLinks = [
   { href: "/privacy", title: "Privacy policy" },
   { href: "/terms", title: "Terms and conditions" },
-  { href: "/payments", title: "Payments and refunds" },
+  { href: "/payment-policy", title: "Payments and refunds" },
 ] as const;
 
 export function PolicyLinks() {

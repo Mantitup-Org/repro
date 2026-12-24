@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { GitHubIcon } from "@/components/ui/github-icon";
 import { HeaderFrame } from "./header-frame";
 import { HideOnPage } from "./hide-on-page";
+import { DashboardLink } from "./plan";
 import { Logo } from "./logo";
 import { NavLink } from "./nav-link";
 import { ThemeToggle } from "./theme-toggle";
@@ -25,6 +26,7 @@ const barClasses = [
  * The page it leads to does not show it at all.
  */
 const startSlotClasses = [
+  "[header:has([data-dashboard-link])_&]:hidden",
   // The padding leaves room for the focus ring; the negative margins cancel it out.
   "-my-1 -mr-1 overflow-hidden py-1 pr-1 transition-[max-width,opacity,translate,visibility,margin,padding] duration-300 ease-out motion-reduce:transition-none",
   "max-w-40 opacity-100",
@@ -68,6 +70,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center">
+          <DashboardLink />
           <ThemeToggle />
           <div className="hidden items-center md:flex">
             <span aria-hidden className="mx-1.5 h-5 w-px bg-border-strong" />

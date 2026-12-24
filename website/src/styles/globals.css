@@ -423,6 +423,20 @@
     opacity: 0;
   }
 }
+/* The checkout reminder slides up from the corner. */
+@utility animate-notice {
+  animation: page-fade 220ms ease-out both;
+  @media (prefers-reduced-motion: no-preference) {
+    animation:
+      page-fade 220ms ease-out both,
+      notice-rise 420ms cubic-bezier(0.165, 0.84, 0.44, 1) both;
+  }
+}
+@keyframes notice-rise {
+  from {
+    transform: translateY(24px);
+  }
+}
 @keyframes page-rise {
   from {
     transform: translateY(10px);

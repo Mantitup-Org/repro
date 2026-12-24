@@ -8,6 +8,7 @@ import { fill } from "@/lib/format";
 import { FooterSketches } from "@/components/illustrations/background";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
+import { ProTag } from "./plan";
 import { PolicyLinks } from "./policy-links";
 import { BackToTop } from "./back-to-top";
 
@@ -70,6 +71,7 @@ export function SiteFooter() {
         >
           {footer.wordmark}<span className="text-accent">.</span>
           <FooterSketches />
+          <ProTag large />
         </p>
 
         <div className="flex flex-col gap-4 border-t border-border py-6 text-body-sm text-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">

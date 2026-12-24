@@ -1,12 +1,14 @@
 import { ArrowDownIcon, CheckIcon } from "@solar-icons/react/linear";
 
 import { PlanSketch } from "@/components/illustrations/pricing";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { usePro } from "@/components/layout/plan";
+import { Button, buttonClasses, ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import type { Plan } from "@/types/pricing";
 import { compareId } from "./comparison";
 
 function PlanCard({ plan }: { plan: Plan }) {
+  const subscribed = usePro();
   const pro = plan.id === "pro";
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-panel dark:bg-linear-to-b dark:from-surface dark:to-panel dark:to-50%">
@@ -40,9 +42,17 @@ function PlanCard({ plan }: { plan: Plan }) {
         </ul>
         <div data-hero-cta={pro ? undefined : ""}>
           {pro ? (
-            <Button type="button" disabled variant="secondary" className="w-full cursor-not-allowed text-muted disabled:border-border-strong">
-              {plan.status}
-            </Button>
+            subscribed ? (
+              <a href="/app" className={buttonClasses("primary", "md", "w-full")}>Open dashboard</a>
+            ) : !plan.open ? (
+              <Button type="button" disabled variant="secondary" className="w-full cursor-not-allowed text-muted disabled:border-border-strong">
+                {plan.status}
+              </Button>
+            ) : (
+              <form method="post" action="/api/upgrade">
+                <button className={buttonClasses("primary", "md", "w-full")}>Get Pro</button>
+              </form>
+            )
           ) : (
             <ButtonLink href={plan.cta.href} className="w-full">{plan.cta.label}</ButtonLink>
           )}
@@ -60,7 +70,10 @@ export function Plans({ plans, compareLabel }: { plans: Plan[]; compareLabel: st
           <PlanCard key={plan.id} plan={plan} />
         ))}
       </div>
-      <div className="mt-5 text-center">
+      <form method="post" action="/api/upgrade?for=teams" className="mt-6 text-center text-body-sm text-muted">
+        Invited to a team? <button className="text-label text-ink underline decoration-accent underline-offset-4">Open invitations</button>
+      </form>
+      <div className="mt-2 text-center">
         <a
           href={`#${compareId}`}
           className="group inline-flex min-h-11 items-center gap-2 text-label text-ink-soft transition-colors hover:text-accent-ink"
