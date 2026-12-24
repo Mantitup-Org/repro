@@ -143,38 +143,100 @@
   --container-reading: 720px;
 }
 
-/*
- * The dark theme replaces the same tokens, so components need no dark
- * variants. The accent and the terminal stay as they are.
- */
+/* Keep these tokens in sync across the public site and Repro Pro. */
 :root.dark {
   color-scheme: dark;
-  /* A soft charcoal, not black: easier on the eyes and panels still stand out. */
-  --color-panel: #26262c;
-  --color-canvas: #1c1c21;
-  --color-surface: #2d2d34;
-  --color-surface-strong: #36363e;
-  --color-border: #3a3a42;
-  --color-border-strong: #4b4b55;
-  --color-ink: #f2f2f4;
-  --color-ink-soft: #d7d7dc;
-  --color-muted: #a9a9b2;
-  --color-subtle: #95959f;
+  --color-canvas: #101114;
+  --color-panel: #1a1c21;
+  --color-surface: #22252b;
+  --color-surface-strong: #2c3038;
+  --color-border: #343840;
+  --color-border-strong: #535966;
+  --color-ink: #f7f6f2;
+  --color-ink-soft: #dbdde2;
+  --color-muted: #b4b8c2;
+  --color-subtle: #9da3b0;
 
-  --color-accent-hover: #ffb52e;
-  --color-accent-soft: #352a17;
-  --color-accent-line: #6b5020;
-  --color-accent-ink: #f7b84b;
+  --color-accent: #ffb126;
+  --color-accent-hover: #ffc352;
+  --color-accent-soft: #362913;
+  --color-accent-line: #805b21;
+  --color-accent-ink: #ffc464;
+  --color-warning-soft: #352317;
+  --color-warning-line: #854e27;
+  --color-warning-ink: #ffb372;
+  --color-success: #74dba8;
+  --color-danger: #ff9388;
 
-  --color-warning-soft: #36261a;
-  --color-warning-line: #6d4424;
-  --color-warning-ink: #f5a05c;
-  --color-success: #5fcf95;
-  --color-danger: #ff7b6c;
+  --color-terminal: #090b0e;
+  --color-terminal-line: #30343d;
+  --color-terminal-text: #e4e7ed;
+  --color-terminal-muted: #a0a7b5;
+  --color-terminal-ok: #81ddb0;
+  --color-terminal-error: #ff9589;
 
-  /* The terminal stays a shade darker than the page, as it is in light mode. */
-  --color-terminal: #16161a;
-  --color-terminal-line: #303037;
+  background-color: var(--color-canvas);
+  scrollbar-color: var(--color-border-strong) var(--color-canvas);
+}
+
+/* Illustrations need softer lines than text, especially around gold shapes. */
+@layer base {
+  :root.dark [data-sketch] {
+    --color-ink-soft: #838996;
+    --color-muted: #777e8a;
+    --color-subtle: #6d7481;
+    --color-panel: #282c34;
+    --color-surface: #343944;
+    --color-surface-strong: #414752;
+    color: var(--color-ink-soft);
+  }
+
+  :root.dark [data-sketch] .fill-accent {
+    stroke: #925f19;
+  }
+
+  /* Cap inherited icon brightness. Explicit status colors still take precedence. */
+  :root.dark svg.solar {
+    color: oklch(from currentColor min(l, 0.7) c h);
+  }
+}
+
+/* Keep the dot pattern in the margins, clear of the hero copy. */
+@layer base {
+  :root.dark body:has([data-hero]) {
+    background-image: radial-gradient(ellipse 68% 100% at 50% 0%, #ffb1260d, transparent 85%);
+    background-size: 100% 38rem;
+    background-repeat: no-repeat;
+  }
+
+  :root.dark [data-hero] {
+    position: relative;
+    isolation: isolate;
+  }
+
+  :root.dark [data-hero]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background: radial-gradient(circle, #c8ccd526 0.9px, transparent 1px) center / 20px 20px;
+    mask-image: radial-gradient(ellipse 34% 50% at 9% 44%, black, transparent),
+      radial-gradient(ellipse 34% 50% at 91% 44%, black, transparent);
+  }
+
+  @media (width < 64rem) {
+    :root.dark [data-hero]::before {
+      height: 12rem;
+      mask-image: radial-gradient(ellipse 40% 70% at 0 15%, black, transparent),
+        radial-gradient(ellipse 40% 70% at 100% 15%, black, transparent);
+    }
+  }
+
+  :root.dark ::selection {
+    background: #6b491b;
+    color: var(--color-ink);
+  }
 }
 
 :root {

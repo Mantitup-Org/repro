@@ -18,7 +18,7 @@ const linkClasses =
  */
 const barClasses = [
   "relative mx-auto flex h-14 w-full items-center gap-6 rounded-full border pl-5 pr-2.5 sm:pl-8 sm:pr-3 md:grid md:h-16 md:grid-cols-[1fr_auto_1fr] md:px-3",
-  "max-w-[56rem] border-panel/80 bg-panel/75 backdrop-blur-xl backdrop-saturate-150 dark:border-border/80",
+  "max-w-[56rem] border-panel/80 bg-panel/75 backdrop-blur-xl backdrop-saturate-150 dark:border-border-strong/70 dark:bg-panel/90",
   "group-data-top:max-w-page group-data-top:border-transparent group-data-top:bg-transparent group-data-top:backdrop-blur-none",
   "transition-[max-width,background-color,border-color,backdrop-filter] duration-300 ease-out motion-reduce:transition-none",
 ].join(" ");
@@ -47,7 +47,7 @@ export function SiteHeader() {
         </div>
         <nav aria-label={header.mainNavLabel} className="hidden items-center md:flex">
           {headerLinks.map((link) => (
-            <NavLink key={link.href} href={link.href} outside={link.outside} className={linkClasses} activeClassName="text-ink">
+            <NavLink key={link.href} href={link.href} outside={link.outside} className={linkClasses} activeClassName="text-ink dark:text-accent-ink">
               {link.title}
             </NavLink>
           ))}
@@ -101,7 +101,7 @@ function MobileMenu() {
                 href={link.href}
                 outside={link.outside}
                 className="block py-3 text-label-lg text-ink-soft"
-                activeClassName="text-ink"
+                activeClassName="text-ink dark:text-accent-ink"
               >
                 {link.title}
               </NavLink>

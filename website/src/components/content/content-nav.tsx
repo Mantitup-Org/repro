@@ -31,8 +31,8 @@ export function ContentNav({ basePath, groups }: { basePath: string; groups: Con
                     className={cn(
                       "block rounded-md px-3 py-1.5 text-label transition-colors",
                       active
-                        ? "bg-panel text-ink ring-1 ring-inset ring-border"
-                        : "font-normal text-muted hover:text-ink",
+                        ? "bg-panel text-ink ring-1 ring-inset ring-border dark:bg-accent-soft dark:text-accent-ink dark:ring-accent-line"
+                        : "font-normal text-muted hover:text-ink dark:hover:bg-panel",
                     )}
                   >
                     {item.title}

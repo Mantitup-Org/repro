@@ -14,7 +14,7 @@ const linkClasses = "text-body text-muted transition-colors hover:text-ink";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-8 overflow-hidden">
+    <footer className="mt-8 overflow-hidden dark:bg-linear-to-b dark:from-transparent dark:to-terminal">
       <Container>
         <div className="grid gap-14 border-t border-border pt-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
           <div className="max-w-md">

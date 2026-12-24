@@ -33,6 +33,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       title={label}
       className={cn(
         "flex size-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink",
+        "dark:bg-surface dark:text-accent-ink dark:hover:bg-surface-strong",
         className,
       )}
     >

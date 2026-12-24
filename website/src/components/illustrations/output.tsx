@@ -1,7 +1,7 @@
 /** The two names in the gallery example that TypeScript can't match. */
 export function ImportMismatch() {
   return (
-    <svg viewBox="0 0 320 128" fill="none" stroke="currentColor" strokeWidth="2"
+    <svg data-sketch viewBox="0 0 320 128" fill="none" stroke="currentColor" strokeWidth="2"
       strokeLinecap="round" strokeLinejoin="round" className="mx-auto w-full max-w-[300px] text-ink-soft" aria-hidden>
       {[-1, 1].map((side) => (
         <g key={side} transform={`translate(${160 + side * 101} 61) rotate(${side * 7})`}>

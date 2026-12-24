@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon, CopyIcon } from "@solar-icons/react/linear";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { copyLabels } from "@/data/ui";
@@ -10,6 +10,29 @@ const tones = {
   light: "text-muted hover:bg-surface-strong hover:text-ink",
   dark: "text-terminal-muted hover:bg-terminal-line hover:text-white",
 };
+
+export function useClipboard(text: string) {
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  async function copy() {
+    let success = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      success = true;
+    } catch {
+      // A blocked clipboard still allows manual copying.
+    }
+    clearTimeout(timer.current);
+    setStatus(success ? "copied" : "failed");
+    timer.current = setTimeout(() => setStatus("idle"), success ? 1600 : 3500);
+    return success;
+  }
+
+  return { status, copy };
+}
 
 /** Copies `text` to the clipboard and confirms it for a moment. */
 export function CopyButton({
@@ -21,22 +44,8 @@ export function CopyButton({
   tone?: keyof typeof tones;
   className?: string;
 }) {
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1600);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {
-      // The clipboard can be blocked. Selecting the text still works.
-    }
-  }
+  const { status, copy } = useClipboard(text);
+  const copied = status === "copied";
 
   return (
     <button

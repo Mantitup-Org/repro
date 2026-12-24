@@ -2,6 +2,7 @@
 export function SafetyArt() {
   return (
     <svg
+      data-sketch
       viewBox="0 0 500 350"
       fill="none"
       stroke="currentColor"

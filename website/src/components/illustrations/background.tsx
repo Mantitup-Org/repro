@@ -1,5 +1,6 @@
 /** Decorative line drawings. Positions stay stable across renders and theme changes. */
 const drawing = {
+  "data-sketch": true,
   fill: "none",
   stroke: "currentColor",
   strokeWidth: 2,
@@ -160,7 +161,7 @@ export function HeroSketches() {
 
       <Spark className="absolute top-10 left-[38%] w-3 sm:top-16 sm:left-[35%] sm:w-4 lg:top-24 lg:left-[33%] lg:w-5" />
       <Spark className="absolute right-[8%] bottom-4 w-4 sm:top-[46%] sm:bottom-auto sm:hidden xl:block xl:w-6" />
-      <Spark className="absolute bottom-6 left-[11%] w-2.5 sm:bottom-[16%] sm:left-[23%] sm:w-4 lg:left-[29%]" />
+        <Spark className="absolute bottom-6 left-[11%] w-2.5 sm:bottom-[16%] sm:left-[23%] sm:w-4 lg:left-[calc(50%+12rem)]" />
       <svg {...drawing} viewBox="0 0 80 48" className="absolute top-[42%] left-[7%] hidden w-[64px] rotate-[-14deg] text-muted xl:block">
         <path d="M18 10 4 24l14 13m41-27 15 14-15 13M46 3 31 45" strokeWidth="2.8" />
       </svg>

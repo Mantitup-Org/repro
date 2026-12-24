@@ -164,7 +164,7 @@ export function OutputPreview() {
 
               <div
                 id="output-viewer"
-                className={cn("min-w-0 overflow-hidden rounded-lg bg-panel md:block", showFiles && "hidden")}
+                className={cn("min-w-0 overflow-hidden rounded-lg bg-panel md:block dark:ring-1 dark:ring-border", showFiles && "hidden")}
               >
                 <div className="flex h-12 items-center justify-between gap-2 border-b border-border px-4">
                   <p className="flex min-w-0 items-center gap-1.5 truncate font-mono text-code text-muted">
@@ -190,7 +190,7 @@ export function OutputPreview() {
                   tabIndex={0}
                   role="region"
                   aria-label={file.path}
-                  className="relative h-[330px] overflow-y-auto py-4 [scrollbar-width:thin] md:h-[370px]"
+                  className="relative h-[330px] overflow-y-auto py-4 [scrollbar-width:thin] md:h-[370px] dark:bg-terminal"
                 >
                   <FileLines file={file} highlight={highlight} />
                   {file.path.endsWith(".ts") && (

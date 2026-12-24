@@ -1,4 +1,5 @@
 const drawing = {
+  "data-sketch": true,
   fill: "none",
   stroke: "currentColor",
   strokeWidth: 2,
