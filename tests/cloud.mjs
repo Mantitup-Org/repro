@@ -20,6 +20,11 @@ const server = createServer(async (req, res) => {
   };
   if (auth === "Bearer unavailable") res.statusCode = 503;
   else if (req.url === "/api/d/revoke" && auth === "Bearer old") res.statusCode = 401;
+  const only = req.url === "/api/d/share" && JSON.parse(body).only?.[0];
+  if (only === "nobody") {
+    res.statusCode = 422;
+    replies[req.url] = { error: "unknown_users", users: ["nobody"] };
+  } else if (only === "offline") res.statusCode = 503;
   res.end(JSON.stringify(replies[req.url] ?? {}));
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -46,8 +51,13 @@ try {
   assert.deepEqual(upload.files.map(f => f.path), ["README.md", "src/main.ts"]);
   assert.deepEqual(upload.only, ["reviewer"]);
   assert.equal(upload.expires, "1d");
+  await assert.rejects(run("share", folder, "--yes", "--only", "nobody"), err => /no personal account named @nobody/.test(err.stderr));
+  await assert.rejects(run("share", folder, "--yes", "--only", "offline"), err => /Try again in a minute/.test(err.stderr));
+  const cloud = await run("cloud");
+  assert.match(cloud.stderr, /repro share <folder>/);
+  requests.length = 0;
   await run("logout");
-  assert.deepEqual(requests.slice(2), [
+  assert.deepEqual(requests, [
     ["/api/d/revoke", "Bearer old", {}],
     ["/api/d/refresh", undefined, { refresh: "dummy" }],
     ["/api/d/revoke", "Bearer fresh", {}],
