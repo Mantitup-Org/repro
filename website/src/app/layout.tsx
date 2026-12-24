@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
 import { site } from "@/config/site";
 import { skipLink } from "@/data/layout";
 import { SiteSketches } from "@/components/illustrations/background";
-import { Prerender } from "@/components/layout/prerender";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { ThemeScript } from "@/components/layout/theme-script";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
+import { PricingPreload } from "@/components/pricing/pricing-preload";
 import { manrope, poppins } from "@/lib/fonts";
 import "@/styles/globals.css";
 
@@ -51,7 +51,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           {skipLink}
         </a>
-        <Prerender />
+        <PricingPreload />
         <SmoothScroll />
         <MotionProvider>
           <SiteHeader />

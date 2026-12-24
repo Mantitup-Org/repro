@@ -27,7 +27,6 @@ export const metadata: Metadata = {
 export default function CaseStudyPage() {
   return (
     <>
-      <LongPageSketches />
       <Container className="pt-10 text-center sm:pt-14 lg:pt-16">
         <Eyebrow>{caseStudyPage.eyebrow}</Eyebrow>
         <h1 className="mx-auto mt-6 max-w-[15em] text-balance text-[clamp(32px,5.4vw,56px)] leading-[1.09] tracking-[-0.035em]">
@@ -50,6 +49,7 @@ export default function CaseStudyPage() {
       <Agents />
       <PaperPreview />
       <Closing />
+      <LongPageSketches />
     </>
   );
 }

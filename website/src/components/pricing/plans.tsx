@@ -1,0 +1,74 @@
+import { ArrowDownIcon, CheckIcon } from "@solar-icons/react/linear";
+
+import { PlanSketch } from "@/components/illustrations/pricing";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Container } from "@/components/ui/container";
+import type { Plan } from "@/types/pricing";
+import { compareId } from "./comparison";
+
+function PlanCard({ plan }: { plan: Plan }) {
+  const pro = plan.id === "pro";
+  return (
+    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-panel dark:bg-linear-to-b dark:from-surface dark:to-panel dark:to-50%">
+      <div className="relative px-5 py-6 sm:px-7 lg:px-9 short:py-4">
+        <h2 className="text-headline-mobile">{plan.name}</h2>
+        <p className="mt-3 flex h-12 items-center gap-2 sm:h-14 short:mt-2 short:h-12">
+          {pro ? (
+            <span className="font-display text-[clamp(21px,6.5vw,32px)] font-semibold tracking-tight md:text-[clamp(25px,3.25vw,34px)]">{plan.status}</span>
+          ) : (
+            <span className="flex items-baseline gap-2">
+              <span className="font-display text-display tracking-tight sm:text-[52px] short:text-display">{plan.price}</span>
+              <span className="text-body-sm text-muted">{plan.per}</span>
+            </span>
+          )}
+        </p>
+        <PlanSketch plan={plan.id} />
+      </div>
+      <div aria-hidden className="relative mx-5 border-t border-dashed border-border-strong sm:mx-7 lg:mx-9">
+        <span className="absolute -left-5 top-0 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-border bg-canvas sm:-left-7 lg:-left-9" />
+        <span className="absolute -right-5 top-0 size-5 translate-x-1/2 -translate-y-1/2 rounded-full border border-border bg-canvas sm:-right-7 lg:-right-9" />
+      </div>
+      <div className="flex flex-1 flex-col px-5 py-6 sm:px-7 lg:px-9 short:py-5">
+        <p className="text-label-lg">{plan.summary}</p>
+        <ul className="mb-6 mt-4 flex-1 space-y-3 text-body-sm text-ink-soft lg:text-body short:mb-5 short:mt-3 short:space-y-2">
+          {plan.highlights.map((item) => (
+            <li key={item} className="flex gap-2.5">
+              <CheckIcon size={17} className="mt-0.5 flex-none rounded-full bg-accent p-0.5 text-on-accent lg:mt-1" aria-hidden />
+              {item}
+            </li>
+          ))}
+        </ul>
+        <div data-hero-cta={pro ? undefined : ""}>
+          {pro ? (
+            <Button type="button" disabled variant="secondary" className="w-full cursor-not-allowed text-muted disabled:border-border-strong">
+              {plan.status}
+            </Button>
+          ) : (
+            <ButtonLink href={plan.cta.href} className="w-full">{plan.cta.label}</ButtonLink>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function Plans({ plans, compareLabel }: { plans: Plan[]; compareLabel: string }) {
+  return (
+    <Container>
+      <div className="mx-auto grid max-w-[480px] gap-5 md:max-w-[960px] md:grid-cols-2 lg:gap-6">
+        {plans.map((plan) => (
+          <PlanCard key={plan.id} plan={plan} />
+        ))}
+      </div>
+      <div className="mt-5 text-center">
+        <a
+          href={`#${compareId}`}
+          className="group inline-flex min-h-11 items-center gap-2 text-label text-ink-soft transition-colors hover:text-accent-ink"
+        >
+          {compareLabel}
+          <ArrowDownIcon size={16} aria-hidden className="transition-transform motion-safe:group-hover:translate-y-0.5" />
+        </a>
+      </div>
+    </Container>
+  );
+}

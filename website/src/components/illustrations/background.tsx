@@ -1,3 +1,5 @@
+import { cn } from "@/lib/cn";
+
 /** Decorative line drawings. Positions stay stable across renders and theme changes. */
 const drawing = {
   "data-sketch": true,
@@ -222,13 +224,16 @@ export function SiteSketches() {
 /** Enough groups for the case study page; the outer box clips the rest. */
 const longPageGroups = Array.from({ length: 8 }, (_, index) => index);
 
-/** Margin drawings that move with the content, repeated all the way down a long page. */
-export function LongPageSketches() {
+/**
+ * Margin drawings that move with the content, repeated all the way down a long page. A class such as `top-80` starts them lower.
+ * Put it last on the page: Next.js scrolls to the first element of a page it opens.
+ */
+export function LongPageSketches({ className }: { className?: string }) {
   return (
     <div
       aria-hidden
       data-long-page
-      className="pointer-events-none absolute inset-0 -z-10 mx-auto hidden max-w-[1740px] overflow-clip text-muted opacity-45 select-none xl:block"
+      className={cn("pointer-events-none absolute inset-x-0 bottom-0 -z-10 mx-auto hidden max-w-[1740px] overflow-clip text-muted opacity-45 select-none [overflow-anchor:none] xl:block", className ?? "top-0")}
     >
       {longPageGroups.map((group) => (
         <div key={group} className="relative h-[1100px]">

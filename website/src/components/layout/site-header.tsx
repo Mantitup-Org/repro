@@ -61,7 +61,6 @@ export function SiteHeader() {
             <NavLink
               key={link.href}
               href={link.href}
-              outside={link.outside}
               className="group/link inline-flex h-11 items-center rounded-lg px-2.5 text-label-lg text-ink-soft transition-colors hover:text-ink aria-[current=page]:text-ink lg:px-4"
             >
               <LinkLabel title={link.title} />
@@ -120,8 +119,8 @@ function MobileMenu() {
         data-lenis-prevent
         className="absolute inset-x-0 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-panel p-3"
       >
-        {headerLinks.map(({ href, title, icon: Icon, outside }) => (
-          <NavLink key={href} href={href} outside={outside} className={rowClasses}>
+        {headerLinks.map(({ href, title, icon: Icon }) => (
+          <NavLink key={href} href={href} className={rowClasses}>
             <Icon size={20} aria-hidden className="text-muted group-aria-[current=page]/link:text-accent-ink" />
             <LinkLabel title={title} />
           </NavLink>

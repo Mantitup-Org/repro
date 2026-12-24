@@ -8,7 +8,7 @@ export const headerLinks: (NavLink & { icon: typeof Book2Icon })[] = [
   { title: "Guides", href: "/guides", icon: CompassIcon },
   { title: "Case study", href: "/case-study", icon: BugIcon },
   { title: "Install", href: "/install", icon: DownloadMinimalisticIcon },
-  { title: "Pricing", href: "/pricing", outside: true, icon: TagPriceIcon },
+  { title: "Pricing", href: "/pricing", icon: TagPriceIcon },
 ];
 
 export const footerGroups: FooterGroup[] = [
@@ -16,7 +16,7 @@ export const footerGroups: FooterGroup[] = [
     title: "Product",
     links: [
       { title: "Install", href: "/install" },
-      { title: "Pricing", href: "/pricing", outside: true },
+      { title: "Pricing", href: "/pricing" },
       { title: "Quick start", href: "/docs/quick-start" },
       { title: "Scan a project", href: "/docs/scan" },
       { title: "Free tools", href: "/#tools" },

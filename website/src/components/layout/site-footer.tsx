@@ -44,8 +44,8 @@ export function SiteFooter() {
                 <ul className="mt-5 space-y-3">
                   {group.links.map((link) => (
                     <li key={link.href}>
-                      {link.external || link.outside ? (
-                        <a href={link.href} {...(link.external ? { target: "_blank", rel: "noreferrer" } : {})} className={linkClasses}>
+                      {link.external ? (
+                        <a href={link.href} target="_blank" rel="noreferrer" className={linkClasses}>
                           {link.title}
                         </a>
                       ) : (
