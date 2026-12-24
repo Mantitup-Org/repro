@@ -100,12 +100,19 @@ fn parents<'a>(files: impl Iterator<Item = &'a String>) -> BTreeSet<String> {
         .collect()
 }
 
-pub(crate) fn looks_like_credentials(path: &str) -> bool {
-    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
-    let name = name.to_ascii_lowercase();
+/// Keep local exports and Cloud uploads aligned with the Cloud engine's exclusions.
+pub fn looks_like_credentials(path: &str) -> bool {
+    path.split(['/', '\\'])
+        .any(|part| sensitive_name(&part.to_ascii_lowercase()))
+}
+
+fn sensitive_name(name: &str) -> bool {
     name.starts_with(".env")
+        || name == ".dev.vars"
+        || name.starts_with(".dev.vars.")
         || name.starts_with("id_rsa")
-        || [".pem", ".key", ".pfx", ".p12"]
+        || name.starts_with("id_ed25519")
+        || [".pem", ".key", ".pfx", ".p12", ".keystore"]
             .iter()
             .any(|end| name.ends_with(end))
         || [
@@ -115,7 +122,7 @@ pub(crate) fn looks_like_credentials(path: &str) -> bool {
             "secrets.json",
             "service-account.json",
         ]
-        .contains(&name.as_str())
+        .contains(&name)
 }
 
 #[cfg(test)]

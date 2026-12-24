@@ -366,7 +366,7 @@ To see the first check at work, add `coupon: { code: "SAVE" }` to the cart in th
 - A temporary copy separates Repro's edits from your project. Linked packages still point to installed files. Only investigate trusted projects, Git revisions and packages. Historical snapshots include all tracked files, even ones the normal scan would skip.
 - During reduction of TypeScript errors, only files the compiler reads are copied, plus configuration, manifests and lockfiles. In the other modes, the whole project is copied except installed packages, build output such as `dist` and `.next`, links and files larger than 4 MiB. The project scanner leaves out files with names such as `.env` or `credentials.json`. Links that lead outside the project are rejected.
 - Child processes receive a short list of environment variables. Add more with `--env`. They are stopped, along with anything they started, when a limit is reached.
-- Exports stay on your computer. Review the remaining code, package names, URLs and messages before you share one.
+- Exports stay local unless you share them. The optional Cloud commands require `curl`. Review the code, package names, URLs and messages before confirming `repro share`. Filename filters cannot detect secrets inside ordinary files. By default anyone with the link can read a share for seven days. Use `--only username` to restrict access to a GitHub account.
 
 ## Contributing
 

@@ -15,7 +15,7 @@ export const header = {
 /** Text in the footer, on every page. Its link groups are in `@/config/navigation`. */
 export const footer = {
   title: site.tagline,
-  note: "Nothing is uploaded. Reproductions stay on your computer until you choose to share them.",
+  note: "Reproductions stay on your computer until you choose to share them.",
   start: { label: "Get started", href: "/docs/quick-start" } satisfies LinkCopy,
   github: { label: "View on GitHub", href: site.repository } satisfies LinkCopy,
   wordmark: "repro",
