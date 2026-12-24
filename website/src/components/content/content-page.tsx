@@ -14,6 +14,7 @@ export const proseClasses = [
   "prose-headings:font-semibold",
   "prose-h2:mt-12 prose-h2:text-headline-mobile prose-h3:text-label-lg",
   "prose-a:font-medium prose-a:decoration-muted prose-a:underline-offset-4 hover:prose-a:decoration-ink",
+  "dark:prose-a:text-accent-ink dark:prose-a:decoration-accent-line dark:hover:prose-a:decoration-accent",
   "prose-strong:font-semibold",
   "prose-code:rounded-sm prose-code:bg-panel prose-code:ring-1 prose-code:ring-inset prose-code:ring-border prose-code:px-1.5 prose-code:py-0.5 prose-code:font-mono prose-code:font-normal prose-code:text-[0.85em] prose-code:whitespace-nowrap",
   "prose-code:before:content-none prose-code:after:content-none",

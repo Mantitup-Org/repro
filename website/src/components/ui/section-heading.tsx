@@ -5,7 +5,9 @@ import { cn } from "@/lib/cn";
 /** A small technical label above a title, in uppercase monospace. */
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p className={cn("font-mono text-code uppercase text-muted", className)}>{children}</p>
+    <p className={cn("font-mono text-code uppercase text-muted dark:text-accent-ink dark:sm:tracking-[0.08em]", className)}>
+      {children}
+    </p>
   );
 }
 

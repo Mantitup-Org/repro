@@ -19,15 +19,22 @@ const darkQuery = "(prefers-color-scheme: dark)";
  * Runs in <head> before the page is painted, so a dark page never flashes
  * white. It must stay plain JavaScript with no imports.
  */
-export const themeScript = `(function(){try{var t=localStorage.getItem("${themeStorageKey}");var d=t==="dark"||(t!=="light"&&matchMedia("${darkQuery}").matches);var r=document.documentElement;r.classList.toggle("dark",d);r.dataset.themePreference=t==="light"||t==="dark"?t:"system"}catch(e){}})()`;
+export const themeScript = `(function(){
+  var t, r=document.documentElement;
+  try { t=localStorage.getItem("${themeStorageKey}") } catch(e) {}
+  r.classList.toggle("dark",t==="dark"||(t!=="light"&&matchMedia("${darkQuery}").matches));
+  r.dataset.themePreference=t==="light"||t==="dark"?t:"system";
+})()`;
 
 export function readPreference(): ThemePreference {
+  let stored: string | null | undefined;
   try {
-    const stored = localStorage.getItem(themeStorageKey);
-    return stored === "light" || stored === "dark" ? stored : "system";
+    stored = localStorage.getItem(themeStorageKey);
   } catch {
-    return "system";
+    // Storage can be blocked. The button can still switch themes on this page.
+    stored = globalThis.document?.documentElement.dataset.themePreference;
   }
+  return stored === "light" || stored === "dark" ? stored : "system";
 }
 
 /**
@@ -61,7 +68,7 @@ export function applyPreference(preference: ThemePreference) {
 export function subscribeToPreference(onChange: () => void) {
   const media = matchMedia(darkQuery);
   const onSystemChange = () => {
-    if (readPreference() === "system") paintPreference("system");
+    if (document.documentElement.dataset.themePreference === "system") paintPreference("system");
   };
   const onStorage = (event: StorageEvent) => {
     if (event.key !== themeStorageKey && event.key !== null) return;

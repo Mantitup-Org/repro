@@ -24,7 +24,7 @@ export function CodeBlock({
       </div>
       <pre
         className={cn(
-          "overflow-x-auto p-4 font-mono text-[13px] leading-[1.6] text-ink",
+          "overflow-x-auto p-4 font-mono text-[13px] leading-[1.6] text-ink dark:bg-terminal dark:text-terminal-text",
           // A prompt is prose to paste, so it wraps instead of scrolling.
           language === "prompt" && "whitespace-pre-wrap break-words",
         )}

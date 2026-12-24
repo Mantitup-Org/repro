@@ -165,7 +165,7 @@ export function FeatureTabs<Id extends string, T extends Feature<Id>>({
         </Reveal>
 
         <Reveal delay={0.1} className="mt-12 grid overflow-hidden rounded-xl border border-border bg-panel sm:grid-cols-[218px_minmax(0,1fr)] xl:grid-cols-[246px_minmax(0,1fr)]">
-          <div className="flex flex-col border-b border-border bg-surface sm:border-r sm:border-b-0">
+          <div className="flex flex-col border-b border-border bg-surface sm:border-r sm:border-b-0 dark:bg-terminal/50">
             <div
               {...tabListProps}
               aria-label={section.tabsLabel}
@@ -187,7 +187,7 @@ export function FeatureTabs<Id extends string, T extends Feature<Id>>({
                     {...getTabProps(index)}
                     className={cn(
                       "relative flex items-center gap-3 px-4 py-3 text-left transition-colors duration-300 ease-out focus-visible:-outline-offset-4 sm:py-5 xl:gap-4 xl:px-6",
-                      active ? "bg-panel text-ink" : "text-muted hover:bg-panel/60 hover:text-ink",
+                      active ? "bg-panel text-ink dark:bg-accent/10" : "text-muted hover:bg-panel/60 hover:text-ink dark:hover:bg-surface",
                     )}
                   >
                     <Icon size={22} aria-hidden className={cn("transition-colors duration-300 ease-out", active && "text-accent-ink")} />

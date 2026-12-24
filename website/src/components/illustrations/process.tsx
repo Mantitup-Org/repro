@@ -1,4 +1,5 @@
 const frame = {
+  "data-sketch": true,
   viewBox: "0 0 96 76",
   fill: "none",
   stroke: "currentColor",

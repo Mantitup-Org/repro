@@ -8,6 +8,7 @@ export function FileStack({ files, reduced }: { files: number; reduced: boolean 
 
   return (
     <svg
+      data-sketch
       viewBox="0 0 154 166"
       fill="none"
       strokeWidth="1.5"

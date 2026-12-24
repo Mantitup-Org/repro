@@ -1,4 +1,5 @@
 const frame = {
+  "data-sketch": true,
   viewBox: "0 0 76 68",
   fill: "none",
   strokeWidth: 2,

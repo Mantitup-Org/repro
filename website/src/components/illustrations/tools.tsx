@@ -1,6 +1,7 @@
 import { BugIcon, MagnifierBugIcon } from "@solar-icons/react/linear";
 
 const frame = {
+  "data-sketch": true,
   viewBox: "0 0 340 128",
   fill: "none",
   strokeLinecap: "round" as const,
@@ -56,7 +57,7 @@ export function RollbackArt() {
         <path d="M137 60H200" strokeDasharray="3 5" className="stroke-muted" />
         <path d="M191 53l9 7-9 7" />
       </g>
-      <circle cx="291" cy="35" r="13" className="fill-panel stroke-ink" />
+      <circle cx="291" cy="35" r="13" className="fill-panel stroke-ink dark:stroke-ink-soft" />
       <path d="m285 35 4 4 8-9" strokeWidth="2" />
     </svg>
   );

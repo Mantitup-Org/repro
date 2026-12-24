@@ -42,7 +42,7 @@ export function Features() {
                 <li key={id}>
                   <a
                     href={`#${id}`}
-                    className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-panel transition-colors hover:border-border-strong"
+                    className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-panel transition-colors hover:border-border-strong dark:bg-linear-to-b dark:from-surface dark:to-panel dark:to-60% dark:hover:border-accent-line"
                   >
                     <div className="relative flex h-32 items-center justify-center lg:h-36" aria-hidden>
                       <div className="absolute inset-0 bg-[radial-gradient(var(--color-border-strong)_1px,transparent_1px)] bg-[size:14px_14px] opacity-60 [mask-image:linear-gradient(black_40%,transparent)]" />
