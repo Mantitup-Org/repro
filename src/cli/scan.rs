@@ -5,6 +5,7 @@ use std::io::{self, BufRead, IsTerminal};
 use std::path::{Path, PathBuf};
 
 use repro::export;
+use repro::json::Value;
 use repro::oracle::{Check, Failure, Kind, Oracle, Plan, detect};
 use repro::project::{Project, Workspace, canonical};
 use repro::runner::Limits;
@@ -32,8 +33,42 @@ pub fn run(options: &ScanOptions, ui: &Ui) -> io::Result<()> {
              script. Install the project's dependencies, or name a command with --run.",
         ));
     }
-    let found = run_checks(&root, &plans, options, ui)?;
+    // The embedded adapter keeps identities private to this MCP session. Check
+    // the plan and normalized failure key before creating any reduction output.
+    let mcp = std::env::var_os("REPRO_MCP_SCAN").is_some();
+    let mut expected = String::new();
+    if mcp && matches!(options.choice, Choice::Numbers(_)) {
+        io::stdin().read_line(&mut expected)?;
+    }
+    let (found, incomplete) = run_checks(&root, &plans, options, ui)?;
     ui.blank();
+    if incomplete && (found.is_empty() || mcp) {
+        return Err(io::Error::other(
+            "Scan incomplete. Resolve the unfinished checks and scan again.",
+        ));
+    }
+    if mcp {
+        let identity = |item: &Found| {
+            Value::Array(vec![
+                Value::String(item.plan.name.clone()),
+                Value::String(item.plan.config.clone()),
+                Value::String(item.failure.key.clone()),
+            ])
+        };
+        if let Choice::Numbers(numbers) = &options.choice {
+            let selected = found.get(numbers[0] - 1).map(identity);
+            if selected.is_none() || selected != Value::parse(&expected).ok() {
+                return Err(io::Error::other(
+                    "The selected failure changed. Run repro_scan again.",
+                ));
+            }
+        } else {
+            repro::say!(
+                "{}",
+                Value::Array(found.iter().map(identity).collect()).write("")
+            );
+        }
+    }
     if found.is_empty() {
         ui.ok("No failures found.");
         ui.info(
@@ -54,6 +89,11 @@ pub fn run(options: &ScanOptions, ui: &Ui) -> io::Result<()> {
 
     let chosen = match choose(&options.choice, found.len(), ui)? {
         Some(chosen) if !chosen.is_empty() => chosen,
+        _ if incomplete => {
+            return Err(io::Error::other(
+                "Scan incomplete. Some checks could not finish.",
+            ));
+        }
         _ => return Ok(()),
     };
     let base = destination(options, &root)?;
@@ -77,7 +117,7 @@ fn run_checks(
     plans: &[Plan],
     options: &ScanOptions,
     ui: &Ui,
-) -> io::Result<Vec<Found>> {
+) -> io::Result<(Vec<Found>, bool)> {
     let project = Project::scan(root)?;
     for (name, reason) in &project.left_out {
         ui.warn(format!("Left out {name} because {reason}."));
@@ -87,6 +127,7 @@ fn run_checks(
     let mut workspace = Workspace::new(&project.fixed)?;
     workspace.link_packages(&linker, &project.package_dirs)?;
     let mut found: Vec<Found> = Vec::new();
+    let mut incomplete = false;
     for plan in plans {
         // Each check starts from the project as it is, without the files
         // the last one wrote.
@@ -116,11 +157,12 @@ fn run_checks(
                 ui.ok(format!("{} · {}", plan.name, count(new, noun)));
             }
             Check::Inconclusive(reason) => {
+                incomplete = true;
                 ui.warn(format!("{} could not finish: {reason}", plan.name));
             }
         }
     }
-    Ok(found)
+    Ok((found, incomplete))
 }
 
 /// A build that runs `tsc` prints the TypeScript errors found already.

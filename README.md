@@ -280,7 +280,7 @@ Configure a stdio client with the installed executable and an absolute path to o
 }
 ```
 
-The server exposes `repro_scan` with no arguments and `repro_reduce` with `{"pick":1}`. The latter rescans and uses the current failure numbering. It exports to a new `repro-export-*` folder beside the project. The client cannot supply shell commands, change directories or request an install. Detected checks can run project scripts with your permissions. Check output is returned to the client and can include private details.
+Call `repro_scan` with no arguments, then `repro_reduce` with `{"pick":1}` in the same session. Repro checks the selection again before exporting to a new `repro-export-*` folder beside the project. If a check cannot finish or the selected number identifies a different failure, scan again. The client cannot supply shell commands, change directories or request an install. Detected checks can run project scripts with your permissions. Check output is returned to the client and can include private details.
 
 ## How it works
 
