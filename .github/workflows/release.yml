@@ -39,7 +39,7 @@ jobs:
         run: node npm/scripts/plan.mjs
 
   build:
-    name: build ${{ matrix.os }}-${{ matrix.cpu }}
+    name: build ${{ matrix.name }}
     needs: plan
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -51,37 +51,19 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.targets }}
 
       - name: Install musl
-        if: contains(matrix.target, 'linux-musl')
+        if: contains(matrix.targets, 'linux-musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
 
-      - name: Build
-        run: cargo build --release --locked --target ${{ matrix.target }}
-
-      - name: Collect the program
-        shell: bash
-        run: |
-          name=repro
-          if [ "${{ matrix.os }}" = "win32" ]; then name=repro.exe; fi
-          mkdir -p "dist/${{ matrix.artifact }}"
-          cp "target/${{ matrix.target }}/release/$name" "dist/${{ matrix.artifact }}/$name"
-
-      - name: Check it runs
-        if: matrix.runsOnRunner
-        shell: bash
-        run: |
-          name=repro
-          if [ "${{ matrix.os }}" = "win32" ]; then name=repro.exe; fi
-          version="$("dist/${{ matrix.artifact }}/$name" --version)"
-          echo "$version"
-          test "$version" = "repro ${{ needs.plan.outputs.version }}"
+      - name: Build and check
+        run: node npm/scripts/build.mjs --runner ${{ matrix.runner }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: dist/${{ matrix.artifact }}
+          name: programs-${{ matrix.runner }}
+          path: dist
           if-no-files-found: error
 
   publish:
@@ -101,8 +83,9 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: repro-*
+          pattern: programs-*
           path: artifacts
+          merge-multiple: true
 
       - name: Stage the packages
         run: node npm/scripts/stage.mjs --artifacts artifacts --out npm/dist

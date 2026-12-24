@@ -3,42 +3,36 @@
     "os": "win32",
     "cpu": "x64",
     "target": "x86_64-pc-windows-msvc",
-    "runner": "windows-latest",
-    "runsOnRunner": true
+    "runner": "windows-latest"
   },
   {
     "os": "win32",
     "cpu": "arm64",
     "target": "aarch64-pc-windows-msvc",
-    "runner": "windows-latest",
-    "runsOnRunner": false
+    "runner": "windows-latest"
   },
   {
     "os": "darwin",
     "cpu": "x64",
     "target": "x86_64-apple-darwin",
-    "runner": "macos-latest",
-    "runsOnRunner": false
+    "runner": "macos-latest"
   },
   {
     "os": "darwin",
     "cpu": "arm64",
     "target": "aarch64-apple-darwin",
-    "runner": "macos-latest",
-    "runsOnRunner": true
+    "runner": "macos-latest"
   },
   {
     "os": "linux",
     "cpu": "x64",
     "target": "x86_64-unknown-linux-musl",
-    "runner": "ubuntu-latest",
-    "runsOnRunner": true
+    "runner": "ubuntu-latest"
   },
   {
     "os": "linux",
     "cpu": "arm64",
     "target": "aarch64-unknown-linux-musl",
-    "runner": "ubuntu-24.04-arm",
-    "runsOnRunner": true
+    "runner": "ubuntu-24.04-arm"
   }
 ]
