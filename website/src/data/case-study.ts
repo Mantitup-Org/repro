@@ -40,7 +40,7 @@ export const projectFolders: ProjectFile[][] = [
   files(98, 72, 65, 56, 56, 50, 50, 48, 48, 47, 46, 43, 43, 41, 41, 41, 40, 40, 40, 37, 35, 35, 33, 28, 26, 25, 23, 23, 17),
   // Data, configuration and types
   [
-    { lines: 143, kept: 12 }, // src/config/docs.ts
+    { path: "src/config/docs.ts", lines: 143, kept: 12 },
     ...files(165, 92, 69, 68, 60, 60, 56, 53, 45, 44, 39, 39, 34, 31, 29, 27, 27, 27, 26, 24, 14, 13, 13, 13, 12, 8, 7, 7, 6, 2),
   ],
   // Pages and styles
@@ -49,8 +49,8 @@ export const projectFolders: ProjectFile[][] = [
   files(622, 17, 9, 7, 6, 1, 1, 1, 1, 1),
   // Scripts, tests and widgets
   [
-    { lines: 24, kept: 13 }, // scripts/lib/pages.mjs
-    { lines: 11, kept: 8 }, // scripts/search-index.mjs
+    { path: "scripts/lib/pages.mjs", lines: 24, kept: 13 },
+    { path: "scripts/search-index.mjs", lines: 11, kept: 8 },
     ...files(27, 25, 24, 23, 23, 22, 20, 19, 16, 15, 15, 15, 15, 14, 13, 13, 12, 12, 11, 10, 10, 9, 8, 8, 7, 7, 7, 5, 5, 4, 4, 1),
   ],
   // Shared functions
@@ -64,12 +64,13 @@ export const projectMap = {
   after: { files: "3 files", lines: "33 lines" },
   beforeNote: "The copy of our website",
   afterNote: "What one crash needed",
-  caption: "Each tile is a file, drawn to scale. Orange is the code Repro kept.",
+  caption: "Each tile is a file. Orange marks the code Repro kept.",
+  keptCaption: "These three files still produce the same crash.",
 };
 
 export const storySection = {
   title: "One bug, from error to fix",
-  intro: "The crash in the map above, step by step.",
+  intro: "Here’s how we tracked down the crash in the search index.",
 };
 
 export const storySteps: CaseStep[] = [

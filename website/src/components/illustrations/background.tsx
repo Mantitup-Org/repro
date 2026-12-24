@@ -186,6 +186,17 @@ export function GuideSketches() {
   );
 }
 
+export function CaseStudySketches() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 mx-auto max-w-[1240px] select-none text-ink-soft">
+      <Lens className="absolute top-4 left-[7%] w-14 sm:left-[9%] sm:w-20 lg:top-12 lg:left-[3%] lg:w-24 xl:top-16 xl:left-[5%] xl:w-28" />
+      <BugTrail className="absolute top-2 right-[2%] w-24 sm:top-3 sm:right-[5%] sm:w-32 lg:top-10 lg:right-[1%] lg:w-36 xl:top-14 xl:w-48" />
+      <Spark className="absolute top-9 left-[29%] w-3 lg:top-14 lg:w-4" />
+      <Spark className="absolute right-[12%] bottom-12 hidden w-5 lg:block xl:right-[17%]" />
+    </div>
+  );
+}
+
 /** Use the empty space between sections on the landing page, even on narrow screens. */
 export function SectionSketch({ kind }: { kind: "branch" | "lens" | "bug" }) {
   return (

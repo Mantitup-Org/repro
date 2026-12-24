@@ -1,10 +1,10 @@
 import type { Copy, LinkCopy } from "./copy";
 
 /** A source file of the project: its lines, and how many Repro kept. */
-export interface ProjectFile {
-  lines: number;
-  kept?: number;
-}
+export type ProjectFile = { lines: number } & (
+  | { kept: number; path: string }
+  | { kept?: undefined; path?: undefined }
+);
 
 export interface SnippetLine {
   text: string;

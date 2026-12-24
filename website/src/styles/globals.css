@@ -449,3 +449,47 @@
     animation: none !important;
   }
 }
+
+/* Keep the report readable on paper even when the site is in dark mode. */
+@media print {
+  :root:has(#technical-report) {
+    color-scheme: light;
+    --color-canvas: white;
+    --color-panel: white;
+    --color-surface: #f8f8f9;
+    --color-border: #dcdce0;
+    --color-border-strong: #c6c6cc;
+    --color-ink: #17171a;
+    --color-ink-soft: #2c2c31;
+    --color-muted: #4a4a54;
+    --color-accent-ink: #8a5300;
+    --color-accent-soft: #fff4d9;
+    --color-terminal: white;
+    --color-terminal-text: #17171a;
+
+    body, main, #technical-report {
+      display: block;
+    }
+    [data-site-header], footer, main > [aria-hidden], main button {
+      display: none;
+    }
+    main > div, #technical-report {
+      padding: 0;
+    }
+    h1, h2, h3, h4, figcaption {
+      break-after: avoid;
+    }
+    figure, tr, pre {
+      break-inside: avoid;
+    }
+    figure {
+      print-color-adjust: exact;
+    }
+    #technical-report table {
+      font-size: 9pt;
+    }
+    pre code {
+      white-space: pre-wrap;
+    }
+  }
+}

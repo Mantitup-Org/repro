@@ -1,6 +1,6 @@
-import { ArrowRightIcon } from "@solar-icons/react/linear";
 import type { ReactNode } from "react";
 
+import { Eyebrow } from "@/components/ui/section-heading";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { ButtonLink } from "@/components/ui/button";
 import { Command } from "@/components/ui/command";
@@ -26,15 +26,17 @@ import { cn } from "@/lib/cn";
 import { count } from "@/lib/format";
 import { Snippet } from "./snippet";
 
-function Section({ title, intro, children, className }: {
+function Section({ id, title, intro, children, className }: {
+  id?: string;
   title: string;
   intro?: string;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <section className={cn("pt-20 lg:pt-28", className)}>
+    <section id={id} className={cn("mt-16 lg:mt-24", className)}>
       <Container>
+        <div aria-hidden className="mb-8 h-px bg-border-strong before:block before:h-1 before:w-12 before:-translate-y-px before:rounded-full before:bg-accent sm:mb-10" />
         <h2 className="max-w-[20em] text-balance text-display-mobile sm:text-display">{title}</h2>
         {intro && <p className="mt-4 max-w-2xl text-pretty text-muted sm:text-body-lg">{intro}</p>}
         {children}
@@ -51,16 +53,16 @@ export function Story() {
         {storySteps.map((step, index) => (
           <li
             key={step.title}
-            className="relative grid gap-x-10 gap-y-5 pb-12 pl-12 last:pb-0 sm:pl-16 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:pb-16"
+            className="relative grid gap-x-10 gap-y-5 pb-12 last:pb-0 sm:pl-16 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:pb-16"
           >
             {index < storySteps.length - 1 && (
-              <span aria-hidden className="absolute top-9 bottom-0 left-[17px] border-l border-dashed border-border-strong" />
+              <span aria-hidden className="absolute top-9 bottom-0 left-[17px] hidden sm:block border-l border-dashed border-border-strong" />
             )}
             <span aria-hidden className="absolute top-0 left-0 grid size-9 place-items-center rounded-full bg-accent font-display text-label-lg text-on-accent">
               {index + 1}
             </span>
-            <div className="pt-1">
-              <h3 className="text-[20px] leading-snug">{step.title}</h3>
+            <div className="pt-1 max-sm:pl-12">
+              <h3 className="text-[20px] leading-snug sm:text-[22px]">{step.title}</h3>
               <p className="mt-2 text-pretty text-muted">
                 <RichText text={step.body} />
               </p>
@@ -87,7 +89,7 @@ const number = new Intl.NumberFormat("en-US");
 function Size({ size, strong }: { size: { files: number; lines: number }; strong?: boolean }) {
   return (
     <>
-      <span className={cn("block whitespace-nowrap", strong ? "font-display text-[20px] font-semibold tracking-tight" : "text-ink-soft")}>
+      <span className={cn("block whitespace-nowrap max-sm:text-body-sm", strong ? "font-display text-[20px] font-semibold tracking-tight text-accent-ink max-sm:text-[16px]" : "text-ink-soft")}>
         {number.format(size.lines)} {units.line[1]}
       </span>
       <span className="block text-body-sm text-muted">{count(size.files, units.file)}</span>
@@ -98,7 +100,7 @@ function Size({ size, strong }: { size: { files: number; lines: number }; strong
 export function Reductions() {
   const { columns } = reductionsSection;
   return (
-    <Section title={reductionsSection.title} intro={reductionsSection.intro}>
+    <Section id="reductions" title={reductionsSection.title} intro={reductionsSection.intro}>
       <table className="mt-10 w-full text-left tabular-nums max-md:block">
         <thead className="border-b border-border-strong text-body-sm text-muted max-md:sr-only">
           <tr>
@@ -111,7 +113,7 @@ export function Reductions() {
         </thead>
         <tbody className="divide-y divide-border-strong border-b border-border-strong max-md:block max-md:border-t">
           {reductions.map((item) => (
-            <tr key={item.error} className="max-md:grid max-md:grid-cols-[1fr_1fr_auto] max-md:gap-x-4 max-md:gap-y-3 max-md:py-5 md:[&>*]:py-5 md:[&>*]:pr-6">
+            <tr key={item.error} className="max-md:grid max-md:grid-cols-[1fr_1fr_auto] max-md:gap-x-2 max-md:gap-y-3 max-md:py-5 md:[&>*]:py-5 md:[&>*]:pr-6">
               <th scope="row" className="font-normal max-md:col-span-full md:w-1/2">
                 <span className="block text-label-lg">{item.kind}</span>
                 <span className="mt-1 block font-mono text-[13px] leading-normal text-muted [overflow-wrap:anywhere]">{item.error}</span>
@@ -124,7 +126,7 @@ export function Reductions() {
                 <span className="block text-body-sm text-muted md:hidden">{columns.after}</span>
                 <Size size={item.after} strong />
               </td>
-              <td className="whitespace-nowrap text-right text-ink-soft md:!pr-0">
+              <td className="whitespace-nowrap text-right text-ink-soft max-sm:text-body-sm md:!pr-0">
                 <span className="block text-body-sm text-muted md:hidden">{columns.time}</span>
                 {time(item.seconds)}
               </td>
@@ -149,10 +151,10 @@ export function History() {
   return (
     <Section title={historySection.title} intro={historySection.intro}>
       <div className="mt-10 grid items-center gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-16">
-        <div role="img" aria-label={historySection.label} className="flex flex-wrap gap-2.5 sm:gap-3.5">
+        <div role="img" aria-label={historySection.label} className="grid grid-cols-10 gap-2 sm:gap-3">
           {outcomes.flatMap((outcome) =>
             Array.from({ length: outcome.count }, (_, index) => (
-              <span key={`${outcome.id}-${index}`} className={cn("size-6 rounded-full sm:size-8", dotStyles[outcome.id])} />
+              <span key={`${outcome.id}-${index}`} className={cn("aspect-square w-full rounded-full", dotStyles[outcome.id])} />
             )),
           )}
         </div>
@@ -179,7 +181,7 @@ export function Trouble() {
     <Section title={troubleSection.title}>
       <ul className="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-3">
         {troubleSection.items.map((item) => (
-          <li key={item.title} className="border-t-2 border-ink pt-4">
+          <li key={item.title} className="border-t border-border-strong pt-4">
             <h3 className="text-label-lg">{item.title}</h3>
             <p className="mt-2 text-pretty text-body-sm text-muted sm:text-body">
               <RichText text={item.body} />
@@ -191,19 +193,19 @@ export function Trouble() {
   );
 }
 
-const systemColumns = "grid gap-x-8 gap-y-3 px-5 sm:px-7 md:grid-cols-2 lg:grid-cols-[minmax(0,4fr)_minmax(0,4fr)_minmax(0,5fr)] lg:gap-y-1";
+const systemColumns = "grid gap-x-8 gap-y-3 md:grid-cols-2 lg:grid-cols-[minmax(0,4fr)_minmax(0,4fr)_minmax(0,5fr)] lg:gap-y-1";
 
 export function Systems() {
   const { columns } = systemsSection;
   return (
     <Section title={systemsSection.title} intro={systemsSection.intro}>
-      <div className="mt-10 rounded-xl border border-border bg-panel">
+      <div className="mt-10 border-y border-border-strong">
         {/* Wide screens name the columns once. Narrow ones repeat the names in each row. */}
         <div aria-hidden className={cn(systemColumns, "border-b border-border py-3 text-label text-muted max-lg:hidden")}>
           <span className="col-start-2">{columns.problem}</span>
           <span>{columns.help}</span>
         </div>
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border-strong">
           {systems.map((system) => (
             <li key={system.title} className={cn(systemColumns, "pt-6 pb-4 lg:grid-rows-[auto_1fr] lg:pb-5")}>
               <h3 className="text-balance text-[20px] leading-snug md:max-lg:col-span-full lg:row-start-1">{system.title}</h3>
@@ -282,28 +284,23 @@ export function Agents() {
   );
 }
 
-/** The first page of the paper, as an invitation to read the rest. */
+/** Link to the report without repeating its full abstract. */
 export function PaperPreview() {
   return (
-    <section className="pt-20 lg:pt-28" aria-labelledby="paper-title">
+    <section className="mt-16 lg:mt-24" aria-labelledby="paper-title">
       <Container>
-        <div className="rounded-xl border border-border bg-panel px-5 py-10 sm:px-10 sm:py-14">
-          <div className="mx-auto max-w-reading">
-            <p className="text-center text-body-sm text-muted">{paper.eyebrow}</p>
-            <h2 id="paper-title" className="mx-auto mt-3 max-w-[22em] text-balance text-center text-[26px] leading-tight tracking-[-0.02em] sm:text-headline">
+        <div className="relative isolate grid items-center gap-7 overflow-hidden rounded-xl border border-border bg-panel p-6 sm:p-10 lg:grid-cols-[1fr_auto] lg:gap-12 lg:p-12">
+          <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(var(--color-border-strong)_1px,transparent_1px)] bg-[size:16px_16px] opacity-60 [mask-image:linear-gradient(to_left,black,transparent_45%)]" />
+          <div>
+            <Eyebrow>{paper.eyebrow} · {paper.date}</Eyebrow>
+            <h2 id="paper-title" className="mt-4 max-w-[20em] text-balance text-headline-mobile sm:text-headline">
               {paper.title}
             </h2>
-            <p className="mt-4 text-center text-body-sm text-muted">
-              {paper.byline} · {paper.date}
-            </p>
-            <h3 className="mt-8 text-label-lg">{paper.abstractTitle}</h3>
-            <p className="mt-2 text-pretty text-ink-soft">{paper.abstract}</p>
-            <div className="mt-6 flex justify-center">
-              <ButtonLink href={paper.href} trailingIcon={<ArrowRightIcon size={16} aria-hidden />}>
-                {paper.read}
-              </ButtonLink>
-            </div>
+            <p className="mt-4 text-body-sm text-muted">{paper.byline} · {paper.status}</p>
           </div>
+          <ButtonLink href={paper.href} className="justify-self-start">
+            {paper.read}
+          </ButtonLink>
         </div>
       </Container>
     </section>
