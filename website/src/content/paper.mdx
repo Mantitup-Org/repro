@@ -1,0 +1,218 @@
+import {
+  BisectTimes,
+  Cite,
+  Figure,
+  StepsDiagram,
+  TableCaption,
+} from "@/components/case-study/paper-figures";
+
+<h2 id="introduction">1. Introduction</h2>
+
+To fix a bug, a developer first has to see it happen. In a survey of developers and users of Apache, Eclipse and Mozilla with 466 responses, most developers said that steps to reproduce, stack traces and test cases help them. These were also the hardest things for users to provide <Cite n={1} />.
+
+A small example answers that need, but making one by hand is slow. You delete some code, run the project, check the error and undo the change if the error went away. You may do this hundreds of times. It is also easy to get wrong: a deletion can swap the original error for a new one, and the example then shows a different bug.
+
+Repro automates this loop for JavaScript and TypeScript projects. It never writes a new example. It starts from the real project and only removes code, or replaces a function body with a stub, and it checks after every change that the failure is still the same one.
+
+This report makes three contributions:
+
+- It describes how Repro decides that two failures are the same, for type errors, crashes, tests and builds.
+- It describes a search that uses the project's own structure (its imports and its syntax) to remove a lot of code with few checks.
+- It measures Repro on a real website with 57 planted bugs, and reports what failed as well as what worked.
+
+<h2 id="related-work">2. Related work</h2>
+
+**Delta debugging.** Zeller first used automated experiments to find which change to a program made it fail <Cite n={2} />. Zeller and Hildebrandt then applied the idea to a program's input: their algorithm removes ever smaller parts of a failing input until no single part can be removed <Cite n={3} />. Repro's search is a direct descendant of this work.
+
+**Using structure.** Plain delta debugging sees its input as a flat list, so many of its attempts are not valid programs. Hierarchical delta debugging works on the input's tree instead, from the top down <Cite n={4} />. Perses uses the language's grammar to avoid candidates with invalid syntax <Cite n={5} />. Repro also works from the outside in, using the TypeScript parser that is already installed in the project.
+
+**Compiler testing.** C-Reduce makes C programs smaller to report compiler bugs, using many transformations made for C <Cite n={6} />. Its input is usually a program that breaks a compiler. Repro's input is a whole project, with imports, configuration and packages, and the bug is usually in the project itself.
+
+The ideas behind the search are therefore not new. What Repro adds is the work around them: recognizing failures from common JavaScript tools, handling many files and npm packages, and handing over a folder that someone else can run.
+
+<h2 id="problem">3. The problem</h2>
+
+A project *P* is a set of files. A **check** is a command that runs on the project and reports a set of failures, *C(P)*. The check can be the TypeScript compiler, a script, one test or a build. The user picks one failure *f* from that set, the **target**.
+
+We look for a smaller project *Q*, made from *P* only by removing code or stubbing function bodies, that meets two conditions:
+
+1. **The target is still there:** *f* is in *C(Q)*.
+2. **Nothing new appears:** every failure in *C(Q)* was already in *C(P)*.
+
+The second condition stops the search from trading one bug for another. Removing a file, for example, often causes a "module not found" error that the original project never had. Builds are the exception: most build tools stop at their first error and print summary lines that keep changing, so for builds only the first condition applies.
+
+Finding the smallest possible *Q* would mean trying a huge number of combinations. Like delta debugging, Repro looks for a result where no single remaining edit can be removed, not for the smallest result overall.
+
+<h2 id="method">4. Method</h2>
+
+Figure 1 shows the five steps. All of them run on temporary copies, so the original project is never changed.
+
+<Figure n={1} caption="How Repro reduces a project. The two marked steps form the search.">
+  <StepsDiagram />
+</Figure>
+
+### 4.1 Recognizing the same failure
+
+Line numbers change as soon as code is removed, so Repro can't compare error output word for word. It takes out positions and temporary folder names, then compares the parts in Table 1.
+
+<TableCaption n={1}>What must stay the same for each kind of failure.</TableCaption>
+
+| Failure | Compared | Free to change |
+| --- | --- | --- |
+| TypeScript error | Error code, message and file | Line and column |
+| Crash | Error message and the function that threw it | File, line and the rest of the stack |
+| Test | Test file, test name and message | Line and the rest of the report |
+| Build | The error line | Everything else in the output |
+
+A check can also end without an answer, for example when it times out or the compiler itself crashes. Repro rejects that candidate and counts it, because no answer says nothing about the code.
+
+Before it starts, Repro runs the check twice on the original project. If the two reports differ, it stops: a failure that comes and goes can't guide a search.
+
+### 4.2 The search
+
+The search repeats in rounds until a round changes nothing or time runs out:
+
+```algorithm
+repeat
+    drop every file that the failing file does not reach through imports
+    for each file, nearest to the failure first
+        for each kind of edit in Table 2
+            for each nesting depth, outermost first
+                remove edits in groups: half, a quarter, ... down to one
+        drop the files that are no longer reached
+    try to remove each remaining file
+    try to merge the remaining files into one
+    confirm the result with a fresh run, or go back
+until nothing changed, or time is up
+```
+
+**Files first.** Repro reads the imports in each file and walks outward from the file that fails. Code that the failure never reaches usually disappears in one check. For builds there is no known starting file, so Repro begins by removing files in groups.
+
+**Then syntax.** Inside a file, Repro makes the four kinds of edit in Table 2. Function bodies come first because one edit can remove many statements. The stub `throw 0` never returns, so it fits any return type and doesn't cause a new type error.
+
+<TableCaption n={2}>The edits, in the order Repro tries them.</TableCaption>
+
+| Edit | Applies to |
+| --- | --- |
+| Replace with `{ throw 0; }` | Function bodies |
+| Remove | Statements, class members and type members |
+| Remove | JSX children and attributes |
+| Remove | Items in a list: parameters, arguments, properties, imports |
+
+**Groups.** Edits at one depth are removed in groups, starting with half of them. If the failure survives, the smaller version becomes the new starting point and Repro looks at the list again from the beginning, because one deletion can make another possible. If no group of that size can go, the size is halved. In the worst case the number of checks grows with the square of the number of edits. Large deletions that work early keep it far lower in practice.
+
+**Side by side.** Repro can try several candidates at once, each in its own copy. It always takes the first one that works in the order it would have tried them, so running in parallel changes the time and not the result.
+
+### 4.3 Fast checks that are confirmed
+
+Starting the TypeScript compiler or Vitest for each candidate takes longer than the check itself. Repro keeps them loaded in memory instead, but only if the loaded tool reports exactly what a fresh run reported on the original project. A fresh run then confirms each round. If they ever disagree, Repro forgets the unconfirmed answers, returns to the last confirmed version and uses only fresh runs from then on.
+
+### 4.4 Packages and verification
+
+Once the code is small, most packages are no longer needed. Repro removes them from `package.json` with the same group search, and each copy sees only the packages its manifest asks for. For npm projects it also trims the lockfile.
+
+Finally, Repro writes the result to disk, reads it back into a clean folder and runs the check twice more. If either run differs, the README in the result says `UNVERIFIED`.
+
+### 4.5 Finding the change that caused it
+
+Two more commands reuse the same idea of a failure. `repro bisect` does a binary search through a project's commits. `repro dependencies` rolls back one updated package at a time. In both, each version is checked twice and gets one of three answers: it has the target failure, it passes, or it can't be judged. A version with a *different* failure is not counted as a pass, because the target could be hidden behind it. In that case `bisect` stops and says why.
+
+<h2 id="evaluation">5. Evaluation</h2>
+
+We asked three questions:
+
+1. How much of a real project can Repro remove?
+2. How often does it find the change that caused a bug?
+3. What does it cost in time?
+
+### 5.1 Setup
+
+We copied the source of the Repro website, a Next.js site written in TypeScript, and added small scripts, tests and Vite widgets so that there was more to break. The copy had 192 source files and 9,244 lines.
+
+We then planted 57 bugs: 22 type errors, 20 failing tests, 10 crashing scripts and 5 broken builds. Each has its own branch with 20 commits. One commit adds the bug and the other 19 are harmless. The commit messages don't give the bugs away.
+
+We used Repro 0.1.1 with Node.js 24.22 and TypeScript 5.9 on a Windows 11 laptop with a six-core AMD Ryzen 5 4600H. Reductions tried two candidates at once. The `bisect` runs were done in one batch, three at a time.
+
+### 5.2 How much code can be removed?
+
+We reduced five bugs, chosen to cover builds, crashes and type errors. Table 3 shows the results. All five were verified in a clean folder.
+
+<TableCaption n={3}>Five reductions. The type errors start smaller because Repro copies only the files the compiler reads.</TableCaption>
+
+| Bug | Before | After | Removed | Packages removed | Time |
+| --- | --- | --- | --- | --- | --- |
+| Vite build, missing export | 9,244 lines | 2 lines | 99.98% | 19 of 20 | 1 min 32 s |
+| Crash, undefined value | 9,244 lines | 33 lines | 99.6% | 20 of 20 | 1 min 16 s |
+| Crash, broken link | 9,244 lines | 51 lines | 99.4% | 20 of 20 | 1 min 20 s |
+| Type error TS2349 | 6,429 lines | 20 lines | 99.7% | 18 of 20 | 9 min 26 s |
+| Type error TS2551 | 6,429 lines | 67 lines | 99.0% | 15 of 20 | 10 min 5 s |
+
+The last run reached the default limit of 10 minutes, so a smaller result may exist.
+
+We also tried a sixth reduction, of a failing test. With Vitest 4 it didn't start: Repro 0.1.1 builds the wrong name for tests inside a `describe` block, so it couldn't run the test on its own. With Vitest 5 it worked, but we stopped the run after about three minutes, when 3,813 lines were left. We leave it out of Table 3 because it isn't a finished result.
+
+### 5.3 Does it find the cause?
+
+We ran `repro bisect` on 56 of the bugs and compared each answer with the commit that really added the bug. It was right for 55 of them. One of those needed a second run, because we had first given it the name of a test that wasn't failing.
+
+The one it missed was a script that calls itself until Node.js runs out of stack. Two runs on the same code reported different failures, so Repro refused to judge that version and stopped.
+
+The last bug came from a package. Upgrading chalk from version 4 to 5 broke a script that loads it with `require`. `repro bisect` uses the installed packages for every commit by default, so it is the wrong tool here. `repro dependencies` found that going back from chalk 5.6.2 to 4.1.2 made the script pass.
+
+In total, Repro traced 56 of the 57 bugs. It gave no wrong answers: in the one case it couldn't solve, it said so.
+
+### 5.4 What does it cost?
+
+Figure 2 shows the 54 `bisect` runs that were right in the batch. The type of check matters far more than the bug. Runs of the same kind take about the same time, while a Next.js build takes over 40 times as long as a small script.
+
+<Figure n={2} caption="Time to find the bad commit among 20, one dot per run. The time axis is logarithmic: each step to the right is a multiple, not a fixed number of seconds.">
+  <BisectTimes />
+</Figure>
+
+<TableCaption n={4}>The runs in Figure 2.</TableCaption>
+
+| Check | Runs | Fastest | Median | Slowest |
+| --- | --- | --- | --- | --- |
+| Script that crashes | 8 | 9 s | 11 s | 11 s |
+| Vitest test | 19 | 34 s | 38 s | 46 s |
+| Vite build | 3 | 37 s | 39 s | 73 s |
+| TypeScript error | 22 | 104 s | 120 s | 154 s |
+| Next.js build | 2 | 468 s | 478 s | 488 s |
+
+<h2 id="discussion">6. Discussion</h2>
+
+**Where it fits.** The cost follows from the design: the time is roughly the number of checks multiplied by the time of one check. Repro therefore suits failures with a fast check, whatever the kind of project. That includes a type error in a React app, a wrong total in a shop's pricing test, or a crash in a Node.js job.
+
+**Large codebases.** More code means more to search by hand, so a small copy should be worth more there. Whether Repro reaches one in reasonable time is an open question. For type errors it copies only the files the compiler reads, which should help. For tests, crashes and builds it copies the whole project apart from packages and build output, and a build that takes minutes would make the search impractical. We haven't tested a project larger than the one here.
+
+**AI agents.** A coding agent can fix many simple bugs from the error message alone, and Repro adds little there. In a large project the agent first has to find the code that matters. Repro can do that part without AI and give the agent a starting point that is known to fail. A copy of 33 lines is clearly less to read than 9,244, but we haven't measured whether agents fix more bugs, or use fewer tokens, when they start from one.
+
+**What a small copy is not.** Repro doesn't explain a bug or fix it. A reduced project shows *that* the code fails and removes what doesn't matter. Finding out why is still up to the reader.
+
+<h2 id="limits">7. Limits of this study</h2>
+
+- **The bugs are planted.** We wrote them, with the help of an AI coding assistant, to look like ordinary mistakes. Real bugs can be more tangled, and may involve several causes.
+- **We tested our own tool.** The people who build Repro chose the project, the bugs and the five reductions. An independent study could find something different.
+- **There is one project.** It is a small website. Other sizes and styles of code may behave differently.
+- **Each branch has one bug.** Real histories often contain several failures at once, and `bisect` stops when a different failure hides the target.
+- **Times are rough.** Each number comes from one run on a laptop, and some runs shared the machine with others.
+- **Reductions are few.** Five results show what is possible, not what is typical.
+
+<h2 id="conclusion">8. Conclusion</h2>
+
+Repro turns a failure in a real project into a small folder that fails in the same way. On our test project it removed about 99% of the code or more in five reductions and traced 56 of 57 planted bugs to the change that caused them. It works best when the failing check is fast, and it stops rather than guess when a failure isn't stable.
+
+The next steps are clear from the results: correct names for grouped tests in Vitest 4, copying fewer files for tests and crashes, and a study on larger projects with real bugs, with and without an AI agent.
+
+Repro is open source under the AGPL-3.0 license. The code and the example projects are [on GitHub](https://github.com/Mantitup-Org/repro).
+
+<h2 id="references">References</h2>
+
+<ol>
+  <li id="ref-1">N. Bettenburg, S. Just, A. Schröter, C. Weiss, R. Premraj and T. Zimmermann. What makes a good bug report? *FSE 2008*, pages 308–318. [doi:10.1145/1453101.1453146](https://doi.org/10.1145/1453101.1453146)</li>
+  <li id="ref-2">A. Zeller. Yesterday, my program worked. Today, it does not. Why? *ESEC/FSE 1999*, pages 253–267. [doi:10.1007/3-540-48166-4_16](https://doi.org/10.1007/3-540-48166-4_16)</li>
+  <li id="ref-3">A. Zeller and R. Hildebrandt. Simplifying and isolating failure-inducing input. *IEEE Transactions on Software Engineering* 28(2), 2002, pages 183–200. [doi:10.1109/32.988498](https://doi.org/10.1109/32.988498)</li>
+  <li id="ref-4">G. Misherghi and Z. Su. HDD: Hierarchical delta debugging. *ICSE 2006*, pages 142–151. [doi:10.1145/1134285.1134307](https://doi.org/10.1145/1134285.1134307)</li>
+  <li id="ref-5">C. Sun, Y. Li, Q. Zhang, T. Gu and Z. Su. Perses: Syntax-guided program reduction. *ICSE 2018*, pages 361–371. [doi:10.1145/3180155.3180236](https://doi.org/10.1145/3180155.3180236)</li>
+  <li id="ref-6">J. Regehr, Y. Chen, P. Cuoq, E. Eide, C. Ellison and X. Yang. Test-case reduction for C compiler bugs. *PLDI 2012*, pages 335–346. [doi:10.1145/2254064.2254104](https://doi.org/10.1145/2254064.2254104)</li>
+</ol>

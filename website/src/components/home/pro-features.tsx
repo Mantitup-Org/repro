@@ -7,6 +7,7 @@ import {
   FolderCodeIcon,
   LockIcon,
 } from "@solar-icons/react/linear";
+import Link from "next/link";
 
 import { AutoplayControl, useFeatureTabs } from "@/components/home/feature-tabs";
 import { proArt } from "@/components/illustrations/pro";
@@ -103,10 +104,10 @@ export function ProFeatures() {
           </div>
 
           <div className="mx-auto mt-4 flex max-w-4xl flex-wrap items-center justify-between gap-x-4 max-sm:justify-center md:mt-7 md:gap-x-6">
-            <a href="/pricing" className="group inline-flex min-h-12 items-center gap-2 text-label-lg hover:text-accent-ink">
+            <Link href="/pricing" className="group inline-flex min-h-12 items-center gap-2 text-label-lg hover:text-accent-ink">
               {proSection.pricing}
               <ArrowRightIcon size={18} aria-hidden className="transition-transform motion-safe:group-hover:translate-x-1" />
-            </a>
+            </Link>
             <AutoplayControl autoplay={autoplay} section={proSection} />
           </div>
         </div>
