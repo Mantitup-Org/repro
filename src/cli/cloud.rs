@@ -314,7 +314,8 @@ fn me(credentials: &Credentials) -> Result<Me, CallError> {
     }
 }
 
-fn refresh(credentials: &Credentials) -> Result<Credentials, CallError> {
+/// Trade the refresh token for a new pair, without saving it.
+fn renew(credentials: &Credentials) -> Result<Credentials, CallError> {
     let (status, reply) = post(
         &credentials.url,
         "/api/d/refresh",
@@ -322,15 +323,35 @@ fn refresh(credentials: &Credentials) -> Result<Credentials, CallError> {
         &object(&[("refresh", &credentials.refresh)]),
     )?;
     match status {
-        200 => {
-            let fresh = from_tokens(&credentials.url, &reply)?;
-            save(&fresh).map_err(|err| err.to_string())?;
-            Ok(fresh)
-        }
+        200 => Ok(from_tokens(&credentials.url, &reply)?),
         401 => Err(CallError::Denied),
         other => Err(CallError::Failed(format!(
             "Repro Cloud answered with status {other}."
         ))),
+    }
+}
+
+fn refresh(credentials: &Credentials) -> Result<Credentials, CallError> {
+    let fresh = renew(credentials)?;
+    save(&fresh).map_err(|err| err.to_string())?;
+    Ok(fresh)
+}
+
+/// End a sign-in on the server. Says whether the server confirmed it.
+fn revoke(credentials: &Credentials) -> bool {
+    let call = |current: &Credentials| {
+        post(
+            &current.url,
+            "/api/d/revoke",
+            Some(&current.access),
+            &object(&[]),
+        )
+    };
+    match call(credentials) {
+        Ok((200, _)) => true,
+        // A short-lived access token may have expired while the device is still signed in.
+        Ok((401, _)) => renew(credentials).is_ok_and(|fresh| matches!(call(&fresh), Ok((200, _)))),
+        _ => false,
     }
 }
 
@@ -414,8 +435,14 @@ fn login_flow(ui: &Ui) -> Result<Credentials, String> {
         match text(&reply, "status")?.as_str() {
             "ok" => {
                 let credentials = from_tokens(&base, &reply)?;
+                let previous = load();
                 save(&credentials)
                     .map_err(|err| format!("Signed in, but could not save it: {err}"))?;
+                // Otherwise this computer would be listed twice. The new sign-in works
+                // either way, and the old one can still be disconnected in the dashboard.
+                if let Some(previous) = previous {
+                    revoke(&previous);
+                }
                 return Ok(credentials);
             }
             "slow_down" => interval += 5,
@@ -452,22 +479,7 @@ pub fn logout(ui: &Ui) -> Result<(), String> {
         ui.info("You were not connected.");
         return Ok(());
     };
-    // A short-lived access token may have expired while the device is still signed in.
-    let revoke = |current: &Credentials| {
-        post(
-            &current.url,
-            "/api/d/revoke",
-            Some(&current.access),
-            &object(&[]),
-        )
-    };
-    let revoked = match revoke(&credentials) {
-        Ok((200, _)) => true,
-        Ok((401, _)) => {
-            refresh(&credentials).is_ok_and(|fresh| matches!(revoke(&fresh), Ok((200, _))))
-        }
-        _ => false,
-    };
+    let revoked = revoke(&credentials);
     forget()?;
     if revoked {
         ui.ok("Signed out of Repro Cloud.");

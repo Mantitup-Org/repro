@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -17,6 +17,9 @@ const server = createServer(async (req, res) => {
     "/api/d/share": { url: "https://example.invalid/r/test" },
     "/api/d/refresh": { access: "fresh", refresh: "rotated", expires_in: 3600 },
     "/api/d/revoke": {},
+    "/api/d/start": { device_code: "code", user_code: "AAAA-BBBB", verification_url: "https://example.invalid/device",
+      verification_url_complete: "https://example.invalid/device?code=AAAA-BBBB", interval: 2, expires_in: 60 },
+    "/api/d/poll": { status: "ok", access: "new", refresh: "new-refresh", expires_in: 3600 },
   };
   if (auth === "Bearer unavailable") res.statusCode = 503;
   else if (req.url === "/api/d/revoke" && auth === "Bearer old") res.statusCode = 401;
@@ -67,6 +70,20 @@ try {
   const local = await run("logout");
   assert.match(local.stderr, /revocation was not confirmed/);
   assert.equal(existsSync(saved), false);
+
+  // Signing in again ends this computer's older sign-in, and keeps only the new one.
+  const ended = async access => {
+    writeFileSync(saved, JSON.stringify({ url, access, refresh: "dummy", expires: 4102444800 }));
+    requests.length = 0;
+    await run("login");
+    assert.equal(JSON.parse(readFileSync(saved, "utf8")).access, "new");
+    return requests.slice(2).map(([path, auth]) => [path, auth]);
+  };
+  const me = ["/api/d/me", "Bearer new"];
+  assert.deepEqual(await ended("current"), [["/api/d/revoke", "Bearer current"], me]);
+  assert.deepEqual(await ended("old"), [["/api/d/revoke", "Bearer old"], ["/api/d/refresh", undefined],
+    ["/api/d/revoke", "Bearer fresh"], me]);
+  assert.deepEqual(await ended("unavailable"), [["/api/d/revoke", "Bearer unavailable"], me]);
 } finally {
   server.close();
 }
