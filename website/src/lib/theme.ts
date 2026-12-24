@@ -37,6 +37,10 @@ export function readPreference(): ThemePreference {
   return stored === "light" || stored === "dark" ? stored : "system";
 }
 
+function isDark(preference: ThemePreference) {
+  return preference === "dark" || (preference === "system" && matchMedia(darkQuery).matches);
+}
+
 /**
  * Put the page in the colours a choice stands for, without storing it. The
  * choice is also written on <html>, so the button shows its icon before
@@ -44,8 +48,7 @@ export function readPreference(): ThemePreference {
  */
 export function paintPreference(preference: ThemePreference) {
   const root = document.documentElement;
-  const dark = preference === "dark" || (preference === "system" && matchMedia(darkQuery).matches);
-  root.classList.toggle("dark", dark);
+  root.classList.toggle("dark", isDark(preference));
   root.dataset.themePreference = preference;
 }
 
@@ -59,6 +62,49 @@ export function applyPreference(preference: ThemePreference) {
     // Private windows may refuse storage; the choice then lasts for this page only.
   }
   window.dispatchEvent(new Event(changeEvent));
+}
+
+let activeReveal: ViewTransition | undefined;
+
+/**
+ * Apply a choice and let the new colours spread from `origin` in a circle. The
+ * animation is in globals.css. The choice applies at once when the colours stay
+ * the same, the reader prefers less motion, or the browser cannot animate it.
+ */
+export function revealPreference(preference: ThemePreference, origin: Element) {
+  const root = document.documentElement;
+  if (
+    isDark(preference) === root.classList.contains("dark") ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    typeof document.startViewTransition !== "function"
+  ) {
+    applyPreference(preference);
+    return;
+  }
+
+  const { left, top, width, height } = origin.getBoundingClientRect();
+  const x = left + width / 2;
+  const y = top + height / 2;
+  const { innerWidth, innerHeight } = window;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  // Percentages, because Chrome can misplace pixel values on scaled displays.
+  // A circle's radius is relative to the diagonal divided by the root of two.
+  const diagonal = Math.hypot(innerWidth, innerHeight) / Math.SQRT2;
+  root.style.setProperty("--theme-reveal-x", `${(x / innerWidth) * 100}%`);
+  root.style.setProperty("--theme-reveal-y", `${(y / innerHeight) * 100}%`);
+  root.style.setProperty("--theme-reveal-radius", `${(radius / diagonal) * 100}%`);
+  root.dataset.themeReveal = "";
+
+  const reveal = document.startViewTransition(() => applyPreference(preference));
+  activeReveal = reveal;
+  // Rejects when the reveal is skipped, such as by a second click. The choice still applies.
+  reveal.ready.catch(() => {});
+  void reveal.finished.finally(() => {
+    if (activeReveal !== reveal) return;
+    activeReveal = undefined;
+    delete root.dataset.themeReveal;
+    for (const name of ["x", "y", "radius"]) root.style.removeProperty(`--theme-reveal-${name}`);
+  });
 }
 
 /**

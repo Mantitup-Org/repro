@@ -19,7 +19,7 @@ const tones: Record<TerminalTone, string> = {
 /** The hero terminal types out a gallery scan as it comes into view. */
 export function TerminalPreview() {
   return (
-    <section id="scan" className="scroll-mt-5">
+    <section id="scan" className="hidden scroll-mt-5 md:block">
       <Container>
         <motion.figure
           initial={{ opacity: 0, y: 40, scale: 0.98 }}
@@ -41,7 +41,7 @@ export function TerminalPreview() {
             whileInView="shown"
             viewport={{ once: true, margin: "-120px" }}
             variants={{ hidden: {}, shown: { transition: { staggerChildren: 0.11, delayChildren: 0.4 } } }}
-            className="min-h-0 flex-1 overflow-x-auto p-4 font-mono text-[12px] leading-[1.6] [scrollbar-width:thin] sm:p-6 sm:text-[13px] lg:p-8 xl:text-[15px]"
+            className="min-h-0 flex-1 overflow-x-auto p-4 font-mono text-[12px] leading-[1.6] sm:p-6 sm:text-[13px] lg:p-8 xl:text-[15px]"
           >
             {scanOutput.map(({ tone, text }, index) => (
               <motion.div

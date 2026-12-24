@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 
 import { themeLabels } from "@/data/ui";
 import { fill } from "@/lib/format";
-import { applyPreference, nextPreference, readPreference, subscribeToPreference } from "@/lib/theme";
+import { nextPreference, readPreference, revealPreference, subscribeToPreference } from "@/lib/theme";
 import { cn } from "@/lib/cn";
 
 /** The server cannot know the choice, so it renders the default. */
@@ -28,12 +28,11 @@ export function ThemeToggle({ className }: { className?: string }) {
   return (
     <button
       type="button"
-      onClick={() => applyPreference(next)}
+      onClick={(event) => revealPreference(next, event.currentTarget)}
       aria-label={label}
       title={label}
       className={cn(
-        "flex size-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink",
-        "dark:bg-surface dark:text-accent-ink dark:hover:bg-surface-strong",
+        "flex size-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-accent-soft hover:text-accent-ink md:size-10",
         className,
       )}
     >

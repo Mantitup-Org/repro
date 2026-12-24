@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 
 import { FilesArt, LinesArt, PackagesArt, TimeArt } from "@/components/illustrations/results";
-import { Reveal } from "@/components/motion/reveal";
 import { Container } from "@/components/ui/container";
 import { SectionIntro } from "@/components/ui/section-heading";
 import { site } from "@/config/site";
@@ -32,13 +31,17 @@ export function Results() {
   return (
     <section id="results" aria-labelledby="results-title" className="py-20 lg:py-28">
       <Container>
-        <Reveal>
-          <SectionIntro id="results-title" eyebrow={resultsSection.eyebrow} title={resultsSection.title} className="[&>p]:text-balance">
-            {resultsSection.intro}
-          </SectionIntro>
-        </Reveal>
+        <SectionIntro
+          id="results-title"
+          eyebrow={resultsSection.eyebrow}
+          title={resultsSection.title}
+          underlineLast={2}
+          className="[&>p]:text-balance"
+        >
+          {resultsSection.intro}
+        </SectionIntro>
 
-        <Reveal className="mt-12 sm:mt-14">
+        <div className="mt-12 sm:mt-14">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-border-strong">
             {resultStats.map((stat) => {
               const Art = illustrations[stat.id];
@@ -54,9 +57,9 @@ export function Results() {
               );
             })}
           </dl>
-        </Reveal>
+        </div>
 
-        <Reveal className="mt-10 rounded-xl border border-border bg-panel sm:mt-12">
+        <div className="mt-10 rounded-xl border border-border bg-panel sm:mt-12">
           <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:gap-6 sm:px-6">
             <h3 className="text-label-lg sm:text-[18px]">
               {view === "chart" ? resultsSection.panelTitle : resultsSection.tableTitle}
@@ -125,7 +128,7 @@ export function Results() {
               <ArrowRightIcon size={16} aria-hidden className="transition-transform motion-safe:group-hover:translate-x-1" />
             </a>
           </div>
-        </Reveal>
+        </div>
       </Container>
     </section>
   );

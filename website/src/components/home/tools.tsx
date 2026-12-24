@@ -2,7 +2,6 @@ import { ArrowRightIcon } from "@solar-icons/react/linear";
 import Link from "next/link";
 
 import { HistoryArt, IssueArt, RollbackArt, ServerArt } from "@/components/illustrations/tools";
-import { Reveal, RevealGroup, RevealItem } from "@/components/motion/reveal";
 import { Container } from "@/components/ui/container";
 import { CopyButton } from "@/components/ui/copy-button";
 import { SectionIntro } from "@/components/ui/section-heading";
@@ -19,17 +18,15 @@ export function Tools() {
   return (
     <section id="tools" aria-labelledby="tools-title" className="py-20 lg:py-28">
       <Container>
-        <Reveal>
-          <SectionIntro id="tools-title" eyebrow={toolsSection.eyebrow} title={toolsSection.title}>
-            {toolsSection.intro}
-          </SectionIntro>
-        </Reveal>
+        <SectionIntro id="tools-title" eyebrow={toolsSection.eyebrow} title={toolsSection.title}>
+          {toolsSection.intro}
+        </SectionIntro>
 
-        <RevealGroup className="mt-14 grid gap-5 md:grid-cols-2 lg:gap-6">
+        <div className="mt-14 grid gap-5 md:grid-cols-2 lg:gap-6">
           {tools.map((tool) => {
             const Art = illustrations[tool.id];
             return (
-              <RevealItem key={tool.id} className="min-w-0">
+              <div key={tool.id} className="min-w-0">
                 <article
                   id={`feature-${tool.id}`}
                   aria-labelledby={`tool-${tool.id}`}
@@ -70,10 +67,10 @@ export function Tools() {
                     <CopyButton text={tool.command} />
                   </div>
                 </article>
-              </RevealItem>
+              </div>
             );
           })}
-        </RevealGroup>
+        </div>
       </Container>
     </section>
   );

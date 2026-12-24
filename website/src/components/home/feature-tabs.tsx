@@ -4,12 +4,7 @@ import type { BugIcon } from "@solar-icons/react/linear";
 import { useInView } from "framer-motion";
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
-import { Reveal } from "@/components/motion/reveal";
-import { Container } from "@/components/ui/container";
-import { RichText } from "@/components/ui/rich-text";
-import { SectionIntro } from "@/components/ui/section-heading";
 import { cn } from "@/lib/cn";
-import type { SectionCopy } from "@/types/copy";
 
 const rotationMs = 7000;
 const steps: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 };
@@ -21,8 +16,7 @@ interface Feature<Id extends string> {
 }
 
 interface FeatureTabsProps<Id extends string, T extends Feature<Id>> {
-  anchor: string;
-  section: SectionCopy & { tabsLabel: string; pause: string; play: string };
+  section: { tabsLabel: string; pause: string; play: string };
   items: readonly T[];
   icons: Record<Id, typeof BugIcon>;
   children: (item: T) => ReactNode;
@@ -151,69 +145,59 @@ export function AutoplayControl({ autoplay, section, className }: {
 
 /** Show a selectable list of examples and the active example's details. */
 export function FeatureTabs<Id extends string, T extends Feature<Id>>({
-  anchor, section, items, icons, children,
+  section, items, icons, children,
 }: FeatureTabsProps<Id, T>) {
-  const { id, selected, getTabProps, tabListProps, panelProps, autoplay } = useFeatureTabs(items.length);
+  const { selected, getTabProps, tabListProps, panelProps, autoplay } = useFeatureTabs(items.length);
 
   return (
-    <section id={anchor} aria-labelledby={`${id}-title`} className="py-20 lg:py-28">
-      <Container>
-        <Reveal>
-          <SectionIntro id={`${id}-title`} eyebrow={section.eyebrow} title={section.title}>
-            <RichText text={section.intro} />
-          </SectionIntro>
-        </Reveal>
-
-        <Reveal delay={0.1} className="mt-12 grid overflow-hidden rounded-xl border border-border bg-panel sm:grid-cols-[218px_minmax(0,1fr)] xl:grid-cols-[246px_minmax(0,1fr)]">
-          <div className="flex flex-col border-b border-border bg-surface sm:border-r sm:border-b-0 dark:bg-terminal/50">
-            <div
-              {...tabListProps}
-              aria-label={section.tabsLabel}
-              aria-orientation="vertical"
-              className="relative grid flex-1 auto-rows-fr divide-y divide-border"
-            >
-              <span
-                aria-hidden
-                className="pointer-events-none absolute top-0 left-0 z-10 w-[3px] border-none bg-accent transition-transform duration-300 ease-out"
-                style={{ height: `${100 / items.length}%`, transform: `translateY(${selected * 100}%)` }}
-              />
-              {items.map((item, index) => {
-                const Icon: typeof BugIcon = icons[item.id];
-                const active = index === selected;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    {...getTabProps(index)}
-                    className={cn(
-                      "relative flex items-center gap-3 px-4 py-3 text-left transition-colors duration-300 ease-out focus-visible:-outline-offset-4 sm:py-5 xl:gap-4 xl:px-6",
-                      active ? "bg-panel text-ink dark:bg-accent/10" : "text-muted hover:bg-panel/60 hover:text-ink dark:hover:bg-surface",
-                    )}
-                  >
-                    <Icon size={22} aria-hidden className={cn("transition-colors duration-300 ease-out", active && "text-accent-ink")} />
-                    <span className="flex flex-1 items-center justify-between gap-1 sm:flex-col sm:items-start">
-                      <span className="text-label sm:text-label-lg">{item.title}</span>
-                      {item.option && (
-                        <span aria-hidden className={cn("font-mono text-code transition-colors duration-300 ease-out", active ? "text-accent-ink" : "text-muted")}>
-                          {item.option.split(" ")[0]}
-                        </span>
-                      )}
+    <div className="mt-12 hidden overflow-hidden rounded-xl border border-border bg-panel md:grid md:grid-cols-[218px_minmax(0,1fr)] xl:grid-cols-[246px_minmax(0,1fr)]">
+      <div className="flex flex-col border-r border-border bg-surface dark:bg-terminal/50">
+        <div
+          {...tabListProps}
+          aria-label={section.tabsLabel}
+          aria-orientation="vertical"
+          className="relative grid flex-1 auto-rows-fr divide-y divide-border"
+        >
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-0 left-0 z-10 w-[3px] border-none bg-accent transition-transform duration-300 ease-out"
+            style={{ height: `${100 / items.length}%`, transform: `translateY(${selected * 100}%)` }}
+          />
+          {items.map((item, index) => {
+            const Icon: typeof BugIcon = icons[item.id];
+            const active = index === selected;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                {...getTabProps(index)}
+                className={cn(
+                  "relative flex items-center gap-3 px-4 py-5 text-left transition-colors duration-300 ease-out focus-visible:-outline-offset-4 xl:gap-4 xl:px-6",
+                  active ? "bg-panel text-ink dark:bg-accent/10" : "text-muted hover:bg-panel/60 hover:text-ink dark:hover:bg-surface",
+                )}
+              >
+                <Icon size={22} aria-hidden className={cn("transition-colors duration-300 ease-out", active && "text-accent-ink")} />
+                <span className="flex flex-1 flex-col items-start gap-1">
+                  <span className="text-label-lg">{item.title}</span>
+                  {item.option && (
+                    <span aria-hidden className={cn("font-mono text-code transition-colors duration-300 ease-out", active ? "text-accent-ink" : "text-muted")}>
+                      {item.option.split(" ")[0]}
                     </span>
-                  </button>
-                );
-              })}
-            </div>
-            <AutoplayControl
-              autoplay={autoplay}
-              section={section}
-              className="justify-center border-t border-border px-4 focus-visible:-outline-offset-4 sm:justify-start xl:px-6"
-            />
-          </div>
-          <div {...panelProps} className="min-w-0">
-            {children(items[selected])}
-          </div>
-        </Reveal>
-      </Container>
-    </section>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <AutoplayControl
+          autoplay={autoplay}
+          section={section}
+          className="justify-start border-t border-border px-4 focus-visible:-outline-offset-4 xl:px-6"
+        />
+      </div>
+      <div {...panelProps} className="min-w-0">
+        {children(items[selected])}
+      </div>
+    </div>
   );
 }

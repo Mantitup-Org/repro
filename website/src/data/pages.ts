@@ -24,9 +24,9 @@ export const installPage = {
 
 export const guidesPage = {
   eyebrow: "Guides",
-  title: "Learn by reducing a real bug",
+  title: "Learn by reducing a real bug.",
   intro:
-    "Each guide starts from one of the example projects in the repository, so your numbers should match ours.",
+    "Follow a bug from the first error to a small project you can share. Start with the shop example or pick a bug like yours.",
   meta: {
     title: "Guides",
     description: "Step-by-step walkthroughs for the bugs people meet most often.",

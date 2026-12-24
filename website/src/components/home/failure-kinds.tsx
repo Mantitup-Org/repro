@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AltArrowDownIcon,
   ArrowRightIcon,
   BugIcon,
   ClockCircleIcon,
@@ -19,6 +20,9 @@ import { failureKinds, failuresSection } from "@/data/failures";
 import { units, words } from "@/data/ui";
 import type { FailureKind } from "@/types/failures";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Container } from "@/components/ui/container";
+import { RichText } from "@/components/ui/rich-text";
+import { SectionIntro } from "@/components/ui/section-heading";
 import { FileStack } from "@/components/illustrations/file-stack";
 import type { ExampleResult } from "@/types/examples";
 import { cn } from "@/lib/cn";
@@ -31,12 +35,62 @@ const icons: Record<FailureKind["id"], typeof BugIcon> = {
   build: LayersIcon,
 };
 
-/** The four kinds of failure as tabs, each with its real example. */
 export function FailureKinds() {
   return (
-    <FeatureTabs anchor="failures" section={failuresSection} items={failureKinds} icons={icons}>
-      {(kind) => <Example kind={kind} />}
-    </FeatureTabs>
+    <section id="failures" aria-labelledby="failures-title" className="py-20 lg:py-28">
+      <Container>
+        <SectionIntro
+          id="failures-title"
+          eyebrow={failuresSection.eyebrow}
+          title={failuresSection.title}
+          underlineLast={2}
+        >
+          <RichText text={failuresSection.intro} />
+          <span className="hidden md:inline"> {failuresSection.previewIntro}</span>
+        </SectionIntro>
+        <FailureCards />
+        <FeatureTabs section={failuresSection} items={failureKinds} icons={icons}>
+          {(kind) => <Example kind={kind} />}
+        </FeatureTabs>
+      </Container>
+    </section>
+  );
+}
+
+function FailureCards() {
+  return (
+    <div className="mt-8 grid gap-3 md:hidden">
+      {failureKinds.map((kind, index) => {
+        const Icon = icons[kind.id];
+        return (
+          <details
+            key={kind.id}
+            name="failure-kind"
+            open={index === 0}
+            className="group rounded-xl border border-border bg-panel open:border-accent-line"
+          >
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-1.5 rounded-xl px-3 py-3 min-[360px]:gap-2.5 min-[360px]:px-4 [&::-webkit-details-marker]:hidden">
+              <Icon size={20} aria-hidden className="shrink-0 text-muted group-open:text-accent-ink" />
+              <span className="flex flex-1 flex-wrap items-center justify-between gap-x-2">
+                <span className="text-label font-semibold min-[360px]:text-label-lg">{kind.title}</span>
+                <code className="font-mono text-code text-muted group-open:text-accent-ink max-[360px]:text-[11px]">
+                  {kind.option.split(" ")[0]}
+                </code>
+              </span>
+              <AltArrowDownIcon size={18} aria-hidden className="shrink-0 text-muted group-open:rotate-180 motion-safe:transition-transform" />
+            </summary>
+            <div className="pr-4 pb-1.5 pl-[38px] min-[360px]:pl-[46px]">
+              <p className="text-pretty text-body-sm leading-relaxed text-muted">{kind.description}</p>
+              <Link href={kind.href} className="inline-flex min-h-11 items-center gap-1.5 text-label text-ink hover:text-accent-ink">
+                {failuresSection.docs}
+                <span className="sr-only"> {kind.title}</span>
+                <ArrowRightIcon size={16} aria-hidden />
+              </Link>
+            </div>
+          </details>
+        );
+      })}
+    </div>
   );
 }
 
