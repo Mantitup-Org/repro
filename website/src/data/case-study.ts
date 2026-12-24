@@ -157,8 +157,8 @@ export const storySteps: CaseStep[] = [
 ];
 
 export const reductionsSection = {
-  title: "What was left of five bugs",
-  intro: "Each result was run twice in a clean folder and still failed with the same error.",
+  title: "Explore the bug lab",
+  intro: "Follow the 55 bugs Repro traced to a commit. Each one lives on a separate branch. Switch between working and broken to see how one edit affects the site.",
   columns: { bug: "Bug", before: "Before", after: "After", time: "Time" },
   footnote:
     "TypeScript errors start with fewer files because Repro copies only the files the compiler reads.",
@@ -166,6 +166,8 @@ export const reductionsSection = {
 
 export const reductions: CaseReduction[] = [
   {
+    commit: "401604c4d7b0feef14f314c33bde095ab043ba92",
+    report: "build-search",
     kind: "Vite build",
     error: '"formatCount" is not exported by "embed/search/format.js"',
     before: { files: 192, lines: 9244 },
@@ -173,6 +175,8 @@ export const reductions: CaseReduction[] = [
     seconds: 92,
   },
   {
+    commit: "94e016c8526b0356d3c7dfe8941747cb6b97caad",
+    report: "run-search",
     kind: "Crash",
     error: "Cannot read properties of undefined (reading 'toLowerCase')",
     before: { files: 192, lines: 9244 },
@@ -180,13 +184,17 @@ export const reductions: CaseReduction[] = [
     seconds: 76,
   },
   {
-    kind: "Crash",
+    commit: "10fcc3f0fe79c9b7ab7e875956e4b09d6c023ddb",
+    report: "run-links",
+    kind: "Link check",
     error: "/docs/quick-start links to /docs/scan-options, which does not exist",
     before: { files: 192, lines: 9244 },
     after: { files: 4, lines: 51 },
     seconds: 80,
   },
   {
+    commit: "f1c940f1e22bfa4c4c2478d0ad3d73a2ae5aba9c",
+    report: "ts-badge",
     kind: "TypeScript",
     error: "TS2349: This expression is not callable",
     before: { files: 118, lines: 6429 },
@@ -194,6 +202,8 @@ export const reductions: CaseReduction[] = [
     seconds: 566,
   },
   {
+    commit: "01de44b3b7a634157ebcae07c8aa863e985766c7",
+    report: "ts-pager",
     kind: "TypeScript",
     error: "TS2551: Property 'titel' does not exist on type 'ContentItem'",
     before: { files: 118, lines: 6429 },

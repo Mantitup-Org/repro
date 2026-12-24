@@ -25,6 +25,7 @@ import { units } from "@/data/ui";
 import { cn } from "@/lib/cn";
 import { count } from "@/lib/format";
 import { Snippet } from "./snippet";
+import { BugExplorer } from "./bug-explorer";
 
 function Section({ id, title, intro, children, className }: {
   id?: string;
@@ -98,10 +99,22 @@ function Size({ size, strong }: { size: { files: number; lines: number }; strong
 }
 
 export function Reductions() {
-  const { columns } = reductionsSection;
   return (
     <Section id="reductions" title={reductionsSection.title} intro={reductionsSection.intro}>
-      <table className="mt-10 w-full text-left tabular-nums max-md:block">
+      <BugExplorer />
+      <details className="mt-6">
+        <summary className="cursor-pointer text-label-lg hover:text-accent-ink">Compare all five reductions</summary>
+        <ReductionTable />
+      </details>
+    </Section>
+  );
+}
+
+function ReductionTable() {
+  const { columns } = reductionsSection;
+  return (
+    <>
+      <table className="mt-5 w-full text-left tabular-nums max-md:block">
         <thead className="border-b border-border-strong text-body-sm text-muted max-md:sr-only">
           <tr>
             {Object.values(columns).map((label) => (
@@ -135,7 +148,7 @@ export function Reductions() {
         </tbody>
       </table>
       <p className="mt-4 text-body-sm text-muted">{reductionsSection.footnote}</p>
-    </Section>
+    </>
   );
 }
 
