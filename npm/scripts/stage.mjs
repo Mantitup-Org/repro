@@ -8,7 +8,6 @@
 // folder per package. --allow-missing skips platforms without a program, for
 // trying the packages locally; a release needs every platform.
 
-import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
@@ -24,6 +23,7 @@ import { join, resolve } from "node:path";
 import {
   artifactName,
   binaryName,
+  checkVersion,
   crateVersion,
   mainDir,
   mainPackage,
@@ -80,16 +80,6 @@ function prepareOutput(folder) {
   }
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, MARKER), "Made by npm/scripts/stage.mjs. Safe to delete.\n");
-}
-
-/** Runs the program when it can run here, and checks it reports this version. */
-function checkVersion(platform, binary) {
-  if (platform.os !== process.platform || platform.cpu !== process.arch) return;
-  const output = execFileSync(binary, ["--version"], { encoding: "utf8" }).trim();
-  if (output !== `repro ${version}`) {
-    console.error(`${binary} reports "${output}", but Cargo.toml says ${version}`);
-    process.exit(1);
-  }
 }
 
 /** Makes the package for one platform and returns the path of its program. */

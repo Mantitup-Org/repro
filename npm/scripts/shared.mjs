@@ -1,6 +1,7 @@
 // Facts the release scripts share. The version comes from Cargo.toml, so
 // the npm packages always match the Rust crate.
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +36,15 @@ export function binaryName(platform) {
 /** The folder name CI uses for a platform's build, such as repro-linux-x64. */
 export function artifactName(platform) {
   return `repro-${platform.os}-${platform.cpu}`;
+}
+
+/** Starts the program if it can run here, and checks its version. Returns whether it could. */
+export function checkVersion(platform, binary) {
+  if (platform.os !== process.platform || platform.cpu !== process.arch) return false;
+  const expected = `repro ${crateVersion()}`;
+  const output = execFileSync(binary, ["--version"], { encoding: "utf8" }).trim();
+  if (output !== expected) throw new Error(`${binary} reports "${output}" instead of "${expected}"`);
+  return true;
 }
 
 /** Reads --name value and --flag arguments. */

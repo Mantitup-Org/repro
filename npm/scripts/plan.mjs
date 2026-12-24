@@ -7,7 +7,7 @@
 
 import { appendFileSync } from "node:fs";
 
-import { artifactName, crateVersion, platforms } from "./shared.mjs";
+import { crateVersion, platforms } from "./shared.mjs";
 
 const version = crateVersion();
 
@@ -19,7 +19,15 @@ if (process.env.GITHUB_REF_TYPE === "tag") {
   }
 }
 
-const matrix = platforms.map((platform) => ({ ...platform, artifact: artifactName(platform) }));
+// One job per kind of machine: build.mjs builds all of its platforms.
+const matrix = [...new Set(platforms.map((platform) => platform.runner))].map((runner) => {
+  const builds = platforms.filter((platform) => platform.runner === runner);
+  return {
+    runner,
+    name: builds.map((platform) => `${platform.os}-${platform.cpu}`).join(" + "),
+    targets: builds.map((platform) => platform.target).join(","),
+  };
+});
 const lines = [`version=${version}`, `matrix=${JSON.stringify(matrix)}`];
 
 if (process.env.GITHUB_OUTPUT) {
