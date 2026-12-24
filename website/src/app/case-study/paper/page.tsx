@@ -1,9 +1,11 @@
-import { AltArrowDownIcon, ArrowLeftIcon } from "@solar-icons/react/linear";
+import { ArrowLeftIcon, DocumentTextIcon } from "@solar-icons/react/linear";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { PaperNavigation, PrintPaper } from "@/components/case-study/paper-navigation";
 import { proseClasses } from "@/components/content/content-page";
 import { Container } from "@/components/ui/container";
+import { UnderlinedTitle } from "@/components/ui/section-heading";
 import Content from "@/content/paper.mdx";
 import { paper } from "@/data/paper";
 import { cn } from "@/lib/cn";
@@ -13,74 +15,54 @@ export const metadata: Metadata = {
   alternates: { canonical: paper.href },
 };
 
-function Contents() {
-  return (
-    <ol className="space-y-0.5">
-      {paper.sections.map((section, index) => (
-        <li key={section.id}>
-          <a href={`#${section.id}`} className="flex gap-2.5 rounded-md px-2 py-1.5 text-body-sm text-muted transition-colors hover:text-ink">
-            {/* The reference list has no number, as in the text. */}
-            <span aria-hidden className="w-3 tabular-nums">{index < paper.sections.length - 1 && index + 1}</span>
-            {section.title}
-          </a>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 export default function PaperPage() {
   return (
-    <Container className="py-8 lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-10 lg:py-12">
-      <aside>
-        <div className="lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]">
-          <Link href="/case-study" className="inline-flex min-h-11 items-center gap-1.5 px-2 text-label text-ink hover:text-accent-ink">
-            <ArrowLeftIcon size={16} aria-hidden />
-            {paper.back}
-          </Link>
-          <nav aria-label={paper.contents} className="mt-4 hidden lg:block">
-            <p className="mb-2 px-2 text-label text-ink">{paper.contents}</p>
-            <Contents />
-          </nav>
-        </div>
-      </aside>
-
-      <article className="mt-3 min-w-0 rounded-xl border border-border bg-panel px-5 py-10 sm:px-10 sm:py-14 lg:mt-0">
-        <div className="mx-auto max-w-reading">
-          <header className="text-center">
-            <p className="text-body-sm text-muted">
-              {paper.eyebrow} · {paper.status}
-            </p>
-            <h1 className="mt-4 text-balance text-[clamp(28px,4.6vw,42px)] leading-[1.15] tracking-[-0.025em]">{paper.title}</h1>
-            <p className="mx-auto mt-4 max-w-xl text-balance text-muted sm:text-body-lg">{paper.intro}</p>
-            <p className="mt-6 text-body-sm text-ink-soft">
-              {paper.byline}
-              <span className="block text-muted">
-                {paper.date} · {paper.version}
+    <Container className="pt-6 pb-16 lg:pt-10 lg:pb-24">
+      <div className="mb-9 flex items-center justify-between gap-3 border-b border-border-strong pb-3 lg:mb-12 print:hidden">
+        <Link href="/case-study" className="inline-flex min-h-11 items-center gap-2 text-label text-ink-soft hover:text-accent-ink">
+          <ArrowLeftIcon size={17} aria-hidden />
+          {paper.back}
+        </Link>
+        <PrintPaper />
+      </div>
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[218px_minmax(0,1fr)] lg:gap-14 xl:gap-20 print:block">
+        <PaperNavigation />
+        <article id="technical-report" className="mx-auto w-full min-w-0 max-w-reading lg:mx-0 print:mx-auto">
+          <header>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-code text-muted">
+              <span className="inline-flex items-center gap-2 text-accent-ink uppercase">
+                <DocumentTextIcon size={18} aria-hidden />{paper.eyebrow}
               </span>
+              <span aria-hidden>·</span>
+              {paper.status}
+            </p>
+            <h1 className="mt-5 text-balance text-[clamp(28px,4vw,48px)] leading-[1.12] tracking-[-0.035em]">
+              <UnderlinedTitle title={paper.title} words={2} />
+            </h1>
+            <p className="mt-6 text-pretty text-muted sm:text-body-lg">{paper.intro}</p>
+            <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-muted">
+              <span className="font-semibold text-ink">{paper.byline}</span>
+              <span>{paper.date} · {paper.version}</span>
             </p>
           </header>
 
-          <section aria-labelledby="abstract" className="mt-10 border-y border-border py-7 sm:px-8">
-            <h2 id="abstract" className="text-center text-label-lg">{paper.abstractTitle}</h2>
-            <p className="mt-3 text-pretty text-[15px] leading-relaxed text-ink-soft">{paper.abstract}</p>
+          <section aria-labelledby="abstract" className="mt-10 border-l-[3px] border-accent pl-5 sm:pl-7">
+            <h2 id="abstract" className="text-[21px]">{paper.abstractTitle}</h2>
+            <p className="mt-3 text-pretty leading-[1.8] text-ink-soft">{paper.abstract}</p>
           </section>
 
-          <details className="group mt-6 rounded-lg border border-border lg:hidden">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-label [&::-webkit-details-marker]:hidden">
-              {paper.contents}
-              <AltArrowDownIcon size={16} aria-hidden className="group-open:rotate-180" />
-            </summary>
-            <div className="border-t border-border p-2">
-              <Contents />
-            </div>
-          </details>
-
-          <div className={cn(proseClasses, "mt-10 max-w-none [&_em]:pr-[0.12em] [&_h3]:mt-8 [&_th]:py-2.5 [&_li[id]]:scroll-mt-24 [&_li[id]]:text-body-sm [&_li:target]:bg-accent-soft")}>
+          <div className={cn(
+            proseClasses,
+            "mt-12 leading-[1.8] [overflow-wrap:anywhere] sm:text-[17px] [&_em]:pr-[0.12em]",
+            "[&_h2]:border-t [&_h2]:border-border-strong [&_h2]:pt-7 [&_h2]:tracking-tight [&_h3]:mt-9 [&_h3]:text-[19px]",
+            "[&_table]:min-w-[28rem] [&_table]:[overflow-wrap:normal] [&_th]:py-2.5 [&_td:first-child]:font-medium",
+            "[&_table:has(th:nth-child(5))]:min-w-[39rem] [&_li[id]]:text-body-sm [&_li:target]:bg-accent-soft",
+            "[&_code]:whitespace-pre-wrap print:[&_table]:min-w-0! print:[&_td]:px-1.5 print:[&_th]:px-1.5",
+          )}>
             <Content />
           </div>
-        </div>
-      </article>
+        </article>
+      </div>
     </Container>
   );
 }
