@@ -3,10 +3,10 @@ import { ArrowRightUpIcon, CloseIcon, HamburgerMenuIcon } from "@solar-icons/rea
 import { headerLinks } from "@/config/navigation";
 import { header } from "@/data/layout";
 import { ButtonLink } from "@/components/ui/button";
+import { SessionAction } from "./session-action";
 import { GitHubIcon } from "@/components/ui/github-icon";
-import { HeaderFrame } from "./header-frame";
 import { HideOnPage } from "./hide-on-page";
-import { DashboardLink } from "./plan";
+import { HeaderFrame } from "./header-frame";
 import { Logo } from "./logo";
 import { NavLink } from "./nav-link";
 import { ThemeToggle } from "./theme-toggle";
@@ -26,7 +26,6 @@ const barClasses = [
  * The page it leads to does not show it at all.
  */
 const startSlotClasses = [
-  "[header:has([data-dashboard-link])_&]:hidden",
   // The padding leaves room for the focus ring; the negative margins cancel it out.
   "-my-1 -mr-1 overflow-hidden py-1 pr-1 transition-[max-width,opacity,translate,visibility,margin,padding] duration-300 ease-out motion-reduce:transition-none",
   "max-w-40 opacity-100",
@@ -70,7 +69,6 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center">
-          <DashboardLink />
           <ThemeToggle />
           <div className="hidden items-center md:flex">
             <span aria-hidden className="mx-1.5 h-5 w-px bg-border-strong" />
@@ -88,13 +86,15 @@ export function SiteHeader() {
                 className="-ml-1 hidden text-muted lg:block motion-safe:transition-transform motion-safe:group-hover/github:translate-x-0.5 motion-safe:group-hover/github:-translate-y-0.5"
               />
             </a>
-            <HideOnPage href={header.start.href}>
-              <div className={startSlotClasses}>
-                <ButtonLink href={header.start.href} className="ml-2 max-lg:px-3 max-lg:text-label lg:ml-3">
-                  {header.start.label}
-                </ButtonLink>
-              </div>
-            </HideOnPage>
+            <SessionAction>
+              <HideOnPage href={header.start.href}>
+                <div className={startSlotClasses}>
+                  <ButtonLink href={header.start.href} className="ml-2 max-lg:px-3 max-lg:text-label lg:ml-3">
+                    {header.start.label}
+                  </ButtonLink>
+                </div>
+              </HideOnPage>
+            </SessionAction>
           </div>
           <MobileMenu />
         </div>
@@ -134,11 +134,13 @@ function MobileMenu() {
           {header.github.label}
           <ArrowRightUpIcon size={18} aria-hidden className="ml-auto text-muted" />
         </a>
-        <HideOnPage href={header.start.href}>
-          <ButtonLink href={header.start.href} className="mt-2 h-11 w-full">
-            {header.start.label}
-          </ButtonLink>
-        </HideOnPage>
+        <SessionAction mobile>
+          <HideOnPage href={header.start.href}>
+            <ButtonLink href={header.start.href} className="mt-2 h-11 w-full">
+              {header.start.label}
+            </ButtonLink>
+          </HideOnPage>
+        </SessionAction>
       </nav>
     </details>
   );
