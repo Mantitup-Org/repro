@@ -45,7 +45,12 @@ pub struct Tree(*mut c_void);
 // SAFETY: a job handle may be used and closed from any thread.
 unsafe impl Send for Tree {}
 
-pub fn prepare(_: &mut Command) {}
+/// Held while a child starts. Windows needs nothing here.
+pub struct Spawning;
+
+pub fn prepare(_: &mut Command) -> Spawning {
+    Spawning
+}
 
 impl Tree {
     pub fn adopt(child: &Child) -> io::Result<Self> {

@@ -9,7 +9,7 @@ use std::io;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command};
 use std::sync::Once;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 
 const SIGHUP: i32 = 1;
 const SIGINT: i32 = 2;
@@ -29,52 +29,83 @@ unsafe extern "C" {
 /// about one command per core at once. A group that finds no slot is still
 /// stopped by `kill`, only not when Repro is interrupted.
 static GROUPS: [AtomicI32; 256] = [const { AtomicI32::new(0) }; 256];
+/// Children started and not yet in `GROUPS`.
+static SPAWNING: AtomicUsize = AtomicUsize::new(0);
+/// A signal that arrived while a child was starting, 0 for none.
+static PENDING: AtomicI32 = AtomicI32::new(0);
+
+/// Not a slot: the group was never registered, or was released.
+const NO_SLOT: usize = usize::MAX;
 
 /// A process group led by the child.
-pub struct Tree(i32);
+pub struct Tree {
+    group: i32,
+    slot: AtomicUsize,
+}
 
-pub fn prepare(command: &mut Command) {
+/// Held from `prepare` until the child's tree is adopted, or its start
+/// failed. A signal in between waits for it, so the new group is stopped too.
+pub struct Spawning(());
+
+impl Drop for Spawning {
+    fn drop(&mut self) {
+        if SPAWNING.fetch_sub(1, Ordering::SeqCst) == 1 {
+            let number = PENDING.load(Ordering::SeqCst);
+            if number != 0 {
+                stop_all(number);
+            }
+        }
+    }
+}
+
+pub fn prepare(command: &mut Command) -> Spawning {
+    static HANDLERS: Once = Once::new();
+    HANDLERS.call_once(|| {
+        for number in [SIGHUP, SIGINT, SIGTERM] {
+            // SAFETY: `on_signal` only uses atomics and calls functions that
+            // are safe in a signal handler.
+            let before = unsafe { signal(number, on_signal as extern "C" fn(i32) as usize) };
+            // A signal Repro was started to ignore, as under `nohup`, stays
+            // ignored.
+            if before == IGNORE {
+                // SAFETY: restores the action Repro started with.
+                unsafe { signal(number, IGNORE) };
+            }
+        }
+    });
     command.process_group(0);
+    SPAWNING.fetch_add(1, Ordering::SeqCst);
+    Spawning(())
 }
 
 impl Tree {
     pub fn adopt(child: &Child) -> io::Result<Self> {
-        static HANDLERS: Once = Once::new();
-        HANDLERS.call_once(|| {
-            for number in [SIGHUP, SIGINT, SIGTERM] {
-                // SAFETY: `stop_all` only reads atomics and calls functions
-                // that are safe in a signal handler.
-                let before = unsafe { signal(number, stop_all as extern "C" fn(i32) as usize) };
-                // A signal Repro was started to ignore, as under `nohup`,
-                // stays ignored.
-                if before == IGNORE {
-                    // SAFETY: restores the action Repro started with.
-                    unsafe { signal(number, IGNORE) };
-                }
-            }
-        });
         let group = child.id() as i32;
-        let _ = GROUPS.iter().find(|slot| {
-            slot.compare_exchange(0, group, Ordering::SeqCst, Ordering::SeqCst)
-                .is_ok()
-        });
-        Ok(Self(group))
+        let slot = GROUPS
+            .iter()
+            .position(|slot| {
+                slot.compare_exchange(0, group, Ordering::SeqCst, Ordering::SeqCst)
+                    .is_ok()
+            })
+            .unwrap_or(NO_SLOT);
+        Ok(Self {
+            group,
+            slot: AtomicUsize::new(slot),
+        })
     }
 
     pub fn kill(&self) {
         // SAFETY: a negative id signals the group created in `prepare`.
-        unsafe { kill(-self.0, SIGKILL) };
+        unsafe { kill(-self.group, SIGKILL) };
         self.release();
     }
 
-    /// Forget the group, before its leader is waited for and its id can be
-    /// given to another process.
+    /// Free the group's slot, once, before its leader is waited for and its
+    /// id can be given to another process.
     fn release(&self) {
-        if let Some(slot) = GROUPS
-            .iter()
-            .find(|slot| slot.load(Ordering::SeqCst) == self.0)
-        {
-            let _ = slot.compare_exchange(self.0, 0, Ordering::SeqCst, Ordering::SeqCst);
+        let slot = self.slot.swap(NO_SLOT, Ordering::SeqCst);
+        if let Some(slot) = GROUPS.get(slot) {
+            slot.store(0, Ordering::SeqCst);
         }
     }
 }
@@ -85,9 +116,25 @@ impl Drop for Tree {
     }
 }
 
-/// Kill every live group, then stop the way the signal would have stopped
-/// Repro, so the shell sees the usual exit status.
-extern "C" fn stop_all(number: i32) {
+/// Stop now, unless a child is starting: the last `Spawning` to finish then
+/// stops, once the new group is registered.
+extern "C" fn on_signal(number: i32) {
+    PENDING.store(number, Ordering::SeqCst);
+    if SPAWNING.load(Ordering::SeqCst) == 0 {
+        kill_all();
+        // A child that began to start meanwhile is left to its `Spawning`.
+        if SPAWNING.load(Ordering::SeqCst) == 0 {
+            exit_with(number);
+        }
+    }
+}
+
+fn stop_all(number: i32) {
+    kill_all();
+    exit_with(number);
+}
+
+fn kill_all() {
     for slot in &GROUPS {
         let group = slot.load(Ordering::SeqCst);
         if group > 0 {
@@ -95,9 +142,43 @@ extern "C" fn stop_all(number: i32) {
             unsafe { kill(-group, SIGKILL) };
         }
     }
+}
+
+/// Stop the way the signal would have stopped Repro, so the shell sees the
+/// usual exit status.
+fn exit_with(number: i32) {
     // SAFETY: `signal` and `raise` are async-signal-safe.
     unsafe {
         signal(number, DEFAULT);
         raise(number);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn registered(group: i32) -> bool {
+        GROUPS
+            .iter()
+            .any(|slot| slot.load(Ordering::SeqCst) == group)
+    }
+
+    #[test]
+    fn a_released_tree_leaves_a_newer_group_with_its_id_alone() {
+        let mut command = Command::new("sleep");
+        command.arg("30");
+        let spawning = prepare(&mut command);
+        let mut child = command.spawn().unwrap();
+        let old = Tree::adopt(&child).unwrap();
+        drop(spawning);
+        old.kill();
+        child.wait().unwrap();
+        // A new group that was given the same id.
+        let new = Tree::adopt(&child).unwrap();
+        drop(old);
+        assert!(registered(new.group));
+        drop(new);
+        assert!(!registered(child.id() as i32));
     }
 }
