@@ -94,7 +94,7 @@ fn explains_what_the_command_did_not_do() {
     let message = stderr(&reduce("invoice", &run, &[]).2);
     assert!(message.contains("sent no request"), "{message}");
 
-    let run = ["--run", "node -e setInterval(Date,99)", "--wrong", "x"];
+    let run = ["--run", "node -e \"setInterval(Date,99)\"", "--wrong", "x"];
     let limited = [&run[..], &["--timeout", "2"]].concat();
     let message = stderr(&reduce("invoice", &limited, &[]).2);
     assert!(message.contains("has to end by itself"), "{message}");
