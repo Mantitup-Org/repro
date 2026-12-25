@@ -94,6 +94,11 @@ impl Oracle {
         Ok(recording)
     }
 
+    /// Use answers that were saved earlier instead of recording them now.
+    pub fn use_recording(&mut self, recording: Recording) {
+        self.recording = Some(Arc::new(recording));
+    }
+
     pub fn has_recording(&self) -> bool {
         self.recording.is_some()
     }

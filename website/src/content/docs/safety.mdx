@@ -23,7 +23,13 @@ Child processes receive a short list of environment variables. Add more with `--
 
 ## API recordings
 
-With [`--record`](/docs/api-errors) or `--request`, the exported folder holds the answers of the APIs your command called. Passwords, tokens and cookies are replaced. Other data in the answers is kept.
+With [`--record`](/docs/api-errors) or `--request`, the exported folder holds the answers of the APIs and the PostgreSQL database your command called. Passwords, tokens and cookies are replaced. Other data in the answers is kept.
+
+## Running apps
+
+[`repro/catch`](/docs/crash) saves errors, requests and the answers of APIs and PostgreSQL in `.repro/crashes`, on the computer the app runs on. Passwords, tokens and cookies are replaced. It sends nothing unless you set `REPRO_KEY` for Repro Pro. Then it sends a summary of each error, and with `REPRO_SEND=replay` also the request and the answers.
+
+The [script for websites](/docs/browser-errors) sends errors from your visitors' browsers, with the last buttons they pressed. It never reads what they type.
 
 ## Before you share
 

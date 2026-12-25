@@ -36,6 +36,20 @@ repro reduce . --build "npm run build" --out ../my-repro
 
 `scan`, `--run`, `--test` and `--build` run the project's code with your permissions, many times. Use them only on code you trust.
 
+## Errors in a running app
+
+Install the package in your project and start your Node.js server with the catcher:
+
+```sh
+node --require @mantitup/repro/catch src/server.js
+npx @mantitup/repro crash .                         # list what was caught
+npx @mantitup/repro crash . <id> --out ../my-repro  # show it again and reduce it
+```
+
+Each error is saved in `.repro/crashes` with its request and the answers of APIs and PostgreSQL behind it. Passwords, tokens and cookies are replaced first. [How it works](https://repro.mantitup.tech/docs/crash).
+
+For errors in your visitors' browsers, there is `@mantitup/repro/browser`. [How to use it](https://repro.mantitup.tech/docs/browser-errors).
+
 ## What you need
 
 - Node.js 18 or later

@@ -21,8 +21,23 @@
   "bin": {
     "repro": "bin/repro.js"
   },
+  "exports": {
+    "./browser": {
+      "types": "./browser.d.mts",
+      "default": "./browser.mjs"
+    },
+    "./catch": {
+      "types": "./catch.d.cts",
+      "default": "./catch.cjs"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "bin",
+    "browser.d.mts",
+    "browser.mjs",
+    "catch.cjs",
+    "catch.d.cts",
     "lib",
     "platforms.json"
   ],

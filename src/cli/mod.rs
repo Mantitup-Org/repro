@@ -2,6 +2,7 @@
 
 mod args;
 mod cloud;
+mod crash;
 mod demo;
 mod investigate;
 mod issue;
@@ -39,6 +40,7 @@ pub fn run(args: impl Iterator<Item = String>) -> ExitCode {
         Ok(Command::Logout) => cloud::logout(&ui).map_err(io::Error::other),
         Ok(Command::Whoami) => cloud::whoami(&ui).map_err(io::Error::other),
         Ok(Command::Investigate(options)) => investigate::run(&options, &ui),
+        Ok(Command::Crash(options)) => crash::run(&options, &ui),
         Ok(Command::Issue(dir)) => issue::run(&dir),
         Ok(Command::Mcp(dir)) => mcp::run(&dir),
         Ok(Command::Scan(options)) => scan::run(&options, &ui),

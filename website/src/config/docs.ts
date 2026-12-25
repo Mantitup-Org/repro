@@ -49,6 +49,16 @@ export const docs: ContentGroup[] = [
         description: "Reduce one failure that you name.",
       },
       {
+        slug: "crash",
+        title: "repro crash",
+        description: "Catch an error in a running Node.js app and reduce it.",
+      },
+      {
+        slug: "browser-errors",
+        title: "Browser errors",
+        description: "Report the errors in your visitors' browsers.",
+      },
+      {
         slug: "bisect",
         title: "repro bisect",
         description: "Find the Git commit where a check started failing.",

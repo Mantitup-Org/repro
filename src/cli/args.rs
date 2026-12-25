@@ -11,6 +11,7 @@ Usage:
   repro reduce <project> <failure> --out <folder> [options]
   repro bisect <project> --good <commit> [--bad <commit>] <failure>
   repro dependencies <project> --from <commit|lockfile> <failure>
+  repro crash <project> [<id>] --out <folder> [options]
   repro issue <reproduction>     Print a GitHub issue draft as Markdown
   repro mcp <project>            Serve local scans and reductions over stdio
   repro login | logout | whoami  Connect this computer to your Repro account
@@ -23,6 +24,10 @@ Both accept --pick, --project, --timeout and --env. Use only trusted code.
 
 scan finds the project's checks (TypeScript, Vitest or Jest, the build
 script), runs them, lists every failure and reduces the ones you choose.
+
+crash shows an error of a running Node.js app again and reduces it. Start the
+app with: node --require @mantitup/repro/catch server.js
+Without an id, it lists what was caught.
 
 The failure to keep, one of:
   --diagnostic <code>     A TypeScript error, such as TS2322
@@ -49,7 +54,13 @@ Options for reduce:
   --record                With --run, call the real API once, then use the same
                           answers offline. Passwords and tokens are not saved
 
-Options for both:
+Options for crash:
+  --out <folder>          A new folder for the reproduction, outside the project
+  --run <command>         Start the app this way, such as \"node src/server.js\"
+  --header <name: value>  Replace a header of the request, such as a test sign-in
+                          (repeatable)
+
+Options for all of them:
   --install               Verify with a fresh `npm ci` (uses the network)
   --keep-dependencies     Do not remove dependencies from package.json
   --env <name>            Pass this environment variable to commands (repeatable)
@@ -75,6 +86,7 @@ pub enum Command {
     Mcp(PathBuf),
     Scan(ScanOptions),
     Reduce(ReduceOptions),
+    Crash(super::crash::CrashOptions),
     Help,
     Version,
 }
@@ -153,6 +165,8 @@ pub struct ReduceOptions {
     pub exact: Option<String>,
     /// Record the command's API answers and use them in every check.
     pub record: bool,
+    /// Use what was saved when a running app failed. Not an option either.
+    pub crash: Option<super::crash::Crash>,
     pub settings: Settings,
 }
 
@@ -221,6 +235,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> 
             }
         }
         Some("scan") => return parse_scan(args),
+        Some("crash") => return parse_crash(args),
         Some("help" | "--help" | "-h") => Command::Help,
         Some("--version" | "-V") => Command::Version,
         Some(other) => return Err(format!("Unknown command: {other}")),
@@ -289,6 +304,7 @@ fn parse_check(name: &str, mut args: impl Iterator<Item = String>) -> Result<Com
         pick,
         config,
         exact: None,
+        crash: None,
         settings,
     };
     let source = match name {
@@ -391,6 +407,44 @@ fn parse_share(mut args: impl Iterator<Item = String>) -> Result<Command, String
         expires,
         only,
         yes,
+    }))
+}
+
+fn parse_crash(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
+    let (mut project, mut crash, mut out, mut run) = (None, None, None, None);
+    let mut headers = Vec::new();
+    let mut settings = Settings::default();
+    while let Some(arg) = args.next() {
+        let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
+        match arg.as_str() {
+            "--help" | "-h" => return Ok(Command::Help),
+            "--out" => out = Some(PathBuf::from(value()?)),
+            "--run" => run = Some(non_empty(&arg, value()?)?),
+            "--header" => {
+                let text = value()?;
+                let (name, value) = text
+                    .split_once(':')
+                    .filter(|(name, _)| !name.trim().is_empty())
+                    .ok_or("--header needs a name and a value, such as \"cookie: a=1\"")?;
+                headers.push((name.trim().to_owned(), value.trim().to_owned()));
+            }
+            _ if settings.read(&arg, &mut value)? => {}
+            option if option.starts_with('-') => return Err(format!("Unknown option: {option}")),
+            path if project.is_none() => project = Some(PathBuf::from(path)),
+            id if crash.is_none() => crash = Some(id.to_owned()),
+            extra => return Err(format!("Unexpected argument: {extra}")),
+        }
+    }
+    if crash.is_some() && out.is_none() {
+        return Err("Choose a new folder with --out.".to_owned());
+    }
+    Ok(Command::Crash(super::crash::CrashOptions {
+        project: project.ok_or("Choose a project folder.")?,
+        crash,
+        out,
+        run,
+        headers,
+        settings,
     }))
 }
 
@@ -608,6 +662,20 @@ mod tests {
         assert_eq!(options.config.as_deref(), Some("tsconfig.app.json"));
         assert_eq!(parse_numbers("2, 2 5"), Ok(vec![2, 5]));
         assert!(parse_numbers("0").is_err() && parse_numbers(",").is_err());
+    }
+
+    #[test]
+    fn reads_a_crash() {
+        let line = "crash app 0123456789 --out o --header cookie:a=1 --env KEY";
+        let Ok(Command::Crash(options)) = parse_text(line) else {
+            panic!("not read");
+        };
+        assert_eq!(options.crash.as_deref(), Some("0123456789"));
+        assert_eq!(options.headers, [("cookie".to_owned(), "a=1".to_owned())]);
+        assert_eq!(options.settings.env, ["KEY"]);
+        assert!(matches!(parse_text("crash app"), Ok(Command::Crash(_))));
+        assert!(parse_text("crash app 0123456789").is_err());
+        assert!(parse_text("crash app 0123456789 --out o --header x").is_err());
     }
 
     #[test]

@@ -139,7 +139,7 @@ fn keeps_the_request_that_gets_a_wrong_answer() {
     let (_temporary, out, output) = reduce("receipts", &[&run[..], &status].concat(), &env);
     let message = stderr(&output);
     assert!(output.status.success(), "{message}");
-    assert!(message.contains("Recorded 5 API answers"), "{message}");
+    assert!(message.contains("Recorded 5 answers"), "{message}");
     let code = read(&out, "src/index.js");
     assert!(code.contains("amount: order.amount"), "{code}");
     assert!(!code.contains("toISOString"), "{code}");

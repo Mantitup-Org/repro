@@ -51,11 +51,25 @@ repro reduce <project> --build "npm run build" --out <folder>
 - `--wrong` keeps a wrong line of output from a command that does not fail. Give it as much of the line as you can. Then check that the remaining code still has the user's mistake: Repro keeps the line, not its reason.
 - `--record` runs the command once with the real API and then uses the same answers offline. Ask the user before this run, because it can create or change real data.
 - `--request` keeps a wrong API answer, with `--status <code>` or `--empty <field>`, such as `--empty customer.email`. It records too.
-- The command must end by itself. A server that keeps running cannot be checked.
+- The command must end by itself. For a server, use `repro crash`, below.
 - `--test` takes the test's name or part of it.
 - When several failures match, choose one with `--pick <number>`.
 - For a TypeScript project with several configurations, add `--project tsconfig.app.json`.
 - Commands see only a short list of environment variables. Pass others the project needs with `--env NAME`, once per variable.
+
+## Reduce an error of a running server
+
+```sh
+npm install @mantitup/repro
+node --require @mantitup/repro/catch src/server.js
+npx @mantitup/repro crash <project>
+npx @mantitup/repro crash <project> <id> --out <folder>
+```
+
+- With the catcher loaded, send the request that fails. The error, the request and the answers of APIs and PostgreSQL are saved in `.repro/crashes`. Then `crash` without an id lists the errors, and `crash` with one shows it again and reduces it.
+- Ask the user before installing the package or restarting their server with the catcher.
+- `crash` starts the app many times. PostgreSQL is replaced by the saved answers. If it uses another database, ask which one it may use, and pass its variables with `--env`.
+- If the app runs from a build folder, add `--run "node src/server.js"`. If the route needs a sign-in, add `--header "cookie: <value>"`.
 
 ## Read the result
 

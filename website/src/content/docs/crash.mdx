@@ -1,0 +1,92 @@
+```sh
+npm install @mantitup/repro
+node --require @mantitup/repro/catch src/server.js
+```
+
+`repro/catch` watches a running Node.js app. When a request ends with a 5xx status, or the app crashes, it saves the error, the request and the answers the app got from APIs and its PostgreSQL database. `repro crash` then starts your app, sends the same request with the same answers, checks that the same error comes back and reduces the code.
+
+You don't write a failing test or a script first. The error itself is the recipe.
+
+## See what was caught
+
+```sh
+npx @mantitup/repro crash .
+```
+
+Each error has an id. Errors with the same text, thrown by the same function, share one.
+
+## Reduce one
+
+```sh
+npx @mantitup/repro crash . 4f1c09a2be --out ../label-repro
+```
+
+| Option | Purpose |
+| --- | --- |
+| `--out <folder>` | A new folder for the reproduction, outside the project. |
+| `--run "<command>"` | Start the app this way. By default, Repro uses the command that was running when the error was caught. |
+| `--header "<name>: <value>"` | Replace a header of the request. Sign-ins are not saved, so a route that needs one gets it here. Repeat it for more. |
+
+The [shared options](/docs/options), such as `--env` and `--time-limit`, work too.
+
+## Example
+
+The [delivery example](https://github.com/Mantitup-Org/repro/tree/main/examples/delivery) is a small server that crashes for customers without an email address. Start its API and the server, each in its own terminal:
+
+```sh
+node examples/receipts-api.mjs
+```
+
+```sh
+cd examples/delivery
+npm install --no-save @mantitup/repro
+node --require @mantitup/repro/catch src/server.js
+```
+
+In a third terminal, send the request that fails, then reduce the error with the id that `repro crash` lists:
+
+```sh
+cd examples/delivery
+node -e "fetch('http://127.0.0.1:4700/labels', { method: 'POST', body: JSON.stringify({ orderId: 5, carrier: 'post' }) })"
+npx @mantitup/repro crash .
+npx @mantitup/repro crash . <id> --out ../../../delivery-repro
+```
+
+Repro reduced it from **86 lines to 37** in about a minute. The line that fails, `customer.email.trim()`, is still there.
+
+## Errors the app handles
+
+`repro/catch` notices errors that a request handler lets through and errors printed with `console.error`. For an error your code handles silently, report it yourself:
+
+```js
+import { report } from "@mantitup/repro/catch";
+
+try {
+  await sync();
+} catch (error) {
+  report(error);
+}
+```
+
+## What is saved
+
+One file for each error, in `.repro/crashes` inside your project. The folder ignores itself in Git. Set `REPRO_DIR` to use another folder.
+
+Before anything is saved, Repro replaces cookies, sign-in headers, fields with names such as `password` or `token`, and the values of environment variables such as `API_KEY`.
+
+<Callout type="warning" title="Other data is kept">
+  Names, addresses and other data in the request, the API answers and the database rows stay, because the bug may depend on them. Read the reproduction before you share it.
+</Callout>
+
+Nothing leaves your computer unless you set `REPRO_KEY`, which connects the app to your Repro Pro account.
+
+## Limits
+
+- Only Node.js apps, version 18 or later. Cloudflare Workers are not supported. For errors on your web pages, see [browser errors](/docs/browser-errors).
+- Only HTTP and PostgreSQL are replayed. An error that depends on another database, a WebSocket or HTTP/2 may not come back, and Repro says so.
+- If the app runs from a build folder such as `dist`, name the source: `--run "node src/server.js"`.
+- Bodies over 256 KB are not saved, so those errors cannot be replayed.
+
+<Callout type="warning" title="This runs your code">
+  `repro crash` starts your app many times with your permissions. PostgreSQL is replaced by the saved answers. If the app uses another database, point it at a test one, not the real one.
+</Callout>

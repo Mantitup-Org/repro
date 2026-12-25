@@ -1,4 +1,4 @@
-//! Record the API answers a command gets, and give it the same ones in every
+//! Record the answers a command gets from APIs and databases, and give it the same ones in every
 //! check, so that a bug shows without a network and the same way every time.
 //!
 //! `api.cjs` does the work inside Node.js. It writes what happened to a log.
@@ -60,6 +60,10 @@ impl Exchange {
     /// The error message in the answer, which tells one failing answer from
     /// another.
     fn message(&self) -> Option<&str> {
+        // The error itself, if the server printed it, says more than its answer.
+        if let Some(caught) = self.answer.get("caught") {
+            return caught.as_str();
+        }
         if let Some(json) = self.answer.get("json") {
             return ["message", "error", "detail", "title"]
                 .iter()
@@ -81,6 +85,14 @@ impl Exchange {
 /// `GET https://api.example.com/orders/5 returned 500`
 impl fmt::Display for Exchange {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(sql) = self.request.get("sql").and_then(Value::as_str) {
+            let short: String = sql.chars().take(80).collect();
+            let error = self.answer.get("error").map(|e| text(e, "message"));
+            return match error {
+                Some(error) => write!(f, "{short} failed: {error}"),
+                None => write!(f, "{short}"),
+            };
+        }
         write!(f, "{} {} ", self.method(), self.url())?;
         match self.status() {
             Some(status) => write!(f, "returned {status}"),
@@ -247,6 +259,23 @@ impl Recording {
             .iter()
             .filter_map(|(_, entry)| Exchange::read(entry))
             .collect();
+        Self::new(exchanges, command, Vec::new())
+    }
+
+    /// The answers and the request that `npm/repro/catch.cjs` saved when an
+    /// app failed.
+    pub fn caught(requests: &[Value], command: &str, send: Option<Value>) -> io::Result<Self> {
+        let exchanges = requests.iter().filter_map(Exchange::read).collect();
+        let mut more = vec![("caught".to_owned(), Value::Bool(true))];
+        more.extend(send.map(|send| ("send".to_owned(), send)));
+        Self::new(exchanges, command, more)
+    }
+
+    fn new(
+        exchanges: Vec<Exchange>,
+        command: &str,
+        more: Vec<(String, Value)>,
+    ) -> io::Result<Self> {
         let requests = exchanges
             .iter()
             .map(|exchange| {
@@ -256,14 +285,13 @@ impl Recording {
                 ])
             })
             .collect();
-        let file = Value::Object(vec![
-            ("command".to_owned(), Value::String(command.to_owned())),
-            ("requests".to_owned(), Value::Array(requests)),
-        ])
-        .write("  ");
+        let mut members = vec![("command".to_owned(), Value::String(command.to_owned()))];
+        members.extend(more);
+        members.push(("requests".to_owned(), Value::Array(requests)));
+        let file = Value::Object(members).write("  ");
         if file.len() > MAX_RECORDING {
             return Err(io::Error::other(
-                "The API answers are larger than 4 MiB together. Ask the API for less data.",
+                "The recorded answers are larger than 4 MiB together. Ask for less data.",
             ));
         }
         Ok(Self {
