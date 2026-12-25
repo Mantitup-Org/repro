@@ -520,9 +520,7 @@ fn use_signed_in(mut credentials: Credentials) -> Result<(Credentials, Me), Call
 
 fn describe(err: CallError) -> String {
     match err {
-        CallError::Denied => {
-            "Repro Pro did not accept your sign-in. Run `repro login`.".to_owned()
-        }
+        CallError::Denied => "Repro Pro did not accept your sign-in. Run `repro login`.".to_owned(),
         CallError::Failed(message) => message,
     }
 }
@@ -808,7 +806,7 @@ pub fn share(options: &ShareOptions, ui: &Ui) -> Result<(), String> {
 /// The request and API answers of an error an app reported.
 pub fn crash(id: &str, ui: &Ui) -> Result<Value, String> {
     ui.info(format!(
-        "{id} is not in this project, so it is loaded from Repro Cloud"
+        "{id} is not in this project, so it is loaded from Repro Pro"
     ));
     let (credentials, _) = ensure_signed_in(ui)?;
     let (status, reply) = post(
@@ -823,7 +821,7 @@ pub fn crash(id: &str, ui: &Ui) -> Result<Value, String> {
             .filter(|replay| replay.get("error").is_some())
             .cloned()
             .ok_or_else(|| {
-                "Repro Cloud has this error, but not the request that caused it. \
+                "Repro Pro has this error, but not the request that caused it. \
                  Set REPRO_SEND=replay where the app runs, or copy the file from its \
                  .repro/crashes folder."
                     .to_owned()
@@ -833,7 +831,7 @@ pub fn crash(id: &str, ui: &Ui) -> Result<Value, String> {
             base_url()
         )),
         404 => Err(format!("No error of yours has the id {id}.")),
-        other => Err(format!("Repro Cloud answered with status {other}.")),
+        other => Err(format!("Repro Pro answered with status {other}.")),
     }
 }
 

@@ -11,7 +11,7 @@ export interface BrowserError {
 export interface WatchOptions {
   /** The browser key from Production errors. Without one, nothing is sent. */
   key?: string;
-  /** Where Repro Cloud lives. */
+  /** Where Repro Pro lives. */
   url?: string;
   /** Starts of addresses with something private after them, such as "/share/". */
   hidePaths?: string[];

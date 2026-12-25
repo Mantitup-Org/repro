@@ -10,7 +10,7 @@
 //   npx @mantitup/repro crash .
 //
 // lists what was caught. Nothing leaves the computer unless REPRO_KEY is set.
-// With it, a summary of each error goes to Repro Cloud, and REPRO_SEND=replay
+// With it, a summary of each error goes to Repro Pro, and REPRO_SEND=replay
 // also sends the request and the API answers.
 //
 // It only watches: the app's own requests and answers are not changed.
@@ -438,7 +438,7 @@ function start(api) {
     if (!old) process.stderr.write(`[repro] Saved ${crash.error.text.split("\n")[0]}. Reproduce it with: npx @mantitup/repro crash . ${crash.id} --out <folder>\n`);
   }
 
-  // ---- Repro Cloud ---------------------------------------------------------
+  // ---- Repro Pro ---------------------------------------------------------
 
   const waiting = new Map();
   let timer;
@@ -479,7 +479,7 @@ function start(api) {
     try {
       const { status } = await during.exit(() =>
         realFetch(`${cloud}/api/d/errors`, { method: "POST", headers, body: take(), signal: AbortSignal.timeout(10_000) }));
-      if (status === 401) complain(new Error("Repro Cloud does not accept REPRO_KEY"));
+      if (status === 401) complain(new Error("Repro Pro does not accept REPRO_KEY"));
     } catch {
       // Without a connection the files are still there.
     }
