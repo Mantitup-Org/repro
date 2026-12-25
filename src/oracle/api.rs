@@ -60,6 +60,10 @@ impl Exchange {
     /// The error message in the answer, which tells one failing answer from
     /// another.
     fn message(&self) -> Option<&str> {
+        // The error itself, if the server printed it, says more than its answer.
+        if let Some(caught) = self.answer.get("caught") {
+            return caught.as_str();
+        }
         if let Some(json) = self.answer.get("json") {
             return ["message", "error", "detail", "title"]
                 .iter()
@@ -247,6 +251,23 @@ impl Recording {
             .iter()
             .filter_map(|(_, entry)| Exchange::read(entry))
             .collect();
+        Self::new(exchanges, command, Vec::new())
+    }
+
+    /// The answers and the request that `npm/repro/catch.cjs` saved when an
+    /// app failed.
+    pub fn caught(requests: &[Value], command: &str, send: Option<Value>) -> io::Result<Self> {
+        let exchanges = requests.iter().filter_map(Exchange::read).collect();
+        let mut more = vec![("caught".to_owned(), Value::Bool(true))];
+        more.extend(send.map(|send| ("send".to_owned(), send)));
+        Self::new(exchanges, command, more)
+    }
+
+    fn new(
+        exchanges: Vec<Exchange>,
+        command: &str,
+        more: Vec<(String, Value)>,
+    ) -> io::Result<Self> {
         let requests = exchanges
             .iter()
             .map(|exchange| {
@@ -256,11 +277,10 @@ impl Recording {
                 ])
             })
             .collect();
-        let file = Value::Object(vec![
-            ("command".to_owned(), Value::String(command.to_owned())),
-            ("requests".to_owned(), Value::Array(requests)),
-        ])
-        .write("  ");
+        let mut members = vec![("command".to_owned(), Value::String(command.to_owned()))];
+        members.extend(more);
+        members.push(("requests".to_owned(), Value::Array(requests)));
+        let file = Value::Object(members).write("  ");
         if file.len() > MAX_RECORDING {
             return Err(io::Error::other(
                 "The API answers are larger than 4 MiB together. Ask the API for less data.",

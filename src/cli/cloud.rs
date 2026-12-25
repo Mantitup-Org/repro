@@ -654,7 +654,7 @@ fn kilobytes(bytes: usize) -> String {
     format!("{:.1} KB", bytes as f64 / 1024.0)
 }
 
-fn ask(question: &str) -> bool {
+pub fn ask(question: &str) -> bool {
     repro::note!("{question} [y/N]");
     let mut answer = String::new();
     io::stdin().read_line(&mut answer).is_ok()
@@ -801,6 +801,38 @@ pub fn share(options: &ShareOptions, ui: &Ui) -> Result<(), String> {
         400 => Err(
             "Repro Cloud could not accept these files. Check the limits in the docs.".to_owned(),
         ),
+        other => Err(format!("Repro Cloud answered with status {other}.")),
+    }
+}
+
+/// The request and API answers of an error an app reported.
+pub fn crash(id: &str, ui: &Ui) -> Result<Value, String> {
+    ui.info(format!(
+        "{id} is not in this project, so it is loaded from Repro Cloud"
+    ));
+    let (credentials, _) = ensure_signed_in(ui)?;
+    let (status, reply) = post(
+        &credentials.url,
+        "/api/d/crash",
+        Some(&credentials.access),
+        &object(&[("id", id)]),
+    )?;
+    match status {
+        200 => reply
+            .get("replay")
+            .filter(|replay| replay.get("error").is_some())
+            .cloned()
+            .ok_or_else(|| {
+                "Repro Cloud has this error, but not the request that caused it. \
+                 Set REPRO_SEND=replay where the app runs, or copy the file from its \
+                 .repro/crashes folder."
+                    .to_owned()
+            }),
+        402 => Err(format!(
+            "Production errors are part of Repro Pro.\nSee the plans at {}/pricing",
+            base_url()
+        )),
+        404 => Err(format!("No error of yours has the id {id}.")),
         other => Err(format!("Repro Cloud answered with status {other}.")),
     }
 }

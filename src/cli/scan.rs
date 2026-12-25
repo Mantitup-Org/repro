@@ -258,6 +258,7 @@ fn reduce_options(
         },
         exact: Some(item.failure.key.clone()),
         record: false,
+        crash: None,
         settings: options.settings.clone(),
     }
 }

@@ -114,6 +114,8 @@ function stageMain(included) {
   for (const entry of mainPackage.files) {
     cpSync(join(mainDir, entry), join(dir, entry), { recursive: true });
   }
+  // The crash catcher uses the same rules for secrets as the recorder.
+  copyFileSync(join(root, "src", "oracle", "api.cjs"), join(dir, "lib", "api.cjs"));
   // npm always packs README.md and shows it on the package's page.
   copyFileSync(join(mainDir, "README.md"), join(dir, "README.md"));
   writeJson(join(dir, "package.json"), {

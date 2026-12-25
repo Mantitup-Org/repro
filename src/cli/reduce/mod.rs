@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use repro::export::{self, Packages, Readme, Replay, Versions};
-use repro::oracle::api::{Expected, MISSED, RECORDING_NAME, SCRIPT, SCRIPT_NAME};
+use repro::oracle::api::{Expected, MISSED, RECORDING_NAME, Recording, SCRIPT, SCRIPT_NAME};
 use repro::oracle::{Check, Failure, Kind, Oracle, TestRunner};
 use repro::project::{
     Files, PackageGraph, PackageManager, Project, Workspace, canonical, count_lines, declared,
@@ -19,6 +19,7 @@ use repro::shrink::{NO_PARSER, Trials, reduce_dependencies, shrink};
 use repro::typescript::Compiler;
 
 use super::args::{ReduceOptions, Target};
+use super::crash::Crash;
 use super::ui::{Progress, Ui, count};
 use summary::Summary;
 
@@ -65,6 +66,16 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
     if options.record {
         record(&mut oracle, &mut project, ui)?;
     }
+    if let Some(crash) = &options.crash {
+        replay_crash(&mut oracle, &mut project, crash)?;
+        ui.ok(format!(
+            "Using {} from the running app",
+            match crash.requests.len() {
+                0 => "the request".to_owned(),
+                answers => format!("the request and {}", count(answers, "API answer")),
+            }
+        ));
+    }
     let mut workspaces = Vec::new();
     for _ in 0..options.settings.jobs {
         let mut workspace = Workspace::new(&project.fixed)?;
@@ -88,6 +99,13 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         count(matching, noun(&options.target))
     ));
     let mut target = choose(&known, options)?.clone();
+    if let Some(crash) = options.crash.as_ref().filter(|c| !c.is_same(&target.text)) {
+        return Err(io::Error::other(format!(
+            "It fails here too, but with another error:\n  {}\n  In the running app it was: {}",
+            target.text.replace('\n', "\n  "),
+            crash.error
+        )));
+    }
     if matches!(oracle.kind, Kind::Test { .. }) {
         // From now on only the chosen test runs, which is faster and keeps
         // the other tests out of the way.
@@ -194,13 +212,16 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
     // The position has usually moved since the first run.
     let shown = found.iter().find(|f| f.same(&target)).unwrap_or(&target);
     let commands = commands(&oracle, manager, &files, versions.tool.as_deref());
-    let title = title(&oracle, shown);
+    let title = match &options.crash {
+        Some(crash) if crash.send.is_some() => crash_title(crash),
+        _ => title(&oracle, shown),
+    };
     let readme = Readme {
         title: &title,
         target: shown,
         other_failures: found.iter().filter(|f| !f.same(&target)).count(),
         commands: &commands,
-        notes: &notes(&oracle),
+        notes: &notes(&oracle, options.crash.as_ref()),
         removed_dependencies: &removed_dependencies,
         versions: &versions,
         status: &status,
@@ -342,6 +363,20 @@ fn record(oracle: &mut Oracle, project: &mut Project, ui: &Ui) -> io::Result<()>
     project
         .fixed
         .insert(RECORDING_NAME.to_owned(), recording.file.as_bytes().into());
+    Ok(())
+}
+
+/// Put the answers and the request of a crash into every copy of the project.
+fn replay_crash(oracle: &mut Oracle, project: &mut Project, crash: &Crash) -> io::Result<()> {
+    let recording = Recording::caught(&crash.requests, &crash.command, crash.send.clone())?;
+    for (name, content) in [
+        (SCRIPT_NAME, SCRIPT.as_bytes()),
+        (RECORDING_NAME, recording.file.as_bytes()),
+    ] {
+        project.sources.remove(name);
+        project.fixed.insert(name.to_owned(), content.into());
+    }
+    oracle.use_recording(recording);
     Ok(())
 }
 
@@ -502,13 +537,29 @@ fn title(oracle: &Oracle, target: &Failure) -> String {
     }
 }
 
+/// The name of the error, if the app printed one.
+fn crash_title(crash: &Crash) -> String {
+    let name = crash.error.split([':', ' ']).next().unwrap_or_default();
+    match name.ends_with("Error") {
+        true => name.to_owned(),
+        false => "a failed request".to_owned(),
+    }
+}
+
 /// What the README says about a failure that is not an error message.
-fn notes(oracle: &Oracle) -> Vec<&'static str> {
+fn notes(oracle: &Oracle, crash: Option<&Crash>) -> Vec<&'static str> {
     let mut notes = Vec::new();
+    let sends = crash.is_some_and(|crash| crash.send.is_some());
+    if sends {
+        notes.push(
+            "This happened in a running app. `repro-api.cjs` starts the app and sends it the \
+             request from `repro-api.json`.",
+        );
+    }
     if matches!(oracle.kind, Kind::Output { .. }) {
         notes.push("The bug is wrong output: the command prints the line above.");
     }
-    if oracle.has_recording() && !oracle.has_answers() {
+    if oracle.has_recording() && !oracle.has_answers() && !sends {
         notes.push(
             "`repro-api.cjs` runs the command and lists the requests it sends to its own server.",
         );

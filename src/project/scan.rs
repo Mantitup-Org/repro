@@ -11,6 +11,7 @@ use super::{Project, looks_like_credentials, package_dirs};
 /// Folders of installed packages, version control and build output.
 const SKIPPED: &[&str] = &[
     "node_modules",
+    ".repro",
     ".git",
     ".hg",
     ".svn",

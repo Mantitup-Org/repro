@@ -21,8 +21,13 @@
   "bin": {
     "repro": "bin/repro.js"
   },
+  "exports": {
+    "./catch": "./catch.cjs",
+    "./package.json": "./package.json"
+  },
   "files": [
     "bin",
+    "catch.cjs",
     "lib",
     "platforms.json"
   ],

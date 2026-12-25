@@ -196,6 +196,19 @@ repro reduce examples/receipts --run "node src/index.js" --request "GET /orders/
 
 Passwords, tokens and cookies are replaced before anything is saved. Other data in the answers is kept, so read `repro-api.json` before you share the folder. [More about API errors](https://repro.mantitup.tech/docs/api-errors).
 
+### Errors in a running app
+
+A server has no command that ends with the bug. Start it with Repro's catcher, and each error is saved with its request and the API answers behind it:
+
+```sh
+npm install @mantitup/repro
+node --require @mantitup/repro/catch src/server.js
+npx @mantitup/repro crash .                         # list what was caught
+npx @mantitup/repro crash . <id> --out ../my-repro  # show it again and reduce it
+```
+
+Repro starts the app, sends the same request with the same answers and keeps only the code that still fails. The [delivery example](examples/delivery/src) went from **86 lines to 37**. Nothing leaves your computer. [More about running apps](https://repro.mantitup.tech/docs/crash).
+
 ## Use it on your project
 
 Install the project's dependencies first. Repro uses the tools in the project's own `node_modules`.
@@ -353,7 +366,7 @@ Most of the time goes into checks, so Repro saves them in three ways.
 <br>
 
 - Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions, so a call and its declaration lose a parameter only if one step removes both.
-- API answers are recorded from HTTP requests in Node.js that are the same on every run. Databases, WebSockets, HTTP/2 and servers that keep running are not supported.
+- API answers are recorded from HTTP requests in Node.js that are the same on every run. Databases, WebSockets and HTTP/2 are not supported.
 - Uncaught errors are read from Node.js output. Errors in a browser are not supported.
 - Turbopack, which `next build` uses by default since Next.js 16, refuses packages that are linked from outside the project, so it fails in Repro's copies with `Could not find the Next.js package`. Use `npx next build --webpack` instead.
 - Jest starts again for every check, so failing Jest tests take longer to reduce than Vitest tests.
