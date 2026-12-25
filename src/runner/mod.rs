@@ -121,7 +121,9 @@ pub fn run(command: &mut Command, limits: Limits) -> io::Result<Outcome> {
 /// Start `command` with piped output, in a tree that can be stopped as one.
 fn spawn(command: &mut Command) -> io::Result<(Child, tree::Tree)> {
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
-    tree::prepare(command);
+    // Held until the tree is adopted, so that an interrupt in between still
+    // stops the new child.
+    let _spawning = tree::prepare(command);
     let mut child = command.spawn().map_err(|err| {
         let program = command.get_program().to_string_lossy();
         io::Error::new(err.kind(), format!("Cannot start {program}: {err}"))
