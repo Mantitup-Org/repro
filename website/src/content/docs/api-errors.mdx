@@ -1,0 +1,76 @@
+```sh
+repro reduce ./my-app --run "node src/sync.js" --record --out ../my-app-repro
+```
+
+Some bugs only show with the answers of an API. With `--record`, Repro runs your command once with the real API and saves the answers. Every check after that gets the same answers from the recording. The search works offline, gives the same result each time and never calls the real API again.
+
+`--record` works with `--run`, for a command that crashes, and with [`--wrong`](/docs/wrong-output), for a command that prints something wrong.
+
+## When the answer itself is wrong
+
+If the bug is the answer, name the request and what is wrong with it. This always records.
+
+```sh
+repro reduce ./my-app --run "node src/sync.js" --request "POST /receipts" --status 500 --out ../my-app-repro
+repro reduce ./my-app --run "node src/sync.js" --request "GET /orders/5" --empty customer.email --out ../my-app-repro
+```
+
+| Option | Purpose |
+| --- | --- |
+| `--request "<method> <address>"` | The request to keep. The address is a path, such as `/orders/5`, or a whole URL. |
+| `--status <code>` | Its answer has this status, such as `500`. If the answer holds an error message, that stays the same too. |
+| `--empty <field>` | This field in its JSON answer is missing, `null` or empty, such as `customer.email` or `items.0.price`. |
+
+Repro keeps the code that sends the request, with the same address, body and header names.
+
+## Example
+
+The [receipts example](https://github.com/Mantitup-Org/repro/tree/main/examples/receipts) comes with a small stand-in for an API. Start it in one terminal:
+
+```sh
+node examples/receipts-api.mjs
+```
+
+Then record it from another one:
+
+```sh
+repro reduce examples/receipts --run "node src/index.js" --record --out ../receipts-repro
+```
+
+You can stop the API now. The result still shows the crash:
+
+```sh
+cd ../receipts-repro
+node repro-api.cjs
+```
+
+## What is in the folder
+
+| File | Purpose |
+| --- | --- |
+| `repro-api.json` | The requests and their answers. |
+| `repro-api.cjs` | Runs your command with those answers, and lists each request it sends. |
+
+## Passwords and tokens
+
+Repro replaces these with `REDACTED` before it saves an answer:
+
+- cookies, and headers such as `Authorization` and `X-Api-Key`
+- fields and URL parameters with names such as `password`, `token`, `secret` or `apiKey`
+- the values of environment variables with names such as `API_KEY` or `DB_PASSWORD`
+- text that looks like a key, such as a JWT, an AWS key or a GitHub token
+- any of these values again, wherever else they appear
+
+<Callout type="warning" title="Read the recording before you share it">
+  Names, emails, addresses and other data in the answers are kept, because the bug may depend on them. So is anything written in your code. Use test data where you can.
+</Callout>
+
+The first run calls the real API once, with everything the command does there. If it creates an order, there is a new order. Use a test account.
+
+## What can be recorded
+
+- Requests sent with `fetch`, `node:http` or `node:https` in Node.js, and with packages built on them, such as axios, got and node-fetch.
+- Databases, WebSockets, HTTP/2 and requests sent with the `undici` package are not recorded. Repro stops and names the connection.
+- The requests must be the same on every run. If an address or a body holds the current time or a random number, Repro stops and names the request.
+- The command has to end by itself, so it cannot be a server that keeps running. A script that starts your server, sends it a request and stops works. Requests to a server inside the same command run your code and are not recorded.
+- `.env` files are never copied. Set the variables in your terminal and pass them by name, such as `--env API_KEY`.

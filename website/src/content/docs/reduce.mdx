@@ -8,6 +8,8 @@ Use `reduce` when you know which failure you want to keep. Name exactly one:
 | --- | --- |
 | `--diagnostic TS2322` | A TypeScript error: the same file, code and message. |
 | `--run "<command>"` | An uncaught error from a command: the same message, thrown by a function with the same name. |
+| `--run "<command>" --wrong "<text>"` | [Wrong output](/docs/wrong-output): the same line with the wrong text. |
+| `--run "<command>" --request "<request>"` | [A wrong API answer](/docs/api-errors): the same request with the same `--status` or `--empty` field. |
 | `--test "<name>"` | A failing Vitest or Jest test whose name contains the text: the same test and failure message. |
 | `--build "<command>"` | A failing build: the same error line. By default, the first error the build prints. |
 
@@ -22,6 +24,7 @@ repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro
 | `--out <folder>` | A new or empty folder outside the project. Required. |
 | `--pick <number>` | Choose one of several matching failures. Repro prints the numbered list. |
 | `--project <file>` | The TypeScript configuration file. The default is `tsconfig.json`. Vite projects usually need `tsconfig.app.json`. |
+| `--record` | With `--run`, [record the API answers](/docs/api-errors) once and use them offline in every check. |
 
 `reduce` also accepts the [shared options](/docs/options).
 

@@ -4,19 +4,24 @@
 //! and all of them report a list of [`Failure`]s. The search only compares
 //! those.
 
+pub mod api;
 mod build;
 mod command;
 mod detect;
 mod failure;
+mod output;
 mod runtime;
 mod test_runner;
 mod test_server;
 
 use std::io;
 use std::path::Path;
+use std::sync::Arc;
 
+use api::{Expected, Recording, Request, Traffic};
 pub use detect::{Plan, detect};
 pub use failure::{Check, Failure, Verdict};
+pub use output::LOGGED;
 pub use test_runner::{Runner, Selected, TestRunner};
 pub use test_server::TestServer;
 
@@ -33,6 +38,10 @@ pub enum Kind {
     TypeScript,
     /// An uncaught error from a command, such as `node src/index.js`.
     Run(String),
+    /// Wrong text in the output of a command.
+    Output { line: String, wrong: String },
+    /// A wrong answer to a request that a command sends.
+    Request { line: String, request: Request },
     /// A failing test. `only` narrows runs to the chosen test.
     Test {
         runner: TestRunner,
@@ -56,6 +65,8 @@ pub struct Oracle {
     pub kind: Kind,
     /// More environment variables the user allowed through.
     env: Vec<String>,
+    /// API answers given to the command. Without them it uses the network.
+    recording: Option<Arc<Recording>>,
 }
 
 impl Oracle {
@@ -64,11 +75,49 @@ impl Oracle {
             compiler,
             kind,
             env,
+            recording: None,
         }
+    }
+
+    /// Run the command in `dir` once with the real network. From now on, it
+    /// gets the same API answers again.
+    pub fn record(&mut self, dir: &Path) -> io::Result<Arc<Recording>> {
+        let line = self.command_line();
+        let mut shell = command::shell(&line, dir, &self.env);
+        api::attach(&mut shell, dir, true);
+        match runner::run(&mut shell, self.compiler.limits)? {
+            Outcome::Finished { .. } => {}
+            stopped => return Err(io::Error::other(stopped.describe())),
+        }
+        let recording = Arc::new(Recording::read(dir, &line)?);
+        self.recording = Some(recording.clone());
+        Ok(recording)
+    }
+
+    pub fn has_recording(&self) -> bool {
+        self.recording.is_some()
+    }
+
+    /// Whether another API's answers are part of the recording. A command
+    /// can also ask only its own server.
+    pub fn has_answers(&self) -> bool {
+        self.recording
+            .as_ref()
+            .is_some_and(|recording| !recording.exchanges.is_empty())
     }
 
     pub fn is_typescript(&self) -> bool {
         matches!(self.kind, Kind::TypeScript)
+    }
+
+    /// Whether the failure says nothing about its cause. The same wrong
+    /// output can then come from code that is only missing something.
+    pub fn is_quiet(&self) -> bool {
+        match &self.kind {
+            Kind::Output { .. } => true,
+            Kind::Request { request, .. } => matches!(request.expected, Expected::Empty(_)),
+            _ => false,
+        }
     }
 
     /// Check the copy of the project in `dir`.
@@ -90,20 +139,44 @@ impl Oracle {
                     stopped => Check::Inconclusive(stopped.describe()),
                 });
             }
-            Kind::Run(line) | Kind::Build(line) => line,
+            Kind::Run(line)
+            | Kind::Build(line)
+            | Kind::Output { line, .. }
+            | Kind::Request { line, .. } => line,
         };
         let mut shell = command::shell(line, dir, &self.env);
-        Ok(match runner::run(&mut shell, self.compiler.limits)? {
+        if self.recording.is_some() {
+            api::attach(&mut shell, dir, false);
+        }
+        let (code, stdout, stderr) = match runner::run(&mut shell, self.compiler.limits)? {
             Outcome::Finished {
                 code,
                 stdout,
                 stderr,
-            } => match &self.kind {
-                Kind::Run(_) => runtime::read(code, &command::clean(&stderr, &dirs)),
-                _ => build::read(code, &command::clean(&format!("{stdout}\n{stderr}"), &dirs)),
-            },
-            stopped => Check::Inconclusive(stopped.describe()),
-        })
+            } => (code, stdout, stderr),
+            stopped => return Ok(Check::Inconclusive(stopped.describe())),
+        };
+        let traffic = match &self.recording {
+            Some(recording) => Some(Traffic::read(dir, recording)?),
+            None => None,
+        };
+        let output = || command::clean(&format!("{stdout}\n{stderr}"), &dirs);
+        let mut check = match &self.kind {
+            Kind::Run(_) => runtime::read(code, &command::clean(&stderr, &dirs)),
+            Kind::Output { wrong, .. } => output::read(code, &output(), wrong),
+            Kind::Request { request, .. } => {
+                let mut found = traffic
+                    .as_ref()
+                    .map_or(Vec::new(), |traffic| traffic.failures(request));
+                found.extend(output::others(code, &output()));
+                Check::Report(found)
+            }
+            _ => build::read(code, &output()),
+        };
+        if let (Check::Report(found), Some(traffic)) = (&mut check, &traffic) {
+            found.extend(traffic.missed());
+        }
+        Ok(check)
     }
 
     /// A test runner that stays loaded in `dir`, for the selected test.
@@ -147,7 +220,7 @@ impl Oracle {
                 merge_into: target.file.clone(),
             },
             // The files the command names, such as `src/index.js`.
-            Kind::Run(line) => {
+            Kind::Run(line) | Kind::Output { line, .. } | Kind::Request { line, .. } => {
                 let roots: Vec<String> = line
                     .split_whitespace()
                     .map(|word| word.trim_matches(['"', '\'']).replace('\\', "/"))
@@ -185,7 +258,11 @@ impl Oracle {
                 Some(only) => runner.command_line(only),
                 None => format!("npx {}", runner.runner.package()),
             },
-            Kind::Run(line) | Kind::Build(line) => line.clone(),
+            _ if self.has_recording() => format!("node {}", api::SCRIPT_NAME),
+            Kind::Run(line)
+            | Kind::Build(line)
+            | Kind::Output { line, .. }
+            | Kind::Request { line, .. } => line.clone(),
         }
     }
 
@@ -194,7 +271,7 @@ impl Oracle {
         match &self.kind {
             Kind::TypeScript => vec!["typescript"],
             Kind::Test { runner, .. } => vec![runner.runner.package()],
-            Kind::Run(_) | Kind::Build(_) => Vec::new(),
+            _ => Vec::new(),
         }
     }
 
@@ -203,6 +280,8 @@ impl Oracle {
         match self.kind {
             Kind::TypeScript => "TypeScript error",
             Kind::Run(_) => "uncaught error",
+            Kind::Output { .. } => "wrong output",
+            Kind::Request { .. } => "wrong API answer",
             Kind::Test { .. } => "failing test",
             Kind::Build(_) => "build error",
         }

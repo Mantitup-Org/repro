@@ -1,6 +1,6 @@
 ---
 name: repro
-description: Shrink a failing JavaScript or TypeScript project to a minimal, verified reproduction with the Repro command-line tool. Use when a bug needs a small example for an issue report, when a project is too large to debug directly, or when asked for a minimal reproduction of a TypeScript error, an uncaught error, a failing Vitest or Jest test, or a failing build.
+description: Shrink a failing JavaScript or TypeScript project to a minimal, verified reproduction with the Repro command-line tool. Use when a bug needs a small example for an issue report, when a project is too large to debug directly, or when asked for a minimal reproduction of a TypeScript error, an uncaught error, wrong output, an API error, a failing Vitest or Jest test, or a failing build.
 ---
 
 # Repro
@@ -41,10 +41,17 @@ Each reproduction goes into its own folder inside `<folder>`, such as `1-ts2322`
 ```sh
 repro reduce <project> --diagnostic TS2322 --out <folder>
 repro reduce <project> --run "node src/index.js" --out <folder>
+repro reduce <project> --run "node src/index.js" --wrong "Total: NaN" --out <folder>
+repro reduce <project> --run "node src/index.js" --record --out <folder>
+repro reduce <project> --run "node src/index.js" --request "GET /orders/5" --status 500 --out <folder>
 repro reduce <project> --test "applies a discount code" --out <folder>
 repro reduce <project> --build "npm run build" --out <folder>
 ```
 
+- `--wrong` keeps a wrong line of output from a command that does not fail. Give it as much of the line as you can. Then check that the remaining code still has the user's mistake: Repro keeps the line, not its reason.
+- `--record` runs the command once with the real API and then uses the same answers offline. Ask the user before this run, because it can create or change real data.
+- `--request` keeps a wrong API answer, with `--status <code>` or `--empty <field>`, such as `--empty customer.email`. It records too.
+- The command must end by itself. A server that keeps running cannot be checked.
 - `--test` takes the test's name or part of it.
 - When several failures match, choose one with `--pick <number>`.
 - For a TypeScript project with several configurations, add `--project tsconfig.app.json`.
@@ -67,11 +74,11 @@ Give the command a timeout of at least 10 minutes, or run it in the background. 
 
 - Read the README and the remaining files. They are small, so use them to explain or fix the bug in the original project.
 - Do not edit the reproduction to tidy it: any change can change the failure. If you must, run the commands in its README again to confirm the failure is still there.
-- Before the folder is shared, check it for private code, names and URLs, and ask the user before posting it anywhere.
+- Before the folder is shared, check it for private code, names and URLs, and check `repro-api.json`, which holds real API answers without passwords and tokens, and ask the user before posting it anywhere.
 
 ## When not to use Repro
 
-- The program runs but gives a wrong answer, with no error, failing test or failing build to keep.
+- The bug is only visible in a browser, such as a broken layout, and no test fails because of it.
 - The failure comes and goes. Repro runs the check twice first and stops if the runs disagree.
 - The project is not JavaScript or TypeScript.
 

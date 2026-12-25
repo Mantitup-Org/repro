@@ -18,6 +18,8 @@ pub struct Readme<'a> {
     pub other_failures: usize,
     /// Install the dependencies, then show the failure.
     pub commands: &'a [String],
+    /// What else people need to know about the failure or the folder.
+    pub notes: &'a [&'a str],
     pub removed_dependencies: &'a [String],
     pub versions: &'a Versions,
     /// How the clean replay went, as one or more sentences.
@@ -46,6 +48,9 @@ Expected failure:
             commands = self.commands.join("\n"),
             target = self.target,
         )?;
+        for note in self.notes {
+            writeln!(f, "{note}\n")?;
+        }
         if self.other_failures > 0 {
             writeln!(
                 f,
@@ -94,6 +99,7 @@ mod tests {
             target: &target,
             other_failures: 0,
             commands: &commands,
+            notes: &["It prints the line above."],
             removed_dependencies: &[],
             versions: &versions,
             status: "Verified.",
@@ -103,6 +109,7 @@ mod tests {
         assert!(text.contains("npm ci --ignore-scripts\nnpx tsc -p tsconfig.json\n"));
         assert!(text.contains("a.ts(1,2): error TS2322: No.\n"));
         assert!(text.contains("TypeScript 5.9.3 and Node.js 24.0.0"));
+        assert!(text.contains("```\n\nIt prints the line above.\n\nFound with"));
         assert!(!text.contains("other failure"));
         assert!(!text.contains("removed"));
 

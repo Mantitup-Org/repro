@@ -3,6 +3,7 @@
 mod code;
 mod dependencies;
 mod graph;
+mod hollow;
 mod merge;
 mod trials;
 mod worker;

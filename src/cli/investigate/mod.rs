@@ -4,7 +4,7 @@ mod packages;
 
 use std::io;
 
-use repro::oracle::{Check, Failure, Kind};
+use repro::oracle::{Check, Failure, Kind, LOGGED};
 use repro::project::{Workspace, canonical};
 use repro::runner::{self, Limits};
 
@@ -31,7 +31,10 @@ fn observe(
     local.project = work.path().to_owned();
     let oracle = reduce::open_project(&local)?;
     let once = || match oracle.check(work.path())? {
-        Check::Report(found) => {
+        Check::Report(mut found) => {
+            // Without the wrong output, an error the command also prints
+            // does not say that the revision is bad.
+            found.retain(|f| f.label != LOGGED);
             if found.is_empty()
                 && let (Kind::Test { runner, .. }, Some(test)) = (&oracle.kind, target)
                 && !runner.confirmed_pass(work.path(), test)?

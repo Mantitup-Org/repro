@@ -7,6 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::code;
+use super::hollow::Values;
 use super::worker::{Judged, Worker};
 use crate::oracle::{Check, Failure, Focus, Oracle, Verdict};
 use crate::project::{Files, PackageGraph, Workspace};
@@ -45,6 +46,8 @@ pub struct Trials<'a> {
     /// Files reduced line by line because they could not be parsed, with
     /// the reason.
     pub line_by_line: BTreeMap<String, String>,
+    /// Set if only the code can say why the failure appears.
+    values: Option<Values>,
     observer: Option<Observer<'a>>,
 }
 
@@ -81,6 +84,7 @@ impl<'a> Trials<'a> {
             inconclusive: 0,
             stopped_early: false,
             line_by_line: BTreeMap::new(),
+            values: None,
             observer: None,
         }
     }
@@ -100,6 +104,7 @@ impl<'a> Trials<'a> {
     /// results for real.
     pub fn start_servers(&mut self, original: &Files) -> io::Result<bool> {
         self.confirmed.insert(key(original));
+        self.values = self.oracle.is_quiet().then(|| Values::of(original));
         let compiler = &self.oracle.compiler;
         for worker in &mut self.workers {
             if compiler.has_parser() {
@@ -166,6 +171,13 @@ impl<'a> Trials<'a> {
         let keys: Vec<u64> = candidates.iter().map(key).collect();
         let mut pending: Vec<usize> = Vec::new();
         let mut remembered = None;
+        if let Some(values) = &self.values {
+            for (key, candidate) in keys.iter().zip(candidates) {
+                if !self.answers.contains_key(key) && values.missing_in(candidate) {
+                    self.answers.insert(*key, false);
+                }
+            }
+        }
         for (i, key) in keys.iter().enumerate() {
             match self.answers.get(key) {
                 Some(true) if pending.is_empty() => return Ok(Some(i)),

@@ -1,0 +1,33 @@
+```sh
+repro reduce ./my-app --run "node src/index.js" --wrong "Total: NaN" --out ../my-app-repro
+```
+
+Some bugs print no error. The command ends normally, but a line in its output is wrong. Add `--wrong` to `--run` with the wrong text, and Repro keeps only the code that still prints that line.
+
+Repro looks for the text in everything the command prints. The rest of the line has to stay the same too, except for other numbers, such as a time or a duration. If several different lines contain the text, Repro lists them and asks you to choose one with `--pick`.
+
+## Example
+
+The [invoice example](https://github.com/Mantitup-Org/repro/tree/main/examples/invoice) prints an invoice whose total is `NaN`:
+
+```sh
+repro reduce examples/invoice --run "node src/index.js" --wrong "NaN" --pick 3 --out ../invoice-repro
+```
+
+Repro reduced it from **7 files and 80 lines to 1 file and 31 lines** in about 11 seconds. Of the four products, one is left, and it holds the mistake:
+
+```js
+export const lines = [
+  { name: "Delivery", price: 15, quantity: "1 pallet" },
+];
+```
+
+## The same line for the same reason
+
+`NaN` and `undefined` are easy to get by deleting code, so Repro refuses some cuts here that it makes for other failures. A function that returned a value must still return one, a field that is read must still be set somewhere, and calls must pass what the function takes. It also refuses a candidate that prints an error the original did not print.
+
+Repro keeps the line and cannot know the reason you have in mind. Check that the code that is left still has your mistake. A longer or more unusual text gives a better result than a short one: `Total: 107` is better than `107`.
+
+<Callout type="note">
+  The command has to end by itself. For a wrong answer that no command prints, write a small script that prints it, or a [failing test](/docs/failing-tests).
+</Callout>
