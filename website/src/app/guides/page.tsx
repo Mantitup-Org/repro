@@ -57,7 +57,7 @@ function StarterGuide({ item }: { item: ContentItem }) {
     >
       <div>
         <span className="font-mono text-code uppercase text-accent-ink">{item.tag}</span>
-        <h3 className="mt-2 text-balance text-[19px] leading-tight lg:text-[22px]">
+        <h3 className="mt-2 text-balance text-[19px] leading-tight lg:text-[length:calc(1.375*var(--card-unit))]">
           {item.title}
           {/* Keeps the arrow beside the last word when the title wraps. */}
           <span className="whitespace-nowrap">
@@ -123,7 +123,7 @@ export default function GuidesIndex() {
               <h2 className="text-headline-mobile">{group.title}</h2>
               <ul className={cn(
                 "mt-5",
-                starter ? "grid gap-4 md:grid-cols-2 lg:gap-6" : "divide-y divide-border-strong border-y border-border-strong",
+                starter ? "card-scale grid gap-4 md:grid-cols-2 lg:gap-6" : "divide-y divide-border-strong border-y border-border-strong",
               )}>
                 {group.items.map((item) => (
                   <li key={item.slug}>

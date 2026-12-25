@@ -1,4 +1,4 @@
-import { ArrowRightUpIcon } from "@solar-icons/react/linear";
+import { GitHubIcon } from "@/components/ui/github-icon";
 import Link from "next/link";
 
 import { footerGroups } from "@/config/navigation";
@@ -24,15 +24,16 @@ export function SiteFooter() {
               {footer.title}
             </p>
             <p className="mt-4 text-body text-muted">{footer.note}</p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <ButtonLink href={footer.start.href}>
+            <div className="mt-6 flex flex-wrap gap-2 sm:gap-3">
+              <ButtonLink href={footer.start.href} className="max-sm:px-3 max-sm:text-label">
                 {footer.start.label}
               </ButtonLink>
               <ButtonLink
                 href={footer.github.href}
                 external
                 variant="secondary"
-                trailingIcon={<ArrowRightUpIcon size={16} aria-hidden />}
+                icon={<GitHubIcon size={17} />}
+                className="max-sm:px-3 max-sm:text-label"
               >
                 {footer.github.label}
               </ButtonLink>
@@ -69,9 +70,11 @@ export function SiteFooter() {
           aria-hidden
           className="pointer-events-none relative mt-8 select-none whitespace-nowrap pb-[0.3em] text-center font-sans text-[min(432px,calc((100vw-2.5rem)*0.395))] font-[700] leading-[0.8] tracking-[-0.06em] text-ink sm:text-[min(432px,calc((100vw-4rem)*0.395))] lg:mt-10"
         >
-          {footer.wordmark}<span className="text-accent">.</span>
+          <span className="relative inline-block">
+            {footer.wordmark}<span className="text-accent">.</span>
+            <ProTag large />
+          </span>
           <FooterSketches />
-          <ProTag large />
         </p>
 
         <div className="flex flex-col gap-4 border-t border-border py-6 text-body-sm text-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">

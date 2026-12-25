@@ -14,7 +14,7 @@ export function Pager({ collection, slug }: { collection: Collection; slug: stri
   return (
     <nav
       aria-label={contentLabels.pager}
-      className="mt-14 flex items-center justify-between gap-6 border-t border-border pt-6"
+      className="mt-14 grid gap-4 min-[480px]:grid-cols-2 min-[480px]:gap-6 border-t border-border pt-6"
     >
       {previous ? (
         <PagerLink
@@ -26,7 +26,7 @@ export function Pager({ collection, slug }: { collection: Collection; slug: stri
           <AltArrowLeftIcon size={16} aria-hidden />
         </PagerLink>
       ) : (
-        <span />
+        <span className="hidden min-[480px]:block" />
       )}
       {next && (
         <PagerLink
@@ -72,7 +72,7 @@ function PagerLink({
       </span>
       <span className="min-w-0">
         <span className="block text-label-sm text-subtle">{label}</span>
-        <span className="block truncate text-label text-ink">{title}</span>
+        <span className="block text-pretty text-label text-ink [overflow-wrap:anywhere]">{title}</span>
       </span>
     </Link>
   );

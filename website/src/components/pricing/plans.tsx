@@ -16,13 +16,13 @@ function PlanCard({ plan }: { plan: Plan }) {
         {pro ? (
           <>
             <h2 className="text-headline-mobile">{plan.name}</h2>
-            <p className="mt-3 flex h-12 items-center sm:h-14 short:mt-2 short:h-12">
-              <span className="font-display text-[clamp(21px,6.5vw,32px)] font-semibold tracking-tight md:text-[clamp(25px,3.25vw,34px)]">{plan.status}</span>
+            <p className="mt-3 flex min-h-12 max-w-[72%] items-center sm:min-h-14 short:mt-2 short:min-h-12">
+              <span className="font-display text-[clamp(21px,6.5vw,32px)] font-semibold tracking-tight md:text-[clamp(25px,3.25vw,2.125*var(--card-unit))]">{plan.status}</span>
             </p>
           </>
         ) : (
-          // Free has no price, so beside Pro its name fills both lines: 33.8px for the name, the rest for the price.
-          <h2 className="flex items-center text-headline-mobile md:h-[calc(33.8px+4.25rem)] md:text-[72px] md:tracking-[-0.035em] short:h-[calc(33.8px+3.5rem)] short:text-[64px]">{plan.name}</h2>
+          // Match the Pro heading line, gap and price row at the current card scale.
+          <h2 className="flex items-center text-headline-mobile md:h-[calc(1.3*var(--text-headline-mobile)+17*var(--spacing))] md:text-[clamp(3.75rem,7vw,4.5*var(--card-unit))] md:tracking-[-0.035em] short:h-[calc(1.3*var(--text-headline-mobile)+14*var(--spacing))] short:text-[length:calc(4*var(--card-unit))]">{plan.name}</h2>
         )}
         <PlanSketch plan={plan.id} />
       </div>
@@ -65,7 +65,7 @@ function PlanCard({ plan }: { plan: Plan }) {
 export function Plans({ plans, compareLabel }: { plans: Plan[]; compareLabel: string }) {
   return (
     <Container>
-      <div className="mx-auto grid max-w-[480px] gap-5 md:max-w-[960px] md:grid-cols-2 lg:gap-6">
+      <div className="card-scale mx-auto grid max-w-[480px] gap-5 md:max-w-[calc(60*var(--card-unit))] md:grid-cols-2 lg:gap-6">
         {plans.map((plan) => (
           <PlanCard key={plan.id} plan={plan} />
         ))}

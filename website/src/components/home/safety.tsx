@@ -11,7 +11,7 @@ const icons = { copy: CodeFileIcon, secrets: LockIcon, local: MonitorIcon };
 
 export function Safety() {
   return (
-    <section id="safety" aria-labelledby="safety-title" className="py-20 lg:py-28">
+    <section id="safety" aria-labelledby="safety-title" className="py-section">
       <Container>
         <SectionIntro id="safety-title" eyebrow={safetySection.eyebrow} title={safetySection.title}>
           {safetySection.intro}

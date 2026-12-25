@@ -37,7 +37,7 @@ const icons: Record<FailureKind["id"], typeof BugIcon> = {
 
 export function FailureKinds() {
   return (
-    <section id="failures" aria-labelledby="failures-title" className="py-20 lg:py-28">
+    <section id="failures" aria-labelledby="failures-title" className="py-section">
       <Container>
         <SectionIntro
           id="failures-title"
@@ -168,7 +168,7 @@ function Example({ kind }: { kind: FailureKind }) {
           </div>
           <Crossfade active={kind}>
             {({ kind, start, end }) => (
-              <pre className="whitespace-pre-wrap px-4 py-5 font-mono text-[12px] leading-[1.7] [overflow-wrap:anywhere] sm:text-[13px]">
+              <pre className="whitespace-pre-wrap px-4 py-5 font-mono text-[12px] leading-[1.7] [overflow-wrap:anywhere] sm:text-[length:calc(0.8125*var(--card-unit))]">
                 <span aria-hidden className="text-accent">$ </span>
                 <code className="text-white">
                   {start.trimEnd()}{" "}

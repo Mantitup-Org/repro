@@ -16,13 +16,13 @@ const illustrations = {
 
 export function Tools() {
   return (
-    <section id="tools" aria-labelledby="tools-title" className="py-20 lg:py-28">
+    <section id="tools" aria-labelledby="tools-title" className="py-section">
       <Container>
         <SectionIntro id="tools-title" eyebrow={toolsSection.eyebrow} title={toolsSection.title}>
           {toolsSection.intro}
         </SectionIntro>
 
-        <div className="mt-14 grid gap-5 md:grid-cols-2 lg:gap-6">
+        <div className="card-scale mt-14 grid gap-5 md:grid-cols-2 lg:gap-6">
           {tools.map((tool) => {
             const Art = illustrations[tool.id];
             return (
@@ -56,12 +56,12 @@ export function Tools() {
                       />
                     </h3>
                   </Link>
-                  <p className="mt-2 flex-1 px-5 pb-6 text-pretty text-muted sm:px-7">
+                  <p className="mt-2 flex-1 px-5 text-body pb-6 text-pretty text-muted sm:px-7">
                     {tool.description}
                   </p>
                   <div className="flex items-center gap-2 border-t border-border bg-surface py-3 pr-3 pl-5 sm:pr-5 sm:pl-7">
                     <span className="font-mono text-[13px] leading-5 text-accent-ink" aria-hidden>$</span>
-                    <code className="min-w-0 flex-1 font-mono text-[12px] leading-5 text-balance break-words text-ink-soft">
+                    <code className="min-w-0 flex-1 font-mono text-code leading-5 text-balance break-words text-ink-soft">
                       {tool.command}
                     </code>
                     <CopyButton text={tool.command} />

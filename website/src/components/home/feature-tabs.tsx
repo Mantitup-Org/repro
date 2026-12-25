@@ -150,7 +150,7 @@ export function FeatureTabs<Id extends string, T extends Feature<Id>>({
   const { selected, getTabProps, tabListProps, panelProps, autoplay } = useFeatureTabs(items.length);
 
   return (
-    <div className="mt-12 hidden overflow-hidden rounded-xl border border-border bg-panel md:grid md:grid-cols-[218px_minmax(0,1fr)] xl:grid-cols-[246px_minmax(0,1fr)]">
+    <div className="card-scale mt-12 hidden overflow-hidden rounded-xl border border-border bg-panel md:grid md:grid-cols-[218px_minmax(0,1fr)] xl:grid-cols-[calc(15.375*var(--card-unit))_minmax(0,1fr)]">
       <div className="flex flex-col border-r border-border bg-surface dark:bg-terminal/50">
         <div
           {...tabListProps}

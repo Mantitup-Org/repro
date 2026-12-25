@@ -54,7 +54,7 @@ export function SiteHeader() {
   return (
     <HeaderFrame>
       <div className={barClasses}>
-        <div className="justify-self-start md:pl-3">
+        <div className="justify-self-start md:pl-1 min-[850px]:pl-3">
           <Logo />
         </div>
         <nav aria-label={header.mainNavLabel} className="hidden items-center md:flex lg:gap-1">
@@ -62,7 +62,7 @@ export function SiteHeader() {
             <NavLink
               key={link.href}
               href={link.href}
-              className="group/link inline-flex h-11 items-center rounded-lg px-2.5 text-label-lg text-ink-soft transition-colors hover:text-ink aria-[current=page]:text-ink lg:px-4"
+              className="group/link inline-flex h-11 items-center whitespace-nowrap rounded-lg px-2 text-label min-[850px]:px-2.5 min-[850px]:text-label-lg text-ink-soft transition-colors hover:text-ink aria-[current=page]:text-ink lg:px-3.5"
             >
               <LinkLabel title={link.title} />
             </NavLink>

@@ -11,6 +11,13 @@
 /* Pages with LongPageSketches, which replace the site's own margin drawings. */
 @custom-variant long-page (&:where(:root:has([data-long-page]) *));
 
+/* Pin the process demo only when its controls and results fit together. */
+@custom-variant pin-demo {
+  @media (min-height: 680px), (min-width: 48rem) and (min-height: 600px) {
+    @slot;
+  }
+}
+
 /* A wide but short screen, such as a 1280 × 720 laptop. */
 @custom-variant short (@media (min-width: 64rem) and (max-height: 820px));
 
@@ -100,23 +107,23 @@
 
   /* Type scale. Each size carries its line height, tracking and weight. */
   --text-*: initial;
-  --text-hero: 76px;
+  --text-hero: clamp(2.125rem, min(10.8vw, 1.25rem + 5.6vw, 3.75rem + 1.25vw), 5.5rem);
   --text-hero--line-height: 1.02;
   --text-hero--letter-spacing: -0.035em;
   --text-hero--font-weight: 590;
-  --text-hero-mobile: 42px;
+  --text-hero-mobile: clamp(2.125rem, 1.5rem + 4.6vw, 2.625rem);
   --text-hero-mobile--line-height: 1.08;
   --text-hero-mobile--letter-spacing: -0.03em;
   --text-hero-mobile--font-weight: 590;
-  --text-display: 44px;
+  --text-display: clamp(1.75rem, 1.25rem + 2.5vw, 2.75rem);
   --text-display--line-height: 1.1;
   --text-display--letter-spacing: -0.02em;
   --text-display--font-weight: 590;
-  --text-display-mobile: 30px;
+  --text-display-mobile: clamp(1.75rem, 1.25rem + 2.5vw, 2.25rem);
   --text-display-mobile--line-height: 1.2;
   --text-display-mobile--letter-spacing: -0.015em;
   --text-display-mobile--font-weight: 590;
-  --text-headline: 36px;
+  --text-headline: clamp(1.625rem, 1.125rem + 1.8vw, 2.25rem);
   --text-headline--line-height: 1.2;
   --text-headline--letter-spacing: -0.02em;
   --text-headline--font-weight: 590;
@@ -124,7 +131,7 @@
   --text-headline-mobile--line-height: 1.3;
   --text-headline-mobile--letter-spacing: -0.01em;
   --text-headline-mobile--font-weight: 590;
-  --text-body-lg: 18px;
+  --text-body-lg: clamp(1rem, 0.9375rem + 0.32vw, 1.125rem);
   --text-body-lg--line-height: 1.6;
   --text-body: 16px;
   --text-body--line-height: 1.6;
@@ -169,8 +176,25 @@
   --ease-out: cubic-bezier(0.165, 0.84, 0.44, 1);
   --default-transition-duration: 150ms;
 
-  --container-page: 1160px;
+  --spacing-gutter: clamp(1rem, 5vw, 2rem);
+  --spacing-section: clamp(3.5rem, min(8vw, 11svh), 7rem);
+  --container-page: clamp(72.5rem, 82vw, 84rem);
   --container-reading: 720px;
+}
+
+/* The laptop grid is 72.5rem wide including two 2rem gutters. On wider
+   desktops scale the contents by the same factor as the usable grid width.
+   Keep natural heights so wrapped text and zoom can still expand a card. */
+@utility card-scale {
+  --card-unit: calc((var(--container-page) - 4rem) / 68.5);
+  --spacing: calc(var(--card-unit) / 4);
+  --text-body: var(--card-unit);
+  --text-body-sm: calc(0.875 * var(--card-unit));
+  --text-label-lg: var(--text-body);
+  --text-label: var(--text-body-sm);
+  --text-code: calc(0.75 * var(--card-unit));
+  --text-headline-mobile: calc(1.625 * var(--card-unit));
+  --text-headline: max(var(--text-headline-mobile), min(1.125rem + 1.8vw, 2.25 * var(--card-unit)));
 }
 
 /* Keep these tokens in sync across the public site and Repro Pro. */
@@ -306,6 +330,7 @@
   h3,
   h4 {
     @apply font-display font-semibold text-ink;
+    overflow-wrap: anywhere;
   }
 
   ::selection {

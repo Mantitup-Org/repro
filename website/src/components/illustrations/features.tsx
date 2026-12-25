@@ -12,7 +12,7 @@ const drawing = {
 const scene = {
   ...drawing,
   viewBox: "0 0 300 132",
-  className: "relative h-full w-full max-w-[320px] text-ink-soft",
+  className: "relative h-full w-full max-w-80 text-ink-soft",
 };
 
 function Detection() {
@@ -165,6 +165,33 @@ function Shield() {
   );
 }
 
+function WrongOutput() {
+  return (
+    <svg {...icon}>
+      <g transform="rotate(-5 24 24)">
+        <rect x="4" y="7" width="39" height="33" rx="5" className="fill-panel" />
+        <path d="M4 16h39M10 12h.1m5 0h.1M11 22l5 4-5 4m9 0h5" />
+      </g>
+      <circle cx="37" cy="36" r="11" className="fill-accent" />
+      <path d="m33 32 8 8m0-8-8 8" strokeWidth="2.7" className="stroke-on-accent" />
+    </svg>
+  );
+}
+
+function Replay() {
+  return (
+    <svg {...icon}>
+      <path d="M15 16a16 16 0 0 1 28 9m-6 11a16 16 0 0 1-28-9" />
+      <path d="m15 8-1 9 9-1m14 28 1-9-9 1" />
+      <rect x="3" y="19" width="31" height="16" rx="5" className="fill-panel" />
+      <circle cx="11" cy="27" r="3" className="fill-accent" />
+      <path d="M19 27h7" />
+      <circle cx="37" cy="26" r="11" className="fill-accent" />
+      <path d="M34 21v10l8-5Z" className="fill-on-accent stroke-on-accent" />
+    </svg>
+  );
+}
+
 export const featureIcons = {
   output: Folder,
   bisect: History,
@@ -172,4 +199,6 @@ export const featureIcons = {
   issue: Issue,
   mcp: Agent,
   safety: Shield,
+  wrong: WrongOutput,
+  api: Replay,
 };

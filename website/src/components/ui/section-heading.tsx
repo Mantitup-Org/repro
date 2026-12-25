@@ -67,7 +67,7 @@ export function SectionIntro({
       <Eyebrow>{eyebrow}</Eyebrow>
       <h2
         id={id}
-        className="mt-5 text-balance text-display-mobile sm:text-display lg:text-[60px] lg:leading-[1.05]"
+        className="mt-5 text-balance text-[clamp(1.75rem,1rem+3.6vw,3.75rem)] leading-[1.1] tracking-tight"
       >
         {underlineLast ? <UnderlinedTitle title={title} words={underlineLast} /> : title}
       </h2>
