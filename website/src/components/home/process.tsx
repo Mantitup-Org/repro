@@ -59,10 +59,10 @@ export function Process() {
   useMotionValueEvent(scrollYProgress, "change", setProgress);
 
   const count = processSteps.length;
-  // In landscape on a phone the stage is taller than the viewport.
+  // Keep in sync with pin-demo in globals.css. On short screens the stage cannot fit.
   // Let it scroll normally and use the step buttons to play each result.
   useEffect(() => {
-    const short = window.matchMedia("(max-height: 599px)");
+    const short = window.matchMedia("(height < 600px), (width < 48rem) and (height < 680px)");
     function sync() {
       const initial = location.hash === "#verification" ? count - 1 : 0;
       setManual(short.matches ? initial : null);
@@ -96,7 +96,7 @@ export function Process() {
   }
 
   return (
-    <section id="process" aria-labelledby="process-title" className="pt-20 lg:pt-28">
+    <section id="process" aria-labelledby="process-title" className="pt-section">
       <Container>
         <SectionIntro id="process-title" eyebrow={processSection.eyebrow} title={processSection.title}>
           {processSection.intro}
@@ -115,9 +115,9 @@ export function Process() {
         </ol>
       </Container>
 
-      <div ref={track} className="relative mt-8 [@media(min-height:600px)]:h-[400vh]">
-        <span id="verification" className="sr-only absolute top-0 [@media(min-height:600px)]:top-[calc(100%-100vh)]" />
-        <div className="flex flex-col justify-center [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-(--header-height) [@media(min-height:600px)]:h-[calc(100svh-var(--header-height))]">
+      <div ref={track} className="relative mt-8 pin-demo:h-[400svh]">
+        <span id="verification" className="sr-only absolute top-0 pin-demo:top-[calc(100%-100svh)]" />
+        <div className="flex flex-col justify-center pin-demo:sticky pin-demo:top-(--header-height) pin-demo:h-[calc(100svh-var(--header-height))]">
           <Container>
             <ol aria-label={processSection.steps} className="grid grid-cols-4 gap-2 sm:gap-5 lg:gap-8">
               {processSteps.map((item, index) => {

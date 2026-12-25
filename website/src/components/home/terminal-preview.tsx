@@ -26,7 +26,7 @@ export function TerminalPreview() {
           whileInView={{ opacity: 1, y: 0, scale: 1 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.8, ease }}
-          className="flex flex-col overflow-hidden rounded-xl border border-terminal-line bg-terminal lg:aspect-video"
+          className="[container-type:inline-size] flex flex-col overflow-hidden rounded-xl border border-terminal-line bg-terminal lg:aspect-video"
         >
           <div className="flex h-11 flex-none items-center gap-2 border-b border-terminal-line px-3 sm:px-5">
             <span className="size-3 rounded-full bg-terminal-line" />
@@ -41,7 +41,7 @@ export function TerminalPreview() {
             whileInView="shown"
             viewport={{ once: true, margin: "-120px" }}
             variants={{ hidden: {}, shown: { transition: { staggerChildren: 0.11, delayChildren: 0.4 } } }}
-            className="min-h-0 flex-1 overflow-x-auto p-4 font-mono text-[12px] leading-[1.6] sm:p-6 sm:text-[13px] lg:p-8 xl:text-[15px]"
+            className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-[clamp(1rem,2.6cqw,2.25rem)] font-mono text-[clamp(0.75rem,1.36cqw,1.0625rem)] leading-[1.55] [overflow-wrap:anywhere]"
           >
             {scanOutput.map(({ tone, text }, index) => (
               <motion.div

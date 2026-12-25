@@ -25,7 +25,7 @@ export function Comparison({ compare, groups }: { compare: CompareCopy; groups: 
   return (
     <section id={compareId} aria-labelledby="compare-title" className="py-16 sm:py-24">
       <Container>
-        <div className="group/comparison mx-auto max-w-[960px]">
+        <div className="card-scale group/comparison mx-auto max-w-[calc(60*var(--card-unit))]">
           <div className="mb-5 flex flex-col items-start gap-3 sm:mb-9 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <Eyebrow>{compare.eyebrow}</Eyebrow>

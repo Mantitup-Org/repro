@@ -16,12 +16,12 @@ import { SectionIntro } from "@/components/ui/section-heading";
 import { proFeatures, proSection, type ProFeature } from "@/data/pro-features";
 import { cn } from "@/lib/cn";
 
-const previews = { share: Share, review: Review, test: RegressionTest, ci: Checks };
+const previews = { share: Share, review: Review, test: RegressionTest, ci: History };
 
 export function ProFeatures() {
   const { selected, getTabProps, tabListProps, panelProps, autoplay } = useFeatureTabs(proFeatures.length);
   return (
-    <section id="pro" aria-labelledby="pro-title" className="py-20 lg:py-28 short:pt-14">
+    <section id="pro" aria-labelledby="pro-title" className="py-section short:pt-14">
       <Container>
         <SectionIntro
           id="pro-title"
@@ -178,20 +178,14 @@ function RegressionTest() {
   );
 }
 
-function Checks() {
+function History() {
   return (
-    <>
-      <p className="mb-2 font-mono text-code text-accent-ink">discounts.test.ts · After fix</p>
-      <ul className="divide-y divide-border">
-        {["Ubuntu · Node 22", "Windows · Node 24", "macOS · Node 24"].map((target) => (
-          <li key={target} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            {target}
-            <span className="inline-flex items-center gap-1 font-mono text-code text-success">
-              <CheckIcon size={16} aria-hidden /> Pass
-            </span>
-          </li>
-        ))}
-      </ul>
-    </>
+    <div className="flex items-center justify-between gap-4 border-y border-border py-4">
+      <div>
+        <p className="text-label">Discount rounds down by one cent</p>
+        <p className="mt-1 font-mono text-code text-muted">pricing-repro</p>
+      </div>
+      <span className="inline-flex items-center gap-1 text-success"><CheckIcon size={16} aria-hidden /> Fixed</span>
+    </div>
   );
 }

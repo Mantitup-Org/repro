@@ -1,15 +1,18 @@
-import { ArrowDownIcon, ArrowRightDownIcon, ArrowUpIcon } from "@solar-icons/react/linear";
+import { ArrowDownIcon, ArrowRightIcon, ArrowRightDownIcon, ArrowUpIcon } from "@solar-icons/react/linear";
+import Link from "next/link";
 
 import { featureArt, featureIcons } from "@/components/illustrations/features";
+import { overviewArt } from "@/components/illustrations/pro-overview";
 import { Container } from "@/components/ui/container";
-import { SectionIntro } from "@/components/ui/section-heading";
-import { coreFeatures, featuresSection, moreFeatures } from "@/data/features";
+import { SectionIntro, UnderlinedTitle } from "@/components/ui/section-heading";
+import { coreFeatures, featuresSection, moreFeatures, proOverview } from "@/data/features";
 
-function FeatureTitle({ title }: { title: string }) {
+function FeatureTitle({ title, page = false }: { title: string; page?: boolean }) {
+  const Arrow = page ? ArrowRightIcon : ArrowRightDownIcon;
   return (
-    <h3 className="flex items-center justify-between gap-2 text-[17px] leading-tight tracking-tight sm:text-[18px] min-[1140px]:text-[20px]">
+    <h3 className="flex items-center justify-between gap-2 text-[17px] leading-tight tracking-tight sm:text-[18px] min-[1140px]:text-[length:calc(1.25*var(--card-unit))]">
       {title}
-      <ArrowRightDownIcon
+      <Arrow
         aria-hidden
         size={18}
         className="shrink-0 text-muted transition duration-200 group-hover:text-accent-ink group-focus-visible:text-accent-ink motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:translate-y-0.5"
@@ -28,11 +31,18 @@ export function Features() {
           title={featuresSection.title}
           className="[&>p]:text-balance"
         >
-          {featuresSection.intro}
+          {featuresSection.intro}{" "}
+          <a
+            href="#pro-features"
+            className="group inline-flex items-center gap-1 whitespace-nowrap font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 hover:text-accent-ink"
+          >
+            {featuresSection.explorePro}
+            <ArrowDownIcon size={16} aria-hidden className="transition-transform motion-safe:group-hover:translate-y-0.5" />
+          </a>
         </SectionIntro>
 
         <div className="mt-10 sm:mt-12">
-          <ul className="grid gap-4 md:grid-cols-3 lg:gap-6">
+          <ul className="card-scale grid gap-4 md:grid-cols-3 lg:gap-6">
             {coreFeatures.map(({ id, title, description }) => {
               const Art = featureArt[id];
               return (
@@ -56,18 +66,47 @@ export function Features() {
           </ul>
         </div>
 
-        <ul className="mt-5 grid sm:grid-cols-2 sm:gap-x-7 lg:grid-cols-3 lg:gap-x-6">
-          {moreFeatures.map(({ id, anchor, title }) => {
+        <ul className="card-scale mt-5 grid sm:grid-cols-2 sm:gap-x-7 lg:gap-x-12">
+          {moreFeatures.map(({ id, href, title }) => {
             const Icon = featureIcons[id];
             return (
               <li key={id} className="border-b border-border-strong">
                 <a
-                  href={`#${anchor}`}
+                  href={href}
                   className="group flex h-full items-center gap-3 py-3 sm:py-4 min-[1140px]:px-2"
                 >
                   <Icon />
                   <div className="min-w-0 flex-1">
+                    <FeatureTitle title={title} page={href.startsWith("/")} />
+                  </div>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div id="pro-features" className="mt-14 flex scroll-mt-6 items-center justify-between gap-4 sm:mt-20">
+          <h2 className="text-[30px] leading-tight tracking-tight sm:text-[40px]" id="pro-overview-title">
+            <UnderlinedTitle title="Repro Pro" double />
+          </h2>
+          <Link href="/pricing" className="inline-flex min-h-11 items-center gap-2 text-label hover:text-accent-ink">
+            {featuresSection.pro}
+            <ArrowRightIcon size={16} aria-hidden />
+          </Link>
+        </div>
+        <ul aria-labelledby="pro-overview-title" className="card-scale mt-6 grid sm:grid-cols-2 sm:gap-x-8 sm:gap-y-4 lg:grid-cols-3 lg:gap-x-10">
+          {proOverview.map(({ slug, title, summary }) => {
+            const Art = overviewArt[slug];
+            return (
+              <li key={slug} className="border-b border-border-strong transition-colors hover:border-accent">
+                <a href={`#${slug}`} className="group flex h-full items-center gap-3 py-5 sm:flex-col sm:gap-4 sm:pb-6">
+                  <div className="relative flex w-[30%] shrink-0 justify-center sm:w-full">
+                    <div aria-hidden className="absolute inset-0 bg-[radial-gradient(var(--color-border-strong)_1px,transparent_1px)] bg-[size:14px_14px] opacity-60 [mask-image:radial-gradient(ellipse,black_40%,transparent_75%)]" />
+                    <Art />
+                  </div>
+                  <div className="min-w-0 flex-1 sm:w-full">
                     <FeatureTitle title={title} />
+                    <p className="mt-2 text-pretty text-body-sm text-muted lg:text-body">{summary}</p>
                   </div>
                 </a>
               </li>
@@ -79,10 +118,6 @@ export function Features() {
           <a href="#scan" className="hidden min-h-11 items-center gap-2 hover:text-accent-ink md:inline-flex">
             {featuresSection.demo}
             <ArrowUpIcon size={16} aria-hidden />
-          </a>
-          <a href="#pro" className="inline-flex min-h-11 items-center gap-2 hover:text-accent-ink">
-            {featuresSection.pro}
-            <ArrowDownIcon size={16} aria-hidden />
           </a>
           <a href="#results" className="inline-flex min-h-11 items-center gap-2 hover:text-accent-ink">
             {featuresSection.results}

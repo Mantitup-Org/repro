@@ -7,7 +7,7 @@ const frame = {
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
   strokeWidth: 1.6,
-  className: "relative w-full max-w-[360px] stroke-ink-soft",
+  className: "relative w-full max-w-90 stroke-ink-soft",
   "aria-hidden": true,
 };
 

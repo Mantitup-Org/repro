@@ -1,4 +1,4 @@
-//! Sign in to Repro Cloud from the terminal, the way `gh auth login` does.
+//! Sign in to Repro Pro from the terminal, the way `gh auth login` does.
 //!
 //! The CLI asks the server for a short code, the user approves it in the
 //! browser, and the CLI keeps the token it is given. Requests go through
@@ -18,7 +18,7 @@ use repro::json::Value;
 
 use super::ui::Ui;
 
-/// Where Repro Cloud lives. `REPRO_CLOUD_URL` points the CLI somewhere else,
+/// Where Repro Pro lives. `REPRO_CLOUD_URL` points the CLI somewhere else,
 /// for example `http://localhost:3000` while testing.
 const DEFAULT_URL: &str = "https://repro.mantitup.tech";
 
@@ -80,7 +80,7 @@ fn check_url(url: &str) -> Result<(), String> {
     if url.starts_with("https://") || local {
         Ok(())
     } else {
-        Err(format!("Repro Cloud needs an https address, not {url}."))
+        Err(format!("Repro Pro needs an https address, not {url}."))
     }
 }
 
@@ -154,7 +154,7 @@ fn send(
         .spawn()
         .map_err(|err| match err.kind() {
             io::ErrorKind::NotFound => {
-                "Repro Cloud needs curl, and it was not found on your PATH.\nInstall curl and run the command again.".to_owned()
+                "Repro Pro needs curl, and it was not found on your PATH.\nInstall curl and run the command again.".to_owned()
             }
             _ => format!("Could not run curl: {err}"),
         })?;
@@ -168,20 +168,20 @@ fn send(
     if !output.status.success() {
         let why = String::from_utf8_lossy(&output.stderr);
         return Err(format!(
-            "Could not reach Repro Cloud at {base}.\n{}",
+            "Could not reach Repro Pro at {base}.\n{}",
             why.trim()
         ));
     }
     let text = String::from_utf8_lossy(&output.stdout);
     let (reply, status) = text
         .rsplit_once('\n')
-        .ok_or("Repro Cloud sent an unreadable reply.")?;
+        .ok_or("Repro Pro sent an unreadable reply.")?;
     let status = status
         .trim()
         .parse()
-        .map_err(|_| "Repro Cloud sent an unreadable reply.")?;
+        .map_err(|_| "Repro Pro sent an unreadable reply.")?;
     let value = Value::parse(reply)
-        .map_err(|_| format!("Repro Cloud sent an unreadable reply (status {status})."))?;
+        .map_err(|_| format!("Repro Pro sent an unreadable reply (status {status})."))?;
     Ok((status, value))
 }
 
@@ -199,7 +199,7 @@ fn text(value: &Value, key: &str) -> Result<String, String> {
         .get(key)
         .and_then(Value::as_str)
         .map(str::to_owned)
-        .ok_or_else(|| "Repro Cloud sent an unexpected reply.".to_owned())
+        .ok_or_else(|| "Repro Pro sent an unexpected reply.".to_owned())
 }
 
 fn number(value: &Value, key: &str) -> Option<u64> {
@@ -309,7 +309,7 @@ fn me(credentials: &Credentials) -> Result<Me, CallError> {
         }),
         401 => Err(CallError::Denied),
         other => Err(CallError::Failed(format!(
-            "Repro Cloud answered with status {other}."
+            "Repro Pro answered with status {other}."
         ))),
     }
 }
@@ -326,7 +326,7 @@ fn renew(credentials: &Credentials) -> Result<Credentials, CallError> {
         200 => Ok(from_tokens(&credentials.url, &reply)?),
         401 => Err(CallError::Denied),
         other => Err(CallError::Failed(format!(
-            "Repro Cloud answered with status {other}."
+            "Repro Pro answered with status {other}."
         ))),
     }
 }
@@ -393,7 +393,7 @@ fn login_flow(ui: &Ui) -> Result<Credentials, String> {
     )?;
     if status != 200 {
         return Err(format!(
-            "Repro Cloud would not start a sign-in (status {status}). Try again in a minute."
+            "Repro Pro would not start a sign-in (status {status}). Try again in a minute."
         ));
     }
     let device_code = text(&start, "device_code")?;
@@ -482,9 +482,9 @@ pub fn logout(ui: &Ui) -> Result<(), String> {
     let revoked = revoke(&credentials);
     forget()?;
     if revoked {
-        ui.ok("Signed out of Repro Cloud.");
+        ui.ok("Signed out of Repro Pro.");
     } else {
-        ui.warn("Signed out locally. Cloud revocation was not confirmed. Remove this device in your dashboard.");
+        ui.warn("Signed out locally. Device revocation was not confirmed. Remove this device in your dashboard.");
     }
     Ok(())
 }
@@ -520,9 +520,7 @@ fn use_signed_in(mut credentials: Credentials) -> Result<(Credentials, Me), Call
 
 fn describe(err: CallError) -> String {
     match err {
-        CallError::Denied => {
-            "Repro Cloud did not accept your sign-in. Run `repro login`.".to_owned()
-        }
+        CallError::Denied => "Repro Pro did not accept your sign-in. Run `repro login`.".to_owned(),
         CallError::Failed(message) => message,
     }
 }
@@ -537,20 +535,20 @@ fn ensure_signed_in(ui: &Ui) -> Result<(Credentials, Me), String> {
             Err(err) => return Err(describe(err)),
         }
     }
-    ui.info("Not connected to Repro Cloud yet.");
+    ui.info("Not connected to Repro Pro yet.");
     let credentials = login_flow(ui)?;
     let who = me(&credentials).map_err(describe)?;
     Ok((credentials, who))
 }
 
-/// Check the sign-in and the plan, then point to what Repro Cloud can do.
+/// Check the sign-in and the plan, then point to what Repro Pro can do.
 pub fn cloud(ui: &Ui) -> Result<(), String> {
     ui.banner("cloud", "");
     let (_, who) = ensure_signed_in(ui)?;
     announce(ui, &who);
     if who.plan != "pro" {
         return Err(format!(
-            "Repro Cloud is part of Repro Pro.\nSee the plans at {}/pricing",
+            "Connect your terminal with Repro Pro.\nSee the plans at {}/pricing",
             base_url()
         ));
     }
@@ -714,7 +712,7 @@ pub fn share(options: &ShareOptions, ui: &Ui) -> Result<(), String> {
     };
     repro::note!("Who can open it: {who}. Expires: {}.", options.expires);
     if io::stdin().is_terminal() {
-        if !options.yes && !ask("Upload these files to Repro Cloud?") {
+        if !options.yes && !ask("Upload these files to Repro Pro?") {
             return Err("Nothing was uploaded.".to_owned());
         }
     } else if !options.yes {
@@ -774,7 +772,7 @@ pub fn share(options: &ShareOptions, ui: &Ui) -> Result<(), String> {
             repro::say!("{}", text(&reply, "url")?);
             Ok(())
         }
-        401 => Err("Repro Cloud did not accept your sign-in. Run `repro login`.".to_owned()),
+        401 => Err("Repro Pro did not accept your sign-in. Run `repro login`.".to_owned()),
         402 => Err(format!(
             "Sharing is part of Repro Pro.\nSee the plans at {}/pricing",
             base_url()
@@ -795,20 +793,20 @@ pub fn share(options: &ShareOptions, ui: &Ui) -> Result<(), String> {
             ))
         }
         503 => Err(
-            "Repro Cloud could not check the names after --only with GitHub. Nothing was uploaded. Try again in a minute."
+            "Repro Pro could not check the names after --only with GitHub. Nothing was uploaded. Try again in a minute."
                 .to_owned(),
         ),
         400 => Err(
-            "Repro Cloud could not accept these files. Check the limits in the docs.".to_owned(),
+            "Repro Pro could not accept these files. Check the limits in the docs.".to_owned(),
         ),
-        other => Err(format!("Repro Cloud answered with status {other}.")),
+        other => Err(format!("Repro Pro answered with status {other}.")),
     }
 }
 
 /// The request and API answers of an error an app reported.
 pub fn crash(id: &str, ui: &Ui) -> Result<Value, String> {
     ui.info(format!(
-        "{id} is not in this project, so it is loaded from Repro Cloud"
+        "{id} is not in this project, so it is loaded from Repro Pro"
     ));
     let (credentials, _) = ensure_signed_in(ui)?;
     let (status, reply) = post(
@@ -823,7 +821,7 @@ pub fn crash(id: &str, ui: &Ui) -> Result<Value, String> {
             .filter(|replay| replay.get("error").is_some())
             .cloned()
             .ok_or_else(|| {
-                "Repro Cloud has this error, but not the request that caused it. \
+                "Repro Pro has this error, but not the request that caused it. \
                  Set REPRO_SEND=replay where the app runs, or copy the file from its \
                  .repro/crashes folder."
                     .to_owned()
@@ -833,7 +831,7 @@ pub fn crash(id: &str, ui: &Ui) -> Result<Value, String> {
             base_url()
         )),
         404 => Err(format!("No error of yours has the id {id}.")),
-        other => Err(format!("Repro Cloud answered with status {other}.")),
+        other => Err(format!("Repro Pro answered with status {other}.")),
     }
 }
 
@@ -858,6 +856,6 @@ pub fn unshare(link: &str, ui: &Ui) -> Result<(), String> {
             Ok(())
         }
         404 | 400 => Err("No link of yours matches that.".to_owned()),
-        other => Err(format!("Repro Cloud answered with status {other}.")),
+        other => Err(format!("Repro Pro answered with status {other}.")),
     }
 }

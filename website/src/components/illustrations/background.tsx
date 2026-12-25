@@ -156,18 +156,18 @@ export function HeroSketches() {
       aria-hidden
       className="pointer-events-none absolute inset-0 -z-10 mx-auto max-w-[1520px] select-none text-ink-soft"
     >
-      <Shell className="absolute top-2 left-[7%] w-[68px] sm:top-7 sm:left-[12%] sm:w-[108px] lg:top-12 lg:left-[14%] lg:w-[132px]" />
-      <BugTrail className="absolute top-1 right-[4%] w-[94px] sm:top-4 sm:right-[5%] sm:w-[144px] lg:top-8 lg:right-[7%] lg:w-[184px] xl:w-[210px]" />
-      <Folder className="absolute bottom-16 left-[6%] hidden w-[96px] sm:block lg:bottom-14 lg:left-[12%] lg:w-[130px] xl:bottom-24 xl:left-[7%] xl:w-[150px]" />
+      <Shell className="absolute top-2 left-[7%] w-[68px] sm:top-[clamp(0.5rem,3svh,3rem)] sm:left-[12%] sm:w-[clamp(5rem,min(15vw,14svh),8.25rem)]" />
+      <BugTrail className="absolute top-1 right-[4%] w-[94px] sm:top-[min(2svh,2rem)] sm:right-[5%] sm:w-[clamp(7rem,min(21vw,20svh),13rem)] lg:right-[7%]" />
+      <Folder className="absolute bottom-16 left-[6%] hidden w-[96px] sm:block lg:bottom-10 lg:left-[9%] lg:w-[130px] xl:bottom-[min(8svh,6rem)] xl:left-[7%] xl:w-[150px]" />
       <Lens className="absolute right-[7%] bottom-11 hidden w-[78px] sm:block lg:right-[12%] lg:bottom-12 lg:w-[108px] xl:right-[13%] xl:bottom-16 xl:w-[126px]" />
 
-      <Spark className="absolute top-10 left-[38%] w-3 sm:top-16 sm:left-[35%] sm:w-4 lg:top-24 lg:left-[33%] lg:w-5" />
+      <Spark className="absolute top-10 left-[38%] w-3 sm:top-[min(7svh,4rem)] sm:left-[35%] sm:w-4 lg:left-[33%] lg:w-5" />
       <Spark className="absolute right-[8%] bottom-4 w-4 sm:top-[46%] sm:bottom-auto sm:hidden xl:block xl:w-6" />
         <Spark className="absolute bottom-6 left-[11%] w-2.5 sm:bottom-[16%] sm:left-[23%] sm:w-4 lg:left-[calc(50%+12rem)]" />
       <svg {...drawing} viewBox="0 0 80 48" className="absolute top-[42%] left-[7%] hidden w-[64px] rotate-[-14deg] text-muted xl:block">
         <path d="M18 10 4 24l14 13m41-27 15 14-15 13M46 3 31 45" strokeWidth="2.8" />
       </svg>
-      <svg {...drawing} viewBox="0 0 55 50" className="absolute top-[10%] right-[31%] hidden w-10 text-muted sm:block">
+      <svg {...drawing} viewBox="0 0 55 50" className="absolute top-[min(6svh,4rem)] right-[31%] hidden w-10 text-muted sm:block">
         <path d="M11 17h12m-6-6v12m20 10h8m-4-4v8" />
       </svg>
     </div>

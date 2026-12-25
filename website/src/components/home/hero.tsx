@@ -33,7 +33,7 @@ function HeroEyebrow() {
 
 function Headline() {
   return (
-    <h1 className="mt-7 max-w-4xl text-hero-mobile max-[340px]:text-balance sm:text-hero lg:text-balance">
+    <h1 className="mt-[clamp(1rem,3.2svh,1.75rem)] max-w-[12em] text-hero sm:text-balance">
       <UnderlinedTitle title={hero.title} double />
     </h1>
   );
@@ -63,13 +63,13 @@ export function Hero() {
   return (
     <section data-hero className="relative isolate">
       <HeroSketches />
-      <Container className="flex flex-col items-center pb-14 pt-20 text-center sm:pt-28 lg:pt-36">
+      <Container className="flex flex-col items-center pb-[clamp(3rem,6svh,4rem)] pt-[clamp(4.75rem,min(16vw,15svh),9rem)] text-center">
         <HeroEyebrow />
         <Headline />
-        <p className="mx-auto mt-6 max-w-3xl text-body-lg text-muted sm:text-pretty">{hero.intro}</p>
-        <Command command={hero.command} className="mt-10" />
+        <p className="mx-auto mt-[clamp(1.25rem,2.1vw,1.75rem)] max-w-[43em] text-balance text-body-lg text-muted">{hero.intro}</p>
+        <Command command={hero.command} className="mt-[clamp(1.25rem,4.4svh,2.5rem)]" />
         {/* The header shows its own Get started button once these have scrolled past it. */}
-        <div data-hero-cta className="relative mt-5 flex flex-wrap justify-center gap-3">
+        <div data-hero-cta className="relative mt-5 flex flex-wrap justify-center gap-3 max-[360px]:[&>a]:px-3 max-[360px]:[&>a]:text-label">
           <StartArrow />
           <ButtonLink href={hero.primary.href}>
             {hero.primary.label}

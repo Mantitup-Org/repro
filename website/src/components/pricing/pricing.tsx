@@ -12,7 +12,7 @@ import type { PricingContent } from "@/types/pricing";
 import { compareId, Comparison } from "./comparison";
 import { Plans } from "./plans";
 
-const introClasses = "pb-10 pt-16 text-center sm:pb-12 sm:pt-20 short:pb-7 short:pt-9";
+const introClasses = "pb-[clamp(2rem,6svh,3rem)] pt-[clamp(4.25rem,10svh,5rem)] text-center short:pb-7 short:pt-9";
 
 export function Pricing() {
   const pricing = usePricing();
@@ -48,7 +48,7 @@ function Hero({ content: { page, plans } }: { content: PricingContent }) {
           <Eyebrow>{page.eyebrow}</Eyebrow>
           <h1
             id="pricing-title"
-            className="mx-auto mt-5 max-w-[11em] text-balance text-hero-mobile sm:max-w-none sm:text-[clamp(42px,5.4vw,64px)] short:mt-3 short:text-[52px]"
+            className="mx-auto mt-5 max-w-[11em] text-balance text-hero-mobile sm:max-w-none sm:text-[clamp(2.625rem,5.4vw,4rem)] short:mt-3 short:text-[clamp(3rem,7svh,3.5rem)]"
           >
             <UnderlinedTitle title={page.title} double />
           </h1>
@@ -90,8 +90,8 @@ function Placeholder() {
           </Container>
         </div>
         <Container className="pb-24">
-          <div className="mx-auto grid max-w-[480px] gap-5 md:max-w-[960px] md:grid-cols-2 lg:gap-6">
-            <div className="h-[460px] rounded-xl border border-border bg-panel" />
+          <div className="card-scale mx-auto grid max-w-[480px] gap-5 md:max-w-[calc(60*var(--card-unit))] md:grid-cols-2 lg:gap-6">
+            <div className="h-115 rounded-xl border border-border bg-panel" />
             <div className="h-[460px] rounded-xl border border-border bg-panel" />
           </div>
         </Container>

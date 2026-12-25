@@ -142,7 +142,7 @@ export function ProTag({ large = false }: { large?: boolean }) {
       aria-hidden
       className={`pointer-events-none absolute inline-flex items-center rounded-[0.38em] bg-accent px-[0.42em] py-[0.24em] font-mono leading-none font-bold tracking-[0.06em] text-on-accent ${
         large
-          ? "top-[26%] right-0 text-[clamp(8px,2.15vw,26px)]"
+          ? "top-[16%] -right-[0.4em] text-[max(8px,0.06em)]"
           : "-top-0.5 left-[calc(100%-4px)] text-[9px]"
       }`}
     >

@@ -10,13 +10,13 @@ export const proSection = {
   pricing: "Compare Free and Pro",
 };
 
-// Illustrative previews, based on examples/pricing. Managed CI is not built yet.
+// Illustrative previews, based on examples/pricing.
 export const proFeatures = [
   {
     id: "share",
     title: "Private sharing",
     headline: "Send just the reduced project.",
-    description: "Review the files before you upload them to Repro Cloud. Limit the link to specific GitHub users, set an expiry date or revoke access early.",
+    description: "Review the files before you share them with your team. Limit the link to specific GitHub users, set an expiry date or revoke access early.",
     caption: "pricing-repro",
   },
   {
@@ -35,10 +35,10 @@ export const proFeatures = [
   },
   {
     id: "ci",
-    title: "Managed CI",
-    headline: "Check the fix across systems.",
-    description: "Planned for Pro: run the same check across operating systems and Node.js versions. Compare the results to see whether a fix holds outside your development machine.",
-    caption: "Environment matrix",
+    title: "Bug history",
+    headline: "Keep a record of the fix.",
+    description: "Add the reproduction to your team’s history. Mark the discount bug fixed when the test passes. The title and status stay visible after the files expire.",
+    caption: "Team history",
   },
 ] as const;
 

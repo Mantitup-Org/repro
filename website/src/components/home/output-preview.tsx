@@ -82,7 +82,7 @@ export function OutputPreview() {
   const rootFiles = outputFiles.filter((item) => !item.path.startsWith("src/"));
 
   return (
-    <section id="output" aria-labelledby="output-title" className="py-20 lg:py-28">
+    <section id="output" aria-labelledby="output-title" className="py-section">
       <Container>
         <SectionIntro
           id="output-title"
@@ -93,7 +93,7 @@ export function OutputPreview() {
           {outputSection.intro}
         </SectionIntro>
 
-        <div className="mt-10 grid gap-6 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.25fr)] lg:items-center lg:gap-14">
+        <div className="card-scale mt-10 grid gap-6 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.25fr)] lg:items-center lg:gap-14">
           <div>
             <ol className="grid grid-cols-2 gap-x-4 lg:block">
               {outputPoints.map((item, index) => {
@@ -114,7 +114,7 @@ export function OutputPreview() {
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       <span>
-                        <span className="block font-display text-[14px] font-medium leading-snug sm:text-[18px] lg:text-[20px]">{item.title}</span>
+                        <span className="block font-display text-[14px] font-medium leading-snug sm:text-[18px] lg:text-[length:calc(1.25*var(--card-unit))]">{item.title}</span>
                         <span className="mt-2 hidden text-body-sm text-muted lg:block">{item.body}</span>
                       </span>
                     </button>
@@ -141,11 +141,11 @@ export function OutputPreview() {
               <span className="ml-auto text-muted">{showFiles ? outputSection.close : outputSection.files}</span>
               <AltArrowRightIcon size={14} aria-hidden className={showFiles ? "-rotate-90" : "rotate-90"} />
             </button>
-            <div className="grid md:grid-cols-[215px_minmax(0,1fr)]">
+            <div className="grid md:grid-cols-[calc(13.4375*var(--card-unit))_minmax(0,1fr)]">
               <nav
                 id="output-tree"
                 aria-label={outputSection.treeLabel}
-                className={cn("h-[378px] py-1 pr-3 font-mono text-[12px] md:block md:h-auto", !showFiles && "hidden")}
+                className={cn("h-[378px] py-1 pr-3 font-mono text-code md:block md:h-auto", !showFiles && "hidden")}
               >
                 <TreeRow depth={0} icon={FolderOpenIcon} label={`${outputFolder.root}/`} />
                 <TreeRow depth={1} icon={FolderOpenIcon} label={`${outputFolder.name}/`} />
@@ -192,7 +192,7 @@ export function OutputPreview() {
                   tabIndex={0}
                   role="region"
                   aria-label={file.path}
-                  className="relative h-[330px] overflow-y-auto py-4 md:h-[370px] dark:bg-terminal"
+                  className="relative h-[330px] overflow-y-auto py-4 md:h-92.5 dark:bg-terminal"
                 >
                   <FileLines file={file} highlight={highlight} />
                   {file.path.endsWith(".ts") && (
@@ -277,7 +277,7 @@ function FileRow({
 
 function FileLines({ file, highlight }: { file: OutputFile; highlight: number[] }) {
   return (
-    <div className="font-mono text-[12.5px] leading-[1.8]">
+    <div className="font-mono text-[length:calc(0.78125*var(--card-unit))] leading-[1.8]">
       {file.lines.map((line, index) => {
         const marked = highlight.includes(index + 1);
         return (

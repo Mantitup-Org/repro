@@ -55,7 +55,7 @@ export const failureKinds: FailureKind[] = [
 /** The text around the tabs. */
 export const failuresSection = {
   eyebrow: "What it reduces",
-  title: "Four kinds of failure, one command.",
+  title: "Four failures you can scan for.",
   intro: "Choose a failure or let `repro scan` find one.",
   previewIntro: "See how much code Repro removes while keeping the same error.",
   tabsLabel: "Kinds of failure",

@@ -121,7 +121,7 @@ pub fn run(options: &CrashOptions, ui: &Ui) -> io::Result<()> {
     .map_err(|err| io::Error::other(format!("{err}{hints}")))
 }
 
-/// The saved crash, and whether it came from Repro Cloud.
+/// The saved crash, and whether it came from Repro Pro.
 fn open(root: &Path, name: &str, ui: &Ui) -> io::Result<(Value, bool)> {
     let is_id = name.len() == 10 && name.bytes().all(|b| b.is_ascii_hexdigit());
     let file = match is_id {
@@ -241,11 +241,11 @@ fn check_command(line: &str, root: &Path) -> Result<(), String> {
 fn allow(command: &str) -> io::Result<()> {
     if !io::stdin().is_terminal() {
         return Err(io::Error::other(format!(
-            "This crash came from Repro Cloud. To start the app, repeat its command: --run \"{command}\""
+            "This crash came from Repro Pro. To start the app, repeat its command: --run \"{command}\""
         )));
     }
     match cloud::ask(&format!(
-        "This crash came from Repro Cloud. Start the app here with `{command}`?"
+        "This crash came from Repro Pro. Start the app here with `{command}`?"
     )) {
         true => Ok(()),
         false => Err(io::Error::other("Nothing was started.")),

@@ -279,7 +279,7 @@ export function Agents() {
           ))}
           <ArrowLink {...agentSection.link} />
         </div>
-        <div className="self-start rounded-xl bg-terminal p-6 text-terminal-text sm:p-8 dark:border dark:border-terminal-line">
+        <div className="card-scale self-start rounded-xl bg-terminal p-6 text-terminal-text sm:p-8 dark:border dark:border-terminal-line">
           <dl className="flex items-end justify-between gap-6">
             {[before, after].map((item, index) => (
               <div key={item.label} className="flex flex-col-reverse">
@@ -302,7 +302,7 @@ export function PaperPreview() {
   return (
     <section className="mt-16 lg:mt-24" aria-labelledby="paper-title">
       <Container>
-        <div className="relative isolate grid items-center gap-7 overflow-hidden rounded-xl border border-border bg-panel p-6 sm:p-10 lg:grid-cols-[1fr_auto] lg:gap-12 lg:p-12">
+        <div className="card-scale relative isolate grid items-center gap-7 overflow-hidden rounded-xl border border-border bg-panel p-6 sm:p-10 lg:grid-cols-[1fr_auto] lg:gap-12 lg:p-12">
           <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(var(--color-border-strong)_1px,transparent_1px)] bg-[size:16px_16px] opacity-60 [mask-image:linear-gradient(to_left,black,transparent_45%)]" />
           <div>
             <Eyebrow>{paper.eyebrow} · {paper.date}</Eyebrow>

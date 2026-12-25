@@ -1,12 +1,14 @@
 import { tools } from "./tools";
+import { workspaceTools } from "./workspace";
 
 export const featuresSection = {
   eyebrow: "Features",
   title: "What Repro can do.",
   intro: "The free CLI runs on your machine without a Repro account.",
+  explorePro: "Explore Pro features",
   demo: "Watch a scan",
   results: "See benchmark results",
-  pro: "Preview Repro Pro",
+  pro: "Compare plans",
 };
 
 export const coreFeatures = [
@@ -28,7 +30,14 @@ export const coreFeatures = [
 ] as const;
 
 export const moreFeatures = [
-  { id: "output", anchor: "output", title: "Runnable export" },
-  ...tools.map(({ id, title }) => ({ id, anchor: `feature-${id}`, title })),
-  { id: "safety", anchor: "safety", title: "Local processing" },
+  { id: "output", href: "#output", title: "Runnable export" },
+  ...tools.map(({ id, title }) => ({ id, href: `#feature-${id}`, title })),
+  { id: "safety", href: "#safety", title: "Local processing" },
+  { id: "wrong", href: "/docs/wrong-output", title: "Wrong output" },
+  { id: "api", href: "/docs/api-errors", title: "API recording and replay" },
+] as const;
+
+export const proOverview = [
+  { slug: "pro", title: "Sharing and team review", summary: "Send a private link, discuss the bug and draft a regression test." },
+  ...workspaceTools,
 ] as const;

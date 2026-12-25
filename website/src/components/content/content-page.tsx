@@ -16,7 +16,7 @@ export const proseClasses = [
   "prose-a:font-medium prose-a:decoration-muted prose-a:underline-offset-4 hover:prose-a:decoration-ink",
   "dark:prose-a:text-accent-ink dark:prose-a:decoration-accent-line dark:hover:prose-a:decoration-accent",
   "prose-strong:font-semibold",
-  "prose-code:rounded-sm prose-code:bg-panel prose-code:ring-1 prose-code:ring-inset prose-code:ring-border prose-code:px-1.5 prose-code:py-0.5 prose-code:font-mono prose-code:font-normal prose-code:text-[0.85em] prose-code:whitespace-nowrap",
+  "prose-code:rounded-sm prose-code:bg-panel prose-code:ring-1 prose-code:ring-inset prose-code:ring-border prose-code:px-1.5 prose-code:py-0.5 prose-code:font-mono prose-code:font-normal prose-code:text-[0.85em] prose-code:whitespace-normal prose-code:[overflow-wrap:anywhere]",
   "prose-code:before:content-none prose-code:after:content-none",
   "prose-li:my-1 prose-table:my-0 prose-table:text-body-sm prose-th:bg-surface prose-th:px-3 prose-th:font-medium prose-td:px-3",
 ].join(" ");

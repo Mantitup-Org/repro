@@ -29,7 +29,7 @@ export function Results() {
   const [view, setView] = useState<keyof typeof views>("chart");
 
   return (
-    <section id="results" aria-labelledby="results-title" className="py-20 lg:py-28">
+    <section id="results" aria-labelledby="results-title" className="py-section">
       <Container>
         <SectionIntro
           id="results-title"
@@ -59,7 +59,7 @@ export function Results() {
           </dl>
         </div>
 
-        <div className="mt-10 rounded-xl border border-border bg-panel sm:mt-12">
+        <div className="card-scale mt-10 rounded-xl border border-border bg-panel sm:mt-12">
           <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:gap-6 sm:px-6">
             <h3 className="text-label-lg sm:text-[18px]">
               {view === "chart" ? resultsSection.panelTitle : resultsSection.tableTitle}

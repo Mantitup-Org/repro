@@ -1,3 +1,4 @@
+import { WorkspaceTools } from "@/components/home/workspace-tools";
 import { FailureKinds } from "@/components/home/failure-kinds";
 import { Features } from "@/components/home/features";
 import { Hero } from "@/components/home/hero";
@@ -23,6 +24,7 @@ export default function HomePage() {
       <SectionSketch kind="lens" />
       <Tools />
       <ProFeatures />
+      <WorkspaceTools />
       <Safety />
       <SectionSketch kind="bug" />
       <Results />

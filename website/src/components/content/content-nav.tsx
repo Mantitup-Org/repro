@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import type { ContentGroup } from "@/types/content";
 import { cn } from "@/lib/cn";
 import { contentLabels } from "@/data/ui";
-import { ProDocsLink } from "./pro-docs-link";
+import { ProDocsNav } from "./pro-docs-link";
 
 /** The sidebar list of one collection. The first page is also its home. */
 export function ContentNav({ basePath, groups }: { basePath: string; groups: ContentGroup[] }) {
@@ -43,7 +43,7 @@ export function ContentNav({ basePath, groups }: { basePath: string; groups: Con
           </ul>
         </div>
       ))}
-      {basePath === "/docs" && <ProDocsLink />}
+      {basePath === "/docs" && <ProDocsNav />}
     </nav>
   );
 }

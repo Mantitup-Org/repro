@@ -145,7 +145,7 @@ export function BugExplorer() {
           </button>
         ))}
       </div>
-      <div className="overflow-hidden rounded-xl border border-border-strong bg-panel">
+      <div className="card-scale overflow-hidden rounded-xl border border-border-strong bg-panel">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-4 py-4 text-label sm:px-6">
           <LabLink><GitHubIcon /> repro-bug-lab</LabLink>
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-body-sm">
@@ -154,7 +154,7 @@ export function BugExplorer() {
           </div>
         </div>
 
-        <div className="grid md:grid-cols-[14rem_minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className="grid md:grid-cols-[14rem_minmax(0,1fr)] lg:grid-cols-[calc(17*var(--card-unit))_minmax(0,1fr)]">
           <div className="relative hidden border-r border-border bg-surface md:block">
             <div key={group.name} data-lenis-prevent role="group" aria-label="Files" className="absolute inset-0 overflow-y-auto p-3 [scrollbar-gutter:stable]">
               {group.bugs.map((item) => (
@@ -183,7 +183,7 @@ export function BugExplorer() {
             aria-label={bug.title}
             tabIndex={0}
             data-lenis-prevent
-            className="h-[clamp(30rem,75svh,44rem)] min-w-0 overflow-y-auto p-4 [scrollbar-gutter:stable] focus-visible:-outline-offset-2 sm:p-6 lg:h-[49rem] lg:p-8"
+            className="h-[clamp(30rem,75svh,44rem)] min-w-0 overflow-y-auto p-4 [scrollbar-gutter:stable] focus-visible:-outline-offset-2 sm:p-6 lg:h-196 lg:p-8"
           >
             <Workflow bug={bug} />
             {replay && (
