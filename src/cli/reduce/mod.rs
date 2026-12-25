@@ -344,7 +344,7 @@ fn record(oracle: &mut Oracle, project: &mut Project, ui: &Ui) -> io::Result<()>
             ui.ok("The command calls no other API, so there was nothing to record");
         } else {
             return Err(io::Error::other(
-                "The command asked for nothing that Repro can record. It records fetch, node:http, \
+                "The command sent no request that Repro can record. It records fetch, node:http, \
              node:https and PostgreSQL, and everything built on them, such as axios or Drizzle.",
             ));
         }

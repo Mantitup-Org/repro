@@ -1,0 +1,64 @@
+A small script on your website notices errors in your visitors' browsers and reports them. You see the error, the kind of page, the browser and what the visitor did before it.
+
+## With Repro Pro
+
+Open [Production errors](/app/errors), choose **Website, in the browser** and enter your website's address. Add the line you get inside `<head>`, before your other scripts:
+
+```html
+<script async src="https://repro.mantitup.tech/catch.js" data-key="rpb_..."></script>
+```
+
+New errors are on that page about a second after they happen. The key is meant to be public. It can only add errors, and only from pages on your website and its subdomains.
+
+If you use a bundler, you can install the package instead and call `watch` before the rest of your code:
+
+```js
+import { watch } from "@mantitup/repro/browser";
+
+watch({ key: "rpb_..." });
+```
+
+## Without an account
+
+Leave the key out and send the errors where you want:
+
+```js
+import { watch } from "@mantitup/repro/browser";
+
+watch({ onError: (error) => navigator.sendBeacon("/errors", JSON.stringify(error)) });
+```
+
+Together with a key, `onError` sees each error before it is sent. Return `false` to drop it.
+
+## What is caught
+
+- Errors that nothing handles, and promises that fail without a handler.
+- Errors printed with `console.error`, as React and Vue do.
+- Errors you report yourself with `report(error)` from the same package, or `window.repro.report(error)` with the script.
+
+Errors from browser extensions and from scripts of other websites are left out. A page load reports at most ten different errors.
+
+## What is sent
+
+| Field | Example |
+| --- | --- |
+| Error | `TypeError: Cannot read properties of undefined (reading 'total')` |
+| Script | `pay (assets/app.js:2:314)` |
+| Page | `/orders/:id`. Parts with a digit or more than 24 characters become `:id`, and nothing after `?` is sent |
+| Browser | `Chrome 149` |
+| Last steps | `click button "Pay"`, `POST /api/pay 503` |
+
+The script never reads what people type, cookies, storage or the answers of requests. Of the text on a page, it only reads the labels of buttons that were pressed, with digits replaced.
+
+- Put `data-repro-hide` on an element to keep its label out too.
+- If your addresses hold something private without a digit, such as a name, hide what follows: `data-hide-paths="/share/,/invite/"`, or `hidePaths: ["/share/", "/invite/"]` for `watch`.
+
+<Callout type="warning" title="Error messages are sent as they are">
+  Repro only replaces text that looks like a key or token. If your own errors quote private data, change the message or drop the error with `onError`. Mention the script in your privacy policy.
+</Callout>
+
+## Limits
+
+- Repro cannot repeat an error of a browser yet. For errors on a Node.js server, use [`repro crash`](/docs/crash).
+- Places in minified scripts are shown as they are. Source maps are not used.
+- If your site sends a Content Security Policy, allow `https://repro.mantitup.tech` in `script-src` and `connect-src`.

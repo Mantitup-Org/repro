@@ -46,7 +46,9 @@ npx @mantitup/repro crash .                         # list what was caught
 npx @mantitup/repro crash . <id> --out ../my-repro  # show it again and reduce it
 ```
 
-Each error is saved in `.repro/crashes` with its request and the API answers behind it. Passwords, tokens and cookies are replaced first. [How it works](https://repro.mantitup.tech/docs/crash).
+Each error is saved in `.repro/crashes` with its request and the answers of APIs and PostgreSQL behind it. Passwords, tokens and cookies are replaced first. [How it works](https://repro.mantitup.tech/docs/crash).
+
+For errors in your visitors' browsers, there is `@mantitup/repro/browser`. [How to use it](https://repro.mantitup.tech/docs/browser-errors).
 
 ## What you need
 

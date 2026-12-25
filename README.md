@@ -198,7 +198,7 @@ Passwords, tokens and cookies are replaced before anything is saved. Other data 
 
 ### Errors in a running app
 
-A server has no command that ends with the bug. Start it with Repro's catcher, and each error is saved with its request and the API answers behind it:
+A server has no command that ends with the bug. Start it with Repro's catcher, and each error is saved with its request and the answers of APIs and PostgreSQL behind it:
 
 ```sh
 npm install @mantitup/repro
@@ -241,7 +241,7 @@ Repro shows the matching failures and asks you to choose one with `--pick` when 
 | `--out <folder>` | A new or empty folder outside the project. |
 | `--pick <number>` | Choose one of several matching failures. Repro prints the numbered list. |
 | `--project <file>` | The TypeScript configuration file. Vite projects usually need `tsconfig.app.json`. |
-| `--record` | With `--run`, record the API answers once and use them offline in every check. |
+| `--record` | With `--run`, record the answers of APIs and PostgreSQL once and use them offline in every check. |
 
 | Option for both | Purpose |
 | --- | --- |
@@ -366,8 +366,8 @@ Most of the time goes into checks, so Repro saves them in three ways.
 <br>
 
 - Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions, so a call and its declaration lose a parameter only if one step removes both.
-- API answers are recorded from HTTP requests in Node.js that are the same on every run. Databases, WebSockets and HTTP/2 are not supported.
-- Uncaught errors are read from Node.js output. Errors in a browser are not supported.
+- API answers are recorded from HTTP requests in Node.js that are the same on every run. Answers of a PostgreSQL database are recorded too. Other databases, WebSockets and HTTP/2 are not supported.
+- Uncaught errors are read from Node.js output. Errors in a browser can be [reported](https://repro.mantitup.tech/docs/browser-errors), but not reproduced yet.
 - Turbopack, which `next build` uses by default since Next.js 16, refuses packages that are linked from outside the project, so it fails in Repro's copies with `Could not find the Next.js package`. Use `npx next build --webpack` instead.
 - Jest starts again for every check, so failing Jest tests take longer to reduce than Vitest tests.
 - Without a TypeScript parser, regular expressions that contain brackets can make blocks harder to find. The result is still checked, so this costs time, not correctness.

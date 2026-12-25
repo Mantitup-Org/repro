@@ -43,6 +43,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <head>
         <ThemeScript />
+        {/* Errors on this site, for ourselves. "own" is no key: it only works on this site. */}
+        <script async src="/catch.js" data-key="own" />
       </head>
       {/* Extensions can add body attributes such as cz-shortcut-listen before hydration. */}
       <body className="flex min-h-screen flex-col" suppressHydrationWarning>

@@ -66,9 +66,9 @@ npx @mantitup/repro crash <project>
 npx @mantitup/repro crash <project> <id> --out <folder>
 ```
 
-- With the catcher loaded, send the request that fails. The error, the request and the API answers are saved in `.repro/crashes`. Then `crash` without an id lists the errors, and `crash` with one shows it again and reduces it.
+- With the catcher loaded, send the request that fails. The error, the request and the answers of APIs and PostgreSQL are saved in `.repro/crashes`. Then `crash` without an id lists the errors, and `crash` with one shows it again and reduces it.
 - Ask the user before installing the package or restarting their server with the catcher.
-- `crash` starts the app many times. If it uses a database, ask which one it may use, and pass its variables with `--env`. Database answers are not recorded.
+- `crash` starts the app many times. PostgreSQL is replaced by the saved answers. If it uses another database, ask which one it may use, and pass its variables with `--env`.
 - If the app runs from a build folder, add `--run "node src/server.js"`. If the route needs a sign-in, add `--header "cookie: <value>"`.
 
 ## Read the result
