@@ -43,6 +43,9 @@ try {
   mkdirSync(join(folder, "src"), { recursive: true });
   writeFileSync(join(folder, "README.md"), "# Reproduction of TS2322\n");
   writeFileSync(join(folder, "src", "main.ts"), "const n: number = 'x';");
+  // A recording of API answers is part of the reproduction.
+  writeFileSync(join(folder, "repro-api.cjs"), "// runs the command");
+  writeFileSync(join(folder, "repro-api.json"), "{}");
   for (const name of [".dev.vars", ".dev.vars.local", ".NETRC", "secrets.json",
     "Service-Account.json", ".env", "id_ed25519", "a.keystore"]) {
     writeFileSync(join(folder, "src", name), "dummy");
@@ -51,7 +54,7 @@ try {
   assert.equal(requests.length, 0);
   await run("share", folder, "--yes", "--only", "@reviewer", "--expires", "1d");
   const upload = requests[1][2];
-  assert.deepEqual(upload.files.map(f => f.path), ["README.md", "src/main.ts"]);
+  assert.deepEqual(upload.files.map(f => f.path), ["README.md", "repro-api.cjs", "repro-api.json", "src/main.ts"]);
   assert.deepEqual(upload.only, ["reviewer"]);
   assert.equal(upload.expires, "1d");
   await assert.rejects(run("share", folder, "--yes", "--only", "nobody"), err => /no personal account named @nobody/.test(err.stderr));
