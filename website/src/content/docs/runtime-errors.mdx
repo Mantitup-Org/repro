@@ -23,6 +23,8 @@ repro reduce examples/orders --run "node src/index.js" --out ../orders-repro
 
 Repro reduced it from **7 files and 97 lines to 1 file and 20 lines** in about 12 seconds.
 
+If the crash depends on the answers of an API, add [`--record`](/docs/api-errors). If the command does not crash but prints something wrong, add [`--wrong`](/docs/wrong-output).
+
 ## With scan
 
 `scan` never starts a command on its own, because a `start` or `dev` script usually runs a server that never stops. Name the commands to try:

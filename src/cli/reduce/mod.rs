@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use repro::export::{self, Packages, Readme, Replay, Versions};
+use repro::oracle::api::{Expected, MISSED, RECORDING_NAME, SCRIPT, SCRIPT_NAME};
 use repro::oracle::{Check, Failure, Kind, Oracle, TestRunner};
 use repro::project::{
     Files, PackageGraph, PackageManager, Project, Workspace, canonical, count_lines, declared,
@@ -20,6 +21,9 @@ use repro::typescript::Compiler;
 use super::args::{ReduceOptions, Target};
 use super::ui::{Progress, Ui, count};
 use summary::Summary;
+
+/// How many recorded requests are listed.
+const SHOWN: usize = 10;
 
 /// npm lockfiles, which Repro can update after removing dependencies.
 const NPM_LOCKS: [&str; 2] = ["package-lock.json", "npm-shrinkwrap.json"];
@@ -37,7 +41,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         Some(tool) => format!("{tool} · Node.js {}", versions.node),
         None => format!("Node.js {}", versions.node),
     });
-    let project = match oracle.kind {
+    let mut project = match oracle.kind {
         Kind::TypeScript => Project::load(&oracle.compiler)?,
         _ => Project::scan(&root)?,
     };
@@ -58,6 +62,9 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         return Err(io::Error::other("--install needs an npm lockfile"));
     }
 
+    if options.record {
+        record(&mut oracle, &mut project, ui)?;
+    }
     let mut workspaces = Vec::new();
     for _ in 0..options.settings.jobs {
         let mut workspace = Workspace::new(&project.fixed)?;
@@ -65,9 +72,21 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         workspace.set_sources(&project.sources)?;
         workspaces.push(workspace);
     }
+    let checked = Instant::now();
     let mut known = baseline(&oracle, &workspaces[0])?;
-    let noun = noun(&options.target);
-    ui.ok(format!("Two runs agree · {}", count(known.len(), noun)));
+    let limits = oracle.compiler.limits;
+    if oracle.has_recording() || oracle.is_quiet() {
+        // Without its last lines, a command may wait forever, for example
+        // for a server it no longer stops. Nobody has to wait that long.
+        let usual = checked.elapsed() / 2;
+        let patient = (usual * 6).max(Duration::from_secs(2));
+        oracle.compiler.limits.timeout = patient.min(limits.timeout);
+    }
+    let matching = known.iter().filter(|f| counts(&options.target, f)).count();
+    ui.ok(format!(
+        "Two runs agree · {}",
+        count(matching, noun(&options.target))
+    ));
     let mut target = choose(&known, options)?.clone();
     if matches!(oracle.kind, Kind::Test { .. }) {
         // From now on only the chosen test runs, which is faster and keeps
@@ -159,6 +178,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         Packages::Linked(&project.package_dirs, reduced.as_ref().map(|(_, g)| g))
     };
     let linked = !project.package_dirs.is_empty();
+    oracle.compiler.limits = limits;
     let replay = export::replay(&oracle, &out, files.keys(), packages, &target, &known)?;
     match &replay {
         Replay::Verified(_) => ui.ok("Replayed twice in a clean folder"),
@@ -180,6 +200,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         target: shown,
         other_failures: found.iter().filter(|f| !f.same(&target)).count(),
         commands: &commands,
+        notes: &notes(&oracle),
         removed_dependencies: &removed_dependencies,
         versions: &versions,
         status: &status,
@@ -194,6 +215,8 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
             kept: match oracle.kind {
                 Kind::TypeScript => "same file, code and message",
                 Kind::Run(_) => "same error from the same function",
+                Kind::Output { .. } => "same wrong line of output",
+                Kind::Request { .. } => "same request and wrong answer",
                 Kind::Test { .. } => "same test and failure message",
                 Kind::Build(_) => "same build error",
             },
@@ -213,6 +236,12 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
     );
     ui.blank();
     ui.warn("Review the folder for private code, names and URLs before you share it.");
+    if oracle.has_answers() {
+        ui.warn(format!(
+            "{RECORDING_NAME} holds real API answers. Passwords and tokens were replaced, \
+             but names, emails and other data were not."
+        ));
+    }
     // Scripts read the folder from standard output. People see it above.
     if !io::stdout().is_terminal() {
         repro::say!("{}", out.display());
@@ -253,6 +282,14 @@ pub(super) fn open_project(options: &ReduceOptions) -> io::Result<Oracle> {
             Kind::TypeScript
         }
         Target::Run(line) => Kind::Run(line.clone()),
+        Target::Output { line, wrong } => Kind::Output {
+            line: line.clone(),
+            wrong: wrong.clone(),
+        },
+        Target::Request { line, request } => Kind::Request {
+            line: line.clone(),
+            request: request.clone(),
+        },
         Target::Build(line) => Kind::Build(line.clone()),
         Target::Test(_) => Kind::Test {
             runner: TestRunner::find(&root)?,
@@ -262,16 +299,81 @@ pub(super) fn open_project(options: &ReduceOptions) -> io::Result<Oracle> {
     Ok(Oracle::new(compiler, kind, options.settings.env.clone()))
 }
 
+/// Run the command once with the real API, and put its answers into every
+/// copy of the project.
+fn record(oracle: &mut Oracle, project: &mut Project, ui: &Ui) -> io::Result<()> {
+    // Left from an earlier recording, if the project has them.
+    for name in [SCRIPT_NAME, RECORDING_NAME] {
+        project.sources.remove(name);
+    }
+    project
+        .fixed
+        .insert(SCRIPT_NAME.to_owned(), SCRIPT.as_bytes().into());
+    let mut workspace = Workspace::new(&project.fixed)?;
+    workspace.link_packages(&oracle.compiler, &project.package_dirs)?;
+    workspace.set_sources(&project.sources)?;
+    let recording = oracle.record(workspace.path()).map_err(|err| {
+        io::Error::other(format!(
+            "Cannot record the API answers: {err}.{}",
+            must_end(&err.to_string())
+        ))
+    })?;
+    if recording.exchanges.is_empty() {
+        if matches!(oracle.kind, Kind::Request { .. }) {
+            ui.ok("The command calls no other API, so there was nothing to record");
+        } else {
+            return Err(io::Error::other(
+                "The command sent no request that Repro can record. It records fetch, node:http \
+             and node:https, and everything built on them, such as axios.",
+            ));
+        }
+    } else {
+        ui.ok(format!(
+            "Recorded {}. The real API is not called again",
+            count(recording.exchanges.len(), "API answer")
+        ));
+    }
+    for exchange in recording.exchanges.iter().take(SHOWN) {
+        ui.info(exchange.to_string());
+    }
+    if recording.exchanges.len() > SHOWN {
+        ui.info(format!("and {} more", recording.exchanges.len() - SHOWN));
+    }
+    project
+        .fixed
+        .insert(RECORDING_NAME.to_owned(), recording.file.as_bytes().into());
+    Ok(())
+}
+
+/// Advice for a command that did not end.
+fn must_end(reason: &str) -> &'static str {
+    match reason.contains("too long") {
+        true => {
+            " The command has to end by itself, so it cannot be a server that keeps running. \
+             If it is only slow, raise --timeout."
+        }
+        false => "",
+    }
+}
+
 /// Two runs on unchanged code must agree before any result can be trusted.
 fn baseline(oracle: &Oracle, workspace: &Workspace) -> io::Result<Vec<Failure>> {
     let run = || match oracle.check(workspace.path())? {
-        Check::Report(found) => Ok(found),
+        Check::Report(found) => match found.iter().find(|f| f.label == MISSED) {
+            Some(missed) => Err(io::Error::other(format!(
+                "The command asked for something that was not recorded: {missed}. Repro can \
+                 only replay HTTP requests that are the same on every run."
+            ))),
+            None => Ok(found),
+        },
         Check::Inconclusive(reason) => Err(io::Error::other(format!(
-            "Cannot check the project: {reason}"
+            "Cannot check the project: {reason}{}",
+            must_end(&reason)
         ))),
     };
     let (first, second) = (run()?, run()?);
-    if first != second {
+    // Times and other numbers in the output may differ.
+    if first.len() != second.len() || !first.iter().zip(&second).all(|(a, b)| a.same(b)) {
         return Err(io::Error::other(
             "Two runs on the same code reported different failures",
         ));
@@ -280,7 +382,11 @@ fn baseline(oracle: &Oracle, workspace: &Workspace) -> io::Result<Vec<Failure>> 
 }
 
 pub(super) fn choose<'a>(known: &'a [Failure], options: &ReduceOptions) -> io::Result<&'a Failure> {
-    if known.is_empty() {
+    let quiet = matches!(
+        options.target,
+        Target::Output { .. } | Target::Request { .. }
+    );
+    if known.is_empty() || (quiet && !known.iter().any(|f| counts(&options.target, f))) {
         return Err(io::Error::other(match &options.target {
             Target::Diagnostic(_) => format!(
                 "{} reports no errors. If it only references other configurations, \
@@ -288,6 +394,15 @@ pub(super) fn choose<'a>(known: &'a [Failure], options: &ReduceOptions) -> io::R
                 options.config
             ),
             Target::Run(_) => "The command finished without an uncaught error.".to_owned(),
+            Target::Output { wrong, .. } => format!("The command did not print \"{wrong}\"."),
+            Target::Request { request, .. } => match &request.expected {
+                Expected::Status(status) => {
+                    format!("The command got no answer with status {status} to {request}.")
+                }
+                Expected::Empty(field) => format!(
+                    "The command got no JSON answer to {request} in which {field} is empty."
+                ),
+            },
             Target::Test(_) => "No test fails.".to_owned(),
             Target::Build(_) => "The build succeeds.".to_owned(),
         }));
@@ -303,7 +418,7 @@ pub(super) fn choose<'a>(known: &'a [Failure], options: &ReduceOptions) -> io::R
     for found in known.iter().filter(|f| match &options.target {
         Target::Diagnostic(code) => f.label == *code,
         Target::Test(name) => f.label.contains(name.as_str()),
-        Target::Run(_) | Target::Build(_) => true,
+        target => counts(target, f),
     }) {
         if !matches.iter().any(|seen| seen.same(found)) {
             matches.push(found);
@@ -312,7 +427,7 @@ pub(super) fn choose<'a>(known: &'a [Failure], options: &ReduceOptions) -> io::R
     let wanted = match &options.target {
         Target::Diagnostic(code) => code.clone(),
         Target::Test(name) => format!("a failing test named like \"{name}\""),
-        Target::Run(_) | Target::Build(_) => "that failure".to_owned(),
+        _ => "that failure".to_owned(),
     };
     // A build prints its errors in order, so the first is the default.
     let first_by_default = matches!(options.target, Target::Build(_));
@@ -337,9 +452,21 @@ pub(super) fn choose<'a>(known: &'a [Failure], options: &ReduceOptions) -> io::R
     }
 }
 
+/// Whether `failure` is of the kind people asked for. Wrong output comes
+/// with the errors the command also printed.
+fn counts(target: &Target, failure: &Failure) -> bool {
+    match target {
+        Target::Output { wrong, .. } => failure.label == *wrong,
+        Target::Request { request, .. } => failure.label == request.to_string(),
+        _ => true,
+    }
+}
+
 /// What one reported failure is called.
 fn noun(target: &Target) -> &'static str {
     match target {
+        Target::Output { .. } => "wrong line",
+        Target::Request { .. } => "wrong answer",
         Target::Test(_) => "failing test",
         _ => "error",
     }
@@ -361,7 +488,7 @@ fn keeping(oracle: &Oracle, target: &Failure) -> String {
     match oracle.kind {
         Kind::TypeScript => format!("Keeping {} in {place}", target.label),
         Kind::Test { .. } => format!("Keeping the test \"{}\" in {place}", target.label),
-        Kind::Run(_) | Kind::Build(_) => format!("Keeping {}", first_line(target)),
+        _ => format!("Keeping {}", first_line(target)),
     }
 }
 
@@ -369,8 +496,31 @@ fn title(oracle: &Oracle, target: &Failure) -> String {
     match oracle.kind {
         Kind::TypeScript | Kind::Run(_) => target.label.clone(),
         Kind::Test { .. } => "a failing test".to_owned(),
+        Kind::Output { .. } => "wrong output".to_owned(),
+        Kind::Request { .. } => "a wrong API answer".to_owned(),
         Kind::Build(_) => "a build error".to_owned(),
     }
+}
+
+/// What the README says about a failure that is not an error message.
+fn notes(oracle: &Oracle) -> Vec<&'static str> {
+    let mut notes = Vec::new();
+    if matches!(oracle.kind, Kind::Output { .. }) {
+        notes.push("The bug is wrong output: the command prints the line above.");
+    }
+    if oracle.has_recording() && !oracle.has_answers() {
+        notes.push(
+            "`repro-api.cjs` runs the command and lists the requests it sends to its own server.",
+        );
+    }
+    if oracle.has_answers() {
+        notes.push(
+            "The API answers were recorded in `repro-api.json`, and `repro-api.cjs` gives them \
+             to the command. It works offline and never calls the real API. Passwords and \
+             tokens were replaced with `REDACTED`.",
+        );
+    }
+    notes
 }
 
 /// Dependencies can be removed when the project has a `package.json` and
@@ -442,7 +592,7 @@ fn tool_version(oracle: &Oracle) -> io::Result<Option<String>> {
         Kind::Test { runner, .. } => {
             Some(format!("{} {}", runner.runner.display(), runner.version))
         }
-        Kind::Run(_) | Kind::Build(_) => None,
+        _ => None,
     })
 }
 

@@ -242,7 +242,10 @@ fn reduce_options(
         Kind::TypeScript => (Target::Diagnostic(label.clone()), label.to_lowercase()),
         Kind::Test { .. } => (Target::Test(label.clone()), "test".to_owned()),
         Kind::Build(line) => (Target::Build(line.clone()), "build".to_owned()),
-        Kind::Run(line) => (Target::Run(line.clone()), "error".to_owned()),
+        // A scan never looks for the kinds that need more than a command.
+        Kind::Run(line) | Kind::Output { line, .. } | Kind::Request { line, .. } => {
+            (Target::Run(line.clone()), "error".to_owned())
+        }
     };
     ReduceOptions {
         project: root.to_owned(),
@@ -254,6 +257,7 @@ fn reduce_options(
             false => item.plan.config.clone(),
         },
         exact: Some(item.failure.key.clone()),
+        record: false,
         settings: options.settings.clone(),
     }
 }

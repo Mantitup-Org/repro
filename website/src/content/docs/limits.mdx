@@ -11,7 +11,8 @@ Repro is young. These are the limits we know about.
 - Uncaught errors are read from Node.js output. Errors in a browser are not supported.
 - Jest starts again for every check, so failing Jest tests take longer to reduce than Vitest tests.
 - Turbopack refuses packages linked from outside the project, so `next build` fails in Repro's copies. Use `npx next build --webpack`.
-- `scan` only finds bugs that make something fail. Wrong output or a broken layout needs a failing test first.
+- `scan` only finds bugs that make something fail. For wrong output, name the text with [`--wrong`](/docs/wrong-output). A broken layout needs a failing test first.
+- [API answers](/docs/api-errors) are recorded from HTTP requests in Node.js that are the same on every run. Databases, WebSockets, HTTP/2 and servers that keep running are not supported.
 
 ## Projects
 

@@ -39,5 +39,5 @@ repro scan ./my-app --run "node scripts/seed.js"
 Without a terminal, `scan` lists the failures and stops, unless you add `--all` or `--pick`. The output folders are printed to standard output, one per line.
 
 <Callout type="note">
-  `scan` can only find bugs that make something fail. A bug that prints no error, such as wrong output, needs a failing test first. Then [`--test`](/docs/failing-tests) can keep it.
+  `scan` can only find bugs that make something fail. For wrong output or a wrong API answer, use `reduce` with [`--wrong`](/docs/wrong-output) or [`--request`](/docs/api-errors).
 </Callout>

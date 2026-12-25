@@ -21,6 +21,10 @@ Files with names such as `.env` or `credentials.json` are always left out. Links
 
 Child processes receive a short list of environment variables. Add more with `--env`. They are stopped, along with anything they started, when a time limit is reached.
 
+## API recordings
+
+With [`--record`](/docs/api-errors) or `--request`, the exported folder holds the answers of the APIs your command called. Passwords, tokens and cookies are replaced. Other data in the answers is kept.
+
 ## Before you share
 
 Scanning and reducing keep exports on your computer. The optional `repro share` command lists the files it will upload to Repro Cloud and asks for confirmation. Passing `--yes` confirms the upload in advance.

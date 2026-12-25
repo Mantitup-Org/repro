@@ -89,6 +89,16 @@ export const docs: ContentGroup[] = [
         description: "Keep an uncaught error from a Node.js command.",
       },
       {
+        slug: "wrong-output",
+        title: "Wrong output",
+        description: "Keep a wrong line, such as Total: NaN, from a command that does not fail.",
+      },
+      {
+        slug: "api-errors",
+        title: "API errors",
+        description: "Record real API answers once, then reduce the bug offline.",
+      },
+      {
         slug: "failing-tests",
         title: "Failing tests",
         description: "Keep one failing Vitest or Jest test.",

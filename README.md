@@ -40,7 +40,7 @@ Before  ━━━━━━━━━━━━━━━━━━━━━━━━
 After   ━─────────────────────────────     2 files      2 lines   -96.6% lines
 ```
 
-Point Repro at a project and choose one failure: a **compiler error**, an **uncaught error**, a **failing test** or a **failing build**. While that failure stays exactly the same, Repro removes files, code and dependencies, replaces function bodies with stubs and moves what is left into a single file. You get a new folder that has already been checked in a clean directory. **Your project is never modified.**
+Point Repro at a project and choose one failure: a **compiler error**, an **uncaught error**, **wrong output**, an **API error**, a **failing test** or a **failing build**. While that failure stays exactly the same, Repro removes files, code and dependencies, replaces function bodies with stubs and moves what is left into a single file. You get a new folder that has already been checked in a clean directory. **Your project is never modified.**
 
 ## Contents
 
@@ -144,7 +144,7 @@ On the gallery example it found two failures, a TypeScript error and the Vite bu
 | `--run "<command>"` | Also run this command and look for an uncaught error. Repeat it for more commands. Repro never starts the `start` or `dev` script by itself, because a server keeps running until it is stopped. |
 | `--project <file>` | Check only this TypeScript configuration. |
 
-`scan` also accepts the shared options listed below, such as `--install`, `--jobs` and `--env`. It can only find bugs that make something fail. A bug that prints no error, such as wrong output or a broken layout, needs a failing test first.
+`scan` also accepts the shared options listed below, such as `--install`, `--jobs` and `--env`. It can only find bugs that make something fail. For wrong output and API errors, use [`reduce`](#bugs-without-an-error-message). A broken layout needs a failing test first.
 
 ### Try it on a React app
 
@@ -175,6 +175,27 @@ repro reduce examples/gallery --build "npx vite build" --out ../gallery-repro
 
 `typescript` was removed from the pricing example's dependencies, and `nanoid` and `typescript` from the gallery's.
 
+### Bugs without an error message
+
+Some bugs print a wrong line and no error. Name the wrong text with `--wrong`:
+
+```sh
+repro reduce examples/invoice --run "node src/index.js" --wrong "NaN" --pick 3 --out ../invoice-repro
+```
+
+Repro reduced [the invoice](examples/invoice/src) from **7 files to 1** and from **80 lines to 31** in about 11 seconds. One product is left, the one with the quantity `"1 pallet"`. [More about wrong output](https://repro.mantitup.tech/docs/wrong-output).
+
+Other bugs only show with the answers of an API. `--record` calls the real API once and then uses the same answers offline in every check. If the answer itself is wrong, name the request:
+
+```sh
+node examples/receipts-api.mjs   # a stand-in for an API, in another terminal
+repro reduce examples/receipts --run "node src/index.js" --record --out ../receipts-repro
+repro reduce examples/receipts --run "node src/index.js" --request "POST /receipts" --status 500 --out ../status-repro
+repro reduce examples/receipts --run "node src/index.js" --request "GET /orders/5" --empty customer.email --out ../empty-repro
+```
+
+Passwords, tokens and cookies are replaced before anything is saved. Other data in the answers is kept, so read `repro-api.json` before you share the folder. [More about API errors](https://repro.mantitup.tech/docs/api-errors).
+
 ## Use it on your project
 
 Install the project's dependencies first. Repro uses the tools in the project's own `node_modules`.
@@ -190,6 +211,8 @@ With `reduce`, choose exactly one failure:
 | --- | --- |
 | `--diagnostic TS2322` | A TypeScript error: the same file, code and message. Tested with TypeScript 5.9, 7.0 and 7.1. |
 | `--run "<command>"` | An uncaught error from a command, such as `node src/index.js`: the same error message, thrown by a function with the same name. |
+| `--run "<command>" --wrong "<text>"` | Wrong output from a command that does not fail: the same line with the wrong text. Other numbers in the line may change. |
+| `--run "<command>" --request "<request>"` | A wrong API answer: the same request, with the same `--status <code>` or an empty `--empty <field>`. |
 | `--test "<name>"` | A failing Vitest or Jest test whose name contains the text: the same test and the same failure message. |
 | `--build "<command>"` | A failing build, such as `npm run build` or `npx next build`: the same error line. By default this is the first error the build prints. |
 
@@ -205,6 +228,7 @@ Repro shows the matching failures and asks you to choose one with `--pick` when 
 | `--out <folder>` | A new or empty folder outside the project. |
 | `--pick <number>` | Choose one of several matching failures. Repro prints the numbered list. |
 | `--project <file>` | The TypeScript configuration file. Vite projects usually need `tsconfig.app.json`. |
+| `--record` | With `--run`, record the API answers once and use them offline in every check. |
 
 | Option for both | Purpose |
 | --- | --- |
@@ -255,7 +279,7 @@ Repro installs the current lockfile and reproduces the failure in a copy. It the
 
 - Use npm lockfiles v2 or v3, public npm packages or local tarballs in the project. This first version tests individual version changes, excluding additions, removals, peer-only dependencies and combinations.
 - Installs use `--ignore-scripts` and default to `--offline`. Add `--install` to allow npm downloads if the cache is incomplete. The checks themselves can still use the network.
-- Both investigation commands accept one of `--diagnostic`, `--test`, `--run` and `--build`. Use `--pick` to disambiguate failures, `--project` for a TypeScript config, `--env` for extra variables and `--timeout` for each process. Checks run twice. A different failure, an absent selected test or disagreeing results make a comparison inconclusive. Incomplete investigations exit with a failure code.
+- Both investigation commands accept one of `--diagnostic`, `--test`, `--run` and `--build`, and `--wrong` with `--run`. Use `--pick` to disambiguate failures, `--project` for a TypeScript config, `--env` for extra variables and `--timeout` for each process. Checks run twice. A different failure, an absent selected test or disagreeing results make a comparison inconclusive. Incomplete investigations exit with a failure code.
 
 ### GitHub issue draft
 
@@ -329,6 +353,7 @@ Most of the time goes into checks, so Repro saves them in three ways.
 <br>
 
 - Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions, so a call and its declaration lose a parameter only if one step removes both.
+- API answers are recorded from HTTP requests in Node.js that are the same on every run. Databases, WebSockets, HTTP/2 and servers that keep running are not supported.
 - Uncaught errors are read from Node.js output. Errors in a browser are not supported.
 - Turbopack, which `next build` uses by default since Next.js 16, refuses packages that are linked from outside the project, so it fails in Repro's copies with `Could not find the Next.js package`. Use `npx next build --webpack` instead.
 - Jest starts again for every check, so failing Jest tests take longer to reduce than Vitest tests.

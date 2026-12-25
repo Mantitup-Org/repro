@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use repro::oracle::api::{Expected, Request};
+
 pub const USAGE: &str = "\
 Usage:
   repro demo
@@ -25,6 +27,11 @@ script), runs them, lists every failure and reduces the ones you choose.
 The failure to keep, one of:
   --diagnostic <code>     A TypeScript error, such as TS2322
   --run <command>         An uncaught error from a command, such as \"node src/index.js\"
+  --run <command> --wrong <text>
+                          Wrong output, such as --wrong \"Total: NaN\"
+  --run <command> --request <request> --status <code> | --empty <field>
+                          A wrong API answer, such as --request \"GET /orders/5\"
+                          with --status 500 or --empty customer.email
   --test <name>           A failing Vitest or Jest test, by its name or part of it
   --build <command>       A failing build, such as \"npm run build\"
 
@@ -39,6 +46,8 @@ Options for reduce:
   --out <folder>          A new folder for the reproduction, outside the project
   --pick <number>         Which failure to keep when several match
   --project <file>        TypeScript configuration file [tsconfig.json]
+  --record                With --run, call the real API once, then use the same
+                          answers offline. Passwords and tokens are not saved
 
 Options for both:
   --install               Verify with a fresh `npm ci` (uses the network)
@@ -77,6 +86,10 @@ pub enum Target {
     Diagnostic(String),
     /// A command that crashes.
     Run(String),
+    /// A command that prints this wrong text.
+    Output { line: String, wrong: String },
+    /// A command that gets this wrong answer from an API.
+    Request { line: String, request: Request },
     /// Part of a failing test's name.
     Test(String),
     /// A build command that fails.
@@ -138,6 +151,8 @@ pub struct ReduceOptions {
     pub config: String,
     /// The exact failure to keep, from a scan. Not a command-line option.
     pub exact: Option<String>,
+    /// Record the command's API answers and use them in every check.
+    pub record: bool,
     pub settings: Settings,
 }
 
@@ -223,10 +238,20 @@ fn parse_check(name: &str, mut args: impl Iterator<Item = String>) -> Result<Com
     let (mut project, mut target, mut out, mut pick) = (None, None, None, None);
     let mut config = "tsconfig.json".to_owned();
     let mut settings = Settings::default();
+    let mut record = false;
+    let mut wrong = Wrong::default();
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
         match arg.as_str() {
             "--help" | "-h" => return Ok(Command::Help),
+            "--wrong" => wrong.text = Some(non_empty(&arg, value()?)?),
+            "--request" | "--status" | "--empty" | "--record" if name != "reduce" => {
+                return Err(format!("{arg} is only for reduce"));
+            }
+            "--request" => wrong.request = Some(non_empty(&arg, value()?)?),
+            "--status" => wrong.status = Some(parse_status(&value()?)?),
+            "--empty" => wrong.empty = Some(non_empty(&arg, value()?)?),
+            "--record" => record = true,
             "--diagnostic" => set(&mut target, Target::Diagnostic(parse_code(&value()?)?))?,
             "--run" => set(&mut target, Target::Run(non_empty(&arg, value()?)?))?,
             "--test" => set(&mut target, Target::Test(non_empty(&arg, value()?)?))?,
@@ -246,9 +271,16 @@ fn parse_check(name: &str, mut args: impl Iterator<Item = String>) -> Result<Com
             extra => return Err(format!("Unexpected argument: {extra}")),
         }
     }
+    let project = project.ok_or("Choose a project folder.")?;
+    let target = target.ok_or("Choose the failure with --diagnostic, --run, --test or --build.")?;
+    if record && !matches!(target, Target::Run(_)) {
+        return Err("--record needs a command with --run.".to_owned());
+    }
+    let target = wrong.apply(target)?;
     let check = ReduceOptions {
-        project: project.ok_or("Choose a project folder.")?,
-        target: target.ok_or("Choose the failure with --diagnostic, --run, --test or --build.")?,
+        project,
+        record: record || matches!(target, Target::Request { .. }),
+        target,
         out: if name == "reduce" {
             out.ok_or("Choose a new folder with --out.")?
         } else {
@@ -270,6 +302,58 @@ fn parse_check(name: &str, mut args: impl Iterator<Item = String>) -> Result<Com
         _ => return Ok(Command::Reduce(check)),
     };
     Ok(Command::Investigate(Investigation { check, source }))
+}
+
+/// What is wrong about a command that does not crash.
+#[derive(Default)]
+struct Wrong {
+    text: Option<String>,
+    request: Option<String>,
+    status: Option<u16>,
+    empty: Option<String>,
+}
+
+impl Wrong {
+    fn apply(self, target: Target) -> Result<Target, String> {
+        let expected = match (self.status, self.empty) {
+            (Some(_), Some(_)) => return Err("Choose --status or --empty, not both.".to_owned()),
+            (Some(status), None) => Some(Expected::Status(status)),
+            (None, Some(field)) => Some(Expected::Empty(field)),
+            (None, None) => None,
+        };
+        let option = match (&self.text, &self.request, &expected) {
+            (None, None, None) => return Ok(target),
+            (Some(_), None, None) => "--wrong",
+            (Some(_), ..) => return Err("Choose --wrong or --request, not both.".to_owned()),
+            (None, Some(_), _) => "--request",
+            (None, None, Some(_)) => {
+                return Err("--status and --empty need a --request.".to_owned());
+            }
+        };
+        let Target::Run(line) = target else {
+            return Err(format!("{option} needs a command with --run."));
+        };
+        Ok(match (self.text, self.request, expected) {
+            (Some(wrong), ..) => Target::Output { line, wrong },
+            (_, Some(request), Some(expected)) => Target::Request {
+                line,
+                request: Request::parse(&request, expected)?,
+            },
+            _ => {
+                return Err(
+                    "Say what is wrong with the answer: --status 500 or --empty <field>."
+                        .to_owned(),
+                );
+            }
+        })
+    }
+}
+
+fn parse_status(text: &str) -> Result<u16, String> {
+    match text.parse() {
+        Ok(status @ 100..=599) => Ok(status),
+        _ => Err(format!("{text} is not an HTTP status, such as 500")),
+    }
 }
 
 fn parse_share(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
@@ -462,6 +546,50 @@ mod tests {
     }
 
     #[test]
+    fn reads_what_is_wrong_about_a_command() {
+        let read = |text: &str| match parse_text(text) {
+            Ok(Command::Reduce(options)) => (options.target, options.record),
+            other => panic!("{other:?}"),
+        };
+        let line = || "app.js".to_owned();
+        let wrong = "NaN".to_owned();
+        let output = Target::Output {
+            line: line(),
+            wrong,
+        };
+        assert_eq!(
+            read("reduce a --run app.js --wrong NaN --out o"),
+            (output.clone(), false)
+        );
+        assert_eq!(
+            read("reduce a --record --wrong NaN --run app.js --out o"),
+            (output, true)
+        );
+        for (option, expected) in [
+            ("--status 500", Expected::Status(500)),
+            ("--empty a.b", Expected::Empty("a.b".to_owned())),
+        ] {
+            let request = Request::parse("/orders", expected).unwrap();
+            assert_eq!(
+                read(&format!(
+                    "reduce a --run app.js --request /orders {option} --out o"
+                )),
+                (
+                    Target::Request {
+                        line: line(),
+                        request
+                    },
+                    true
+                )
+            );
+        }
+        assert!(matches!(
+            parse_text("bisect a --good b --run x --wrong NaN"),
+            Ok(Command::Investigate(_))
+        ));
+    }
+
+    #[test]
     fn reads_a_scan() {
         let parsed = parse_text("scan app --pick 3,1 --run x --run y --jobs 2");
         let Ok(Command::Scan(options)) = parsed else {
@@ -496,6 +624,19 @@ mod tests {
             ("reduce a --pick 0", "whole number"),
             ("reduce a --fast", "Unknown option: --fast"),
             ("reduce a --jobs 0", "--jobs needs a whole number"),
+            ("reduce a --test x --wrong NaN --out b", "--wrong needs"),
+            ("reduce a --build x --record --out b", "--record needs"),
+            ("reduce a --run x --request /a --out b", "--status 500"),
+            ("reduce a --run x --status 500 --out b", "need a --request"),
+            (
+                "reduce a --run x --status 700 --out b",
+                "not an HTTP status",
+            ),
+            (
+                "reduce a --run x --wrong a --request /a --out b",
+                "not both",
+            ),
+            ("bisect a --good b --run x --record", "only for reduce"),
             ("scan", "project folder"),
             ("scan a --pick x", "not a failure number"),
         ] {
