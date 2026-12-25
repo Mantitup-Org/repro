@@ -164,14 +164,24 @@ fn join_overlapping(mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
         ranges.dedup();
         let mut joined = false;
         let mut result: Vec<(usize, usize)> = Vec::new();
+        // Positions in `result` of the ranges that reach the current line,
+        // innermost last. A range nested in an `if` block ends before its
+        // `else` starts, so it must not hide the `if` block.
+        let mut open: Vec<usize> = Vec::new();
         for (start, end) in ranges.iter().copied() {
-            match result.last_mut() {
+            while open.last().is_some_and(|&i| result[i].1 < start) {
+                open.pop();
+            }
+            match open.last().map(|&i| &mut result[i]) {
                 // Overlapping without one containing the other.
-                Some(last) if start > last.0 && start <= last.1 && end > last.1 => {
+                Some(last) if start > last.0 && end > last.1 => {
                     last.1 = end;
                     joined = true;
                 }
-                _ => result.push((start, end)),
+                _ => {
+                    open.push(result.len());
+                    result.push((start, end));
+                }
             }
         }
         if !joined {
@@ -268,6 +278,23 @@ mod tests {
             &(0, "const s = `${x}{`;".to_owned())
         );
         assert_eq!(outline(text.as_bytes()).imports[0].specifier, "./a.js");
+    }
+
+    #[test]
+    fn an_if_block_with_a_block_inside_joins_its_else() {
+        let text = "if (a) {\n  if (b) {\n    x();\n  }\n} else {\n  y();\n}\nz();\n";
+        let statements = pieces(text, Pass::Statement);
+        assert_eq!(
+            statements[0],
+            (0, text[..text.find("\nz();").unwrap()].to_owned())
+        );
+        assert_eq!(statements.last().unwrap(), &(0, "z();".to_owned()));
+        assert!(statements.contains(&(1, "  if (b) {\n    x();\n  }".to_owned())));
+        assert!(statements.contains(&(1, "} else {".to_owned())));
+        assert_eq!(
+            join_overlapping(vec![(0, 4), (1, 3), (4, 6)]),
+            [(0, 6), (1, 3)]
+        );
     }
 
     #[test]
