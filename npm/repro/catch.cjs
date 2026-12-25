@@ -42,7 +42,7 @@ function start(api) {
 
   /** A larger body or a longer list is left out, so that a busy server keeps its memory. */
   const MAX_BODY = 256 * 1024;
-  const MAX_ANSWERS = 50;
+  const MAX_ANSWERS = 200;
   const MAX_FILES = 50;
   const MINUTE = 60_000;
 
@@ -56,6 +56,10 @@ function start(api) {
   const active = new Set();
   /** Outside of any request, for scripts and background work. */
   const outside = { answers: [], missing: [] };
+  /** What the app asked for while it started. It asks again when it starts to show an error. */
+  const early = [];
+  const MAX_EARLY = 50;
+  let serving = false;
 
   /** Collects a body up to the limit. */
   class Body {
@@ -94,6 +98,7 @@ function start(api) {
     server.prototype.emit = function (event, incoming, outgoing, ...rest) {
       if (event !== "request" || seen.has(incoming)) return emit.call(this, event, incoming, outgoing, ...rest);
       seen.add(incoming);
+      serving = true;
       const scope = { incoming, body: new Body(), answer: new Body(), answers: [], missing: [] };
       watch(incoming, scope.body);
       // The answer says what went wrong if the app prints no error.
@@ -141,9 +146,17 @@ function start(api) {
   function expect(name) {
     const scope = during.getStore() ?? outside;
     const entry = { name };
-    if (scope === outside && scope.answers.length >= MAX_ANSWERS) scope.answers.shift();
-    if (scope.answers.length < MAX_ANSWERS) scope.answers.push(entry);
+    keep(scope, entry);
     return entry;
+  }
+
+  function keep(scope, entry) {
+    if (scope === outside) {
+      if (!serving && early.length < MAX_EARLY) early.push(entry);
+      if (scope.answers.length >= MAX_ANSWERS) scope.answers.shift();
+    }
+    if (scope.answers.length < MAX_ANSWERS) scope.answers.push(entry);
+    else scope.missing = [`more than ${MAX_ANSWERS} requests and queries`];
   }
 
   async function readRequest(entry, copy) {
@@ -262,6 +275,28 @@ function start(api) {
       return outgoing;
     };
   }
+  // ---- Questions to a database ---------------------------------------------
+
+  /** Libraries ask for the database's types once for each connection, whichever request comes first. */
+  const catalog = new Map();
+
+  api.watchConnections(MAX_BODY, (sql, port) => {
+    const entry = { name: `the database query ${sql.slice(0, 200)}`, port };
+    entry.done = new Promise((done) => {
+      entry.finished = entry.failed = done;
+    });
+    if (/\bpg_(catalog|type)\b/i.test(sql) && (catalog.size < 10 || catalog.has(sql))) {
+      catalog.set(sql, entry);
+      return entry;
+    }
+    const scope = during.getStore();
+    // A query that had to wait is sent by whatever came before it, so its request can only be one of the open ones.
+    if (scope && active.has(scope)) keep(scope, entry);
+    else if (active.size) for (const open of active) keep(open, entry);
+    else keep(outside, entry);
+    return entry;
+  });
+
   // `import { request } from "node:http"` reads a copy made earlier.
   require("node:module").syncBuiltinESMExports();
 
@@ -334,7 +369,9 @@ function start(api) {
       if (incoming) api.rememberRequest({ headers: api.pairs(incoming.rawHeaders), body: scope.body.bytes });
       const requests = [];
       const missing = [];
-      const whole = scope.answers.filter(({ request, answer }) => request && answer);
+      const all = [...catalog.values(), ...(scope === outside ? [] : early), ...scope.answers];
+      for (const { result } of all) if (result) api.rememberRows(result);
+      const whole = all.filter(({ request, answer }) => request && answer);
       // First learn every secret, then write.
       for (const { request, answer } of whole) {
         api.rememberRequest(request);
@@ -346,10 +383,12 @@ function start(api) {
           // Not JSON.
         }
       }
-      for (const { name, request, answer } of scope.answers) {
-        if (request && answer) requests.push({ request: api.describe(request), answer: api.pack(answer) });
+      for (const { name, request, answer, query, result, port } of all) {
+        if (query) requests.push({ request: api.describeQuery(query), answer: api.packRows(query, result, port) });
+        else if (request && answer) requests.push({ request: api.describe(request), answer: api.pack(answer) });
         else missing.push(api.hideText(name));
       }
+      missing.push(...scope.missing);
       const { text, frame } = errorOf(scope, thrown ?? scope.error, status);
       const here = [pathToFileURL(process.cwd()).href + "/", process.cwd() + path.sep];
       const where = here.reduce((text, dir) => text?.replaceAll(dir, ""), frame?.replace(/^at /, ""))?.replaceAll("\\", "/");

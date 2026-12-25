@@ -312,3 +312,128 @@ fn explains_what_cannot_be_started_or_repeated() {
     assert!(message.contains("no real cookie"), "{message}");
     assert!(!app.0.path().join("small").exists());
 }
+
+/// A small PostgreSQL client, so that the test needs no packages.
+const CLIENT: &str = r#"
+const { connect } = require("node:net");
+const text = (value) => Buffer.from(value + "\0");
+const short = (n) => Buffer.from([n >> 8, n & 255]);
+const long = (n) => Buffer.concat([short(n >> 16), short(n & 65535)]);
+const message = (type, ...parts) => {
+  const body = Buffer.concat(parts);
+  return Buffer.concat([Buffer.from(type), long(body.length + 4), body]);
+};
+exports.open = (port) => new Promise((ready, failed) => {
+  const socket = connect(port, "127.0.0.1");
+  const waiting = [];
+  let rest = Buffer.alloc(0), rows = [], error;
+  socket.on("error", failed);
+  socket.on("connect", () => {
+    const body = Buffer.concat([long(196608), text("user"), text("shop"), Buffer.alloc(1)]);
+    socket.write(Buffer.concat([long(body.length + 4), body]));
+  });
+  socket.on("data", (chunk) => {
+    rest = Buffer.concat([rest, chunk]);
+    while (rest.length > 4 && rest.length > rest.readInt32BE(1)) {
+      const end = rest.readInt32BE(1) + 1;
+      const type = String.fromCharCode(rest[0]);
+      const body = rest.subarray(5, end);
+      rest = rest.subarray(end);
+      if (type === "D") {
+        const row = [];
+        for (let i = 0, at = 2; i < body.readInt16BE(0); i++) {
+          const size = body.readInt32BE(at);
+          row.push(size < 0 ? null : body.toString("utf8", at + 4, at + 4 + size));
+          at += 4 + Math.max(size, 0);
+        }
+        rows.push(row);
+      }
+      if (type === "E") error = new Error(/M([^\0]+)/.exec(body.toString())[1]);
+      if (type === "Z") {
+        const next = waiting.shift();
+        if (!next) ready({ query, simple });
+        else if (error) next[1](error);
+        else next[0](rows);
+        rows = [], error = undefined;
+      }
+    }
+  });
+  const ask = (...messages) => new Promise((...next) => {
+    waiting.push(next);
+    socket.write(Buffer.concat(messages));
+  });
+  const simple = (sql) => ask(message("Q", text(sql)));
+  const query = (sql, ...values) => ask(
+    message("P", text(""), text(sql), short(0)),
+    message("B", text(""), text(""), short(0), short(values.length),
+      ...values.flatMap((value) => [long(Buffer.byteLength(value)), Buffer.from(value)]), short(0)),
+    message("D", Buffer.from("P"), text("")),
+    message("E", text(""), long(0)),
+    message("S"),
+  );
+});
+"#;
+
+const SHOP: &str = "\
+const { createServer } = require('node:http');
+const { open } = require('./client.cjs');
+const unused = () => 'nothing';
+async function main() {
+  const db = await open(Number(process.env.DATABASE_PORT ?? 5432));
+  const [[one]] = await db.simple('select 1 as one');
+  const server = createServer(async (request, response) => {
+    if (request.url === '/safe') return response.end(unused());
+    const [, id] = request.url.split('/');
+    try {
+      await db.simple('begin');
+      const [[, name, email]] = await db.query('select * from customers where id = $1', id);
+      await db.simple('commit');
+      if (request.method === 'POST') await db.query('insert into customers values ($1)', id);
+      response.end(name + email.trim() + one);
+    } catch (error) {
+      console.error(error);
+      response.writeHead(500).end();
+    }
+  });
+  server.listen(process.env.PORT, () => console.log('http://127.0.0.1:' + server.address().port));
+}
+main();
+";
+
+#[test]
+fn answers_of_a_database_are_repeated_without_it() {
+    let app = App::new(&[("server.cjs", SHOP), ("client.cjs", CLIENT)]);
+    let database = Server::start(
+        Command::new("node")
+            .arg(repository().join("tests/database.cjs"))
+            .arg(repository().join("src/oracle/api.cjs")),
+    );
+    let server = Server::start(app.node(&["server.cjs"]).env("DATABASE_PORT", &database.1));
+    assert!(server.ask("GET /1", "").contains("Adaada@example.com1"));
+    assert!(server.ask("GET /2", "").contains(" 500 "));
+    assert!(server.ask("POST /1", "").contains(" 500 "));
+    let crashes = app.crashes(2);
+    drop((server, database));
+    for (id, saved) in &crashes {
+        for secret in ["hash-of-a-password", "another-hash", "token-in-a-column"] {
+            assert!(!saved.contains(secret), "{secret} in {saved}");
+        }
+        // The server asks this when it starts, before any request.
+        assert!(saved.contains("select 1 as one"), "{saved}");
+        let wanted = match saved.contains("duplicate key") {
+            true => "insert into customers",
+            false => "email.trim()",
+        };
+        let out = app.0.path().join(id);
+        let output = Command::new(env!("CARGO_BIN_EXE_repro"))
+            .arg("crash")
+            .arg(app.dir())
+            .args([id, "--time-limit", "10", "--out"])
+            .arg(&out)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", stderr(&output));
+        let code = fs::read_to_string(out.join("server.cjs")).unwrap();
+        assert!(code.contains(wanted) && !code.contains("nothing"), "{code}");
+    }
+}

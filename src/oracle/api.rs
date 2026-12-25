@@ -1,4 +1,4 @@
-//! Record the API answers a command gets, and give it the same ones in every
+//! Record the answers a command gets from APIs and databases, and give it the same ones in every
 //! check, so that a bug shows without a network and the same way every time.
 //!
 //! `api.cjs` does the work inside Node.js. It writes what happened to a log.
@@ -85,6 +85,14 @@ impl Exchange {
 /// `GET https://api.example.com/orders/5 returned 500`
 impl fmt::Display for Exchange {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(sql) = self.request.get("sql").and_then(Value::as_str) {
+            let short: String = sql.chars().take(80).collect();
+            let error = self.answer.get("error").map(|e| text(e, "message"));
+            return match error {
+                Some(error) => write!(f, "{short} failed: {error}"),
+                None => write!(f, "{short}"),
+            };
+        }
         write!(f, "{} {} ", self.method(), self.url())?;
         match self.status() {
             Some(status) => write!(f, "returned {status}"),
@@ -283,7 +291,7 @@ impl Recording {
         let file = Value::Object(members).write("  ");
         if file.len() > MAX_RECORDING {
             return Err(io::Error::other(
-                "The API answers are larger than 4 MiB together. Ask the API for less data.",
+                "The recorded answers are larger than 4 MiB together. Ask for less data.",
             ));
         }
         Ok(Self {

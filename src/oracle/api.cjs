@@ -7,9 +7,9 @@
 //
 // This runs the command in repro-api.json and lists the answers it got.
 //
-// It covers `fetch`, `node:http` and `node:https`, and everything built on
-// them. Any other connection to another computer is refused. While recording,
-// passwords, tokens and cookies are replaced before anything is saved.
+// It covers `fetch`, `node:http`, `node:https` and PostgreSQL, and everything
+// built on them. Any other connection to another computer is refused. While
+// recording, passwords, tokens and cookies are replaced before anything is saved.
 "use strict";
 
 const { createHash } = require("node:crypto");
@@ -44,7 +44,7 @@ function launch() {
 /** Secret values seen so far. They are replaced wherever they turn up. */
 const secrets = new Set();
 const SECRET_NAME =
-  /^(auth|authorization|proxyauthorization|cookie|setcookie|pwd|passwd|passcode|pin|otp|cvv|cvc|cardnumber|ssn|jwt|sid|session|sessionid|signature|credentials?)$|(password|passphrase|secret|secretkey|token|apikey|accesskey|privatekey)$/;
+  /^(auth|authorization|proxyauthorization|cookie|setcookie|pwd|passwd|passcode|pin|otp|cvv|cvc|cardnumber|ssn|jwt|sid|session|sessionid|signature|credentials?)$|(password|passphrase|secret|secretkey|token|apikey|accesskey|privatekey)(hash|digest|salt)?$/;
 const SECRET_VARIABLE = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS|PWD|CREDENTIALS?)$/i;
 const SECRET_TEXT = [
   /\beyJ[\w-]+\.[\w-]+\.[\w-]*/g,
@@ -201,6 +201,497 @@ const describeError = (error) => ({
   name: error.name, message: error.message, code: error.code, syscall: error.syscall,
 });
 
+// ---- PostgreSQL ------------------------------------------------------------
+//
+// This reads the messages between a program and its database, so it works with
+// every library that speaks PostgreSQL's protocol from Node.js.
+
+/** These hold no data, so any database gives the same answer. */
+const CONTROL = /^\s*(begin|start transaction|commit|end|rollback|abort|savepoint|release|set|discard|deallocate|close|unlisten)\b/i;
+const isControl = (sql) => sql.split(";").every((part) => !part.trim() || CONTROL.test(part));
+const NO_BYTES = Buffer.alloc(0);
+/** While recording, as much as a whole recording may hold. */
+const MAX_ROWS = 4 * 1024 * 1024;
+
+/** Whether this is the first thing a program says to a database, or asks for encryption before that. */
+function isGreeting(chunk) {
+  if (!Buffer.isBuffer(chunk) || chunk.length < 8 || chunk.readInt32BE(0) !== chunk.length) return undefined;
+  const code = chunk.readInt32BE(4);
+  if (code === 80877103) return "ssl";
+  if (code === 80877104) return "gss";
+  return code >>> 16 === 3 ? "start" : undefined;
+}
+
+/** Cuts a stream of bytes into messages. One longer than `max` comes without its body. */
+function splitter(max, onMessage) {
+  let rest = NO_BYTES;
+  let skip = 0;
+  let type;
+  return (chunk) => {
+    if (skip) {
+      const cut = Math.min(skip, chunk.length);
+      skip -= cut;
+      if (skip) return;
+      onMessage(type, null);
+      chunk = chunk.subarray(cut);
+    }
+    let all = rest.length ? Buffer.concat([rest, chunk]) : chunk;
+    while (all.length >= 5) {
+      const end = all.readInt32BE(1) + 1;
+      if (end < 5) throw new Error("Not a PostgreSQL message");
+      type = String.fromCharCode(all[0]);
+      if (end > all.length) {
+        if (end <= max) break;
+        skip = end - all.length;
+        all = NO_BYTES;
+        break;
+      }
+      onMessage(type, all.subarray(5, end));
+      all = all.subarray(end);
+    }
+    rest = Buffer.from(all);
+  };
+}
+
+/** Reads the parts of one message in order. */
+class Parts {
+  at = 0;
+  constructor(bytes) {
+    this.bytes = bytes;
+  }
+  text() {
+    const end = this.bytes.indexOf(0, this.at);
+    const text = this.bytes.toString("utf8", this.at, end);
+    this.at = end + 1;
+    return text;
+  }
+  short() {
+    this.at += 2;
+    return this.bytes.readInt16BE(this.at - 2);
+  }
+  long() {
+    this.at += 4;
+    return this.bytes.readInt32BE(this.at - 4);
+  }
+  list(read) {
+    return Array.from({ length: this.short() }, read);
+  }
+  /** Bytes with their length in front, or null. */
+  value() {
+    const length = this.long();
+    if (length < 0) return null;
+    this.at += length;
+    return Buffer.from(this.bytes.subarray(this.at - length, this.at));
+  }
+}
+
+const formatOf = (formats, i) => (formats.length === 1 ? formats[0] : (formats[i] ?? 0));
+
+/**
+ * Follows one connection. `begin(sql)` is called when a query is sent, and
+ * returns where to put it: `query` when it is known, `result` once it is there.
+ */
+function watchDatabase(max, begin) {
+  const statements = new Map();
+  const portals = new Map();
+  /** What was sent and has no answer yet. */
+  let queue = [];
+  const start = (sql) => (isControl(sql) ? { sql, control: true } : { sql, entry: begin(sql) });
+
+  const sent = splitter(max, (type, body) => {
+    const parts = body && new Parts(body);
+    if (type === "Q") {
+      const sql = parts ? parts.text() : "a very long query";
+      queue.push({ type, call: { ...start(sql), values: [] } });
+    } else if (type === "P") {
+      const name = parts ? parts.text() : "";
+      const statement = { sql: parts ? parts.text() : "a very long query" };
+      statement.call = start(statement.sql);
+      statements.set(name, statement);
+      queue.push({ type, call: statement.call });
+    } else if (type === "B") {
+      if (!parts) return void queue.push({ type });
+      const portal = parts.text();
+      const statement = statements.get(parts.text());
+      if (!statement) return void queue.push({ type });
+      const formats = parts.list(() => parts.short());
+      const values = parts.list(() => parts.value()).map((bytes, i) => bytes && bytes.toString(formatOf(formats, i) ? "base64" : "utf8"));
+      const call = statement.call ?? start(statement.sql);
+      statement.call = undefined;
+      Object.assign(call, { statement, values, formats: parts.list(() => parts.short()) });
+      portals.set(portal, call);
+      queue.push({ type, call });
+    } else if (type === "D") {
+      const isStatement = parts?.bytes[parts.at++] === 83;
+      const name = parts?.text();
+      const call = isStatement ? statements.get(name)?.call : portals.get(name);
+      queue.push({ type, call, statement: isStatement ? statements.get(name) : call?.statement });
+    } else if (type === "E") {
+      const name = parts?.text();
+      let call = portals.get(name);
+      // A cursor asks for the next rows of the same query.
+      if (call?.asked) portals.set(name, call = { ...call, ...start(call.sql), result: undefined });
+      if (call) call.asked = true;
+      queue.push({ type, call });
+    } else if (type === "S" || type === "C") {
+      queue.push({ type });
+    }
+  });
+
+  function finish(call) {
+    if (!call) return;
+    // An error in one of these matters all the same.
+    if (call.control && call.result?.error) call.entry = begin(call.sql);
+    if (!call.entry || !call.result) return;
+    if (call.large) return void call.entry.failed?.();
+    const { sql, values = [], statement } = call;
+    call.entry.query = { sql, values, types: statement?.types };
+    call.entry.result = call.result;
+    call.entry.finished?.();
+  }
+
+  const received = splitter(max, (type, body) => {
+    const op = queue[0];
+    const call = op?.call;
+    if (type === "Z") {
+      // After an error, the rest was ignored up to here.
+      while (queue.length && queue[0].type !== "S" && queue[0].type !== "Q") queue.shift();
+      const done = queue.shift();
+      if (done?.type === "Q") finish(done.call);
+    } else if (!op) {
+      // It speaks by itself, such as a notice.
+    } else if (type === "1" || type === "2" || type === "3") {
+      queue.shift();
+    } else if (type === "t") {
+      if (op.statement && body) {
+        const parts = new Parts(body);
+        op.statement.types = parts.list(() => parts.long());
+      }
+    } else if (type === "T" || type === "n") {
+      const parts = new Parts(type === "T" && body ? body : Buffer.alloc(2));
+      const columns = parts.list(() => {
+        const name = parts.text();
+        parts.at += 6;
+        const column = { name, type: parts.long() };
+        parts.at += 6;
+        return { ...column, format: parts.short() };
+      });
+      if (op.type === "D") {
+        if (op.statement) op.statement.columns = columns;
+        queue.shift();
+      } else if (call) {
+        (call.result ??= { sets: [] }).sets.push({ columns, rows: [] });
+      }
+    } else if (type === "D" && call) {
+      const set = openSet(op);
+      call.size = (call.size ?? 0) + (body?.length ?? max);
+      if (call.size > max) call.large = true;
+      if (call.large) set.rows = [];
+      else {
+        const parts = new Parts(body);
+        set.rows.push(parts.list(() => parts.value()));
+      }
+    } else if ((type === "C" || type === "I" || type === "s") && call) {
+      const set = openSet(op);
+      set.tag = type === "C" ? new Parts(body).text() : type;
+      if (op.type === "E") {
+        queue.shift();
+        finish(call);
+      }
+    } else if (type === "E") {
+      const fields = {};
+      const parts = new Parts(body ?? Buffer.alloc(1));
+      while (parts.bytes[parts.at]) {
+        const name = String.fromCharCode(parts.bytes[parts.at++]);
+        fields[name] = parts.text();
+      }
+      if (call) {
+        call.result = { sets: [], ...call.result, error: fields };
+        if (op.type !== "Q") finish(call);
+      }
+      if (op.type !== "Q") while (queue.length && queue[0].type !== "S") queue.shift();
+    } else if ((type === "G" || type === "H" || type === "W") && call) {
+      // Copying files in or out is not saved.
+      call.large = true;
+    }
+  });
+
+  /** The rows that are coming in now. */
+  function openSet({ type, call }) {
+    const result = (call.result ??= { sets: [] });
+    const last = result.sets.at(-1);
+    if (last && last.tag === undefined) return last;
+    const columns = type === "Q" ? [] : (call.statement?.columns ?? []);
+    const set = { columns: columns.map((column, i) => ({ ...column, format: formatOf(call.formats ?? [], i) })), rows: [] };
+    result.sets.push(set);
+    return set;
+  }
+
+  return { sent, received };
+}
+
+const JSON_TYPES = new Set([114, 3802]);
+const NUMBER_TYPES = new Set([20, 21, 23, 26, 700, 701, 1700]);
+const TIME_TYPES = new Set([16, 1082, 1083, 1114, 1184, 1186, 1266]);
+const TEXT_TYPES = new Set([18, 19, 25, 114, 1042, 1043]);
+const LIST_TYPES = new Set([1009, 1014, 1015]);
+
+/** The text of a value, or its bytes as base64 if the program asked for them in another form. */
+function hideValue(bytes, { name, type, format }) {
+  if (bytes === null) return null;
+  if (isSecretName(name) && bytes.length && !TIME_TYPES.has(type)) {
+    if (format && !TEXT_TYPES.has(type)) return { base64: Buffer.alloc(bytes.length).toString("base64") };
+    if (NUMBER_TYPES.has(type)) return "0";
+    return JSON_TYPES.has(type) ? `"${HIDDEN}"` : LIST_TYPES.has(type) ? `{${HIDDEN}}` : HIDDEN;
+  }
+  if (format && !TEXT_TYPES.has(type)) return { base64: bytes.toString("base64") };
+  const text = bytes.toString("utf8");
+  const data = JSON_TYPES.has(type) ? parseJson(text) : undefined;
+  if (!data) return hideText(text);
+  const hidden = JSON.stringify(hideData(data));
+  return hidden === JSON.stringify(data) ? text : hidden;
+}
+
+/** Collect the secrets in the rows, which can come back in a later query. */
+function rememberRows({ sets }) {
+  for (const { columns, rows } of sets) {
+    columns.forEach(({ name, type }, i) => {
+      if (!JSON_TYPES.has(type) && !isSecretName(name)) return;
+      for (const row of rows) {
+        const text = row[i]?.toString("utf8");
+        if (text) rememberData(JSON_TYPES.has(type) ? parseJson(text) : text, name);
+      }
+    });
+  }
+}
+
+const tidy = (sql) => hideText(sql.replace(/\s+/g, " ").trim());
+const fingerprint = (value) => value && createHash("sha256").update(hideText(value)).digest("hex").slice(0, 8);
+
+/** What makes two queries the same. Its values can be private, so only their fingerprints are saved. */
+const describeQuery = ({ sql, values }) => ({ sql: tidy(sql), values: values.map((value) => (value === null ? null : fingerprint(value) || "")) });
+
+function packRows({ types }, { sets, error }, port) {
+  const saved = {};
+  if (port && port !== 5432) saved.port = port;
+  if (types?.length) saved.types = types;
+  if (sets.length) {
+    saved.sets = sets.map(({ columns, rows, tag }) => ({
+      columns: columns.map(({ name, type, format }) => (format ? [name, type, format] : [name, type])),
+      rows: rows.map((row) => row.map((value, i) => hideValue(value, columns[i] ?? { name: "", type: 25 }))),
+      tag,
+    }));
+  }
+  if (error) saved.error = { message: hideText(error.M ?? ""), fields: Object.fromEntries(Object.entries(error).map(([k, v]) => [k, hideText(v)])) };
+  return saved;
+}
+
+/** Follow every connection of this process to a database. See `watchDatabase` for `begin`. */
+function watchConnections(max, begin) {
+  const net = require("node:net");
+  const { Socket } = net;
+  const known = new WeakMap();
+  const hear = (socket, chunk) => {
+    try {
+      known.get(socket)?.received(chunk);
+    } catch {
+      // Not what it looked like. The program goes on as before.
+      known.set(socket, null);
+    }
+  };
+  const { write } = Socket.prototype;
+  Socket.prototype.write = function (chunk, encoding, ...rest) {
+    const line = known.get(this);
+    if (line) {
+      try {
+        line.sent(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof encoding === "string" ? encoding : undefined));
+      } catch {
+        known.set(this, null);
+      }
+    } else if (line === undefined) {
+      const greeting = isGreeting(chunk);
+      // After asking for encryption, the greeting is still to come.
+      if (greeting === "start") known.set(this, follow(this));
+      else if (!greeting) known.set(this, null);
+    }
+    return write.call(this, chunk, encoding, ...rest);
+  };
+
+  function follow(socket) {
+    const line = watchDatabase(max, (sql) => begin(sql, socket.remotePort));
+    const { push } = socket;
+    socket.push = function (chunk, ...rest) {
+      if (chunk) hear(socket, chunk);
+      return push.call(this, chunk, ...rest);
+    };
+    return line;
+  }
+
+  // Some libraries read into one buffer of their own instead, which never passes `push`.
+  for (const [module, names] of [[net, ["connect", "createConnection"]], [require("node:tls"), ["connect"]]]) {
+    for (const name of names) {
+      const connect = module[name];
+      module[name] = function (options, ...rest) {
+        const callback = options?.onread?.callback;
+        if (typeof callback !== "function") return connect.call(this, options, ...rest);
+        const heard = function (size, buffer) {
+          hear(socket, buffer.subarray(0, size));
+          return callback.call(this, size, buffer);
+        };
+        const socket = connect.call(this, { ...options, onread: { ...options.onread, callback: heard } }, ...rest);
+        return socket;
+      };
+    }
+  }
+}
+
+// The other direction: a database that only knows the saved answers.
+
+const cstring = (text) => Buffer.from(`${text}\0`, "utf8");
+function int16(value) {
+  const bytes = Buffer.alloc(2);
+  bytes.writeInt16BE(value);
+  return bytes;
+}
+function int32(value) {
+  const bytes = Buffer.alloc(4);
+  bytes.writeInt32BE(value);
+  return bytes;
+}
+function message(type, ...parts) {
+  const body = Buffer.concat(parts);
+  return Buffer.concat([Buffer.from(type), int32(body.length + 4), body]);
+}
+
+const rowDescription = (columns, formats) => message("T", int16(columns.length), ...columns.flatMap(([name, type, format = 0], i) => [
+  cstring(name), int32(0), int16(0), int32(type), int16(-1), int32(-1), int16(formats ? formatOf(formats, i) : format),
+]));
+
+function dataRow(row) {
+  return message("D", int16(row.length), ...row.flatMap((value) => {
+    if (value === null) return [int32(-1)];
+    const bytes = typeof value === "string" ? Buffer.from(value, "utf8") : Buffer.from(value.base64, "base64");
+    return [int32(bytes.length), bytes];
+  }));
+}
+
+const errorMessage = (fields) => message("E", ...Object.entries(fields).flatMap(([name, text]) => [Buffer.from(name), cstring(text)]), Buffer.alloc(1));
+
+/**
+ * Speaks for the database on one connection. `peek(sql)` finds an answer to
+ * describe, `take(sql, values)` the one for a query. They return undefined if
+ * nothing was saved.
+ */
+function pretendDatabase(send, peek, take) {
+  const statements = new Map();
+  const portals = new Map();
+  let state = "I";
+  let ignoring = false;
+  let begun = false;
+
+  function fail(fields) {
+    if (state === "T") state = "E";
+    send(errorMessage({ S: "ERROR", V: "ERROR", ...fields }));
+  }
+  const unknown = (sql) => ({ C: "XX000", M: `Repro has no recorded answer for this query: ${sql}` });
+
+  /** The answer to a statement that only controls the connection. */
+  function control(sql) {
+    const word = /^\s*(\w+)/.exec(sql)[1].toUpperCase();
+    if (word === "BEGIN" || word === "START") state = "T";
+    if (/^(COMMIT|END|ROLLBACK|ABORT)$/.test(word) && !/^\s*rollback\s+(work\s+|transaction\s+)?to\b/i.test(sql)) {
+      const undone = state === "E";
+      state = "I";
+      return undone ? "ROLLBACK" : word === "END" ? "COMMIT" : word === "ABORT" ? "ROLLBACK" : word;
+    }
+    if (word === "ROLLBACK" && state === "E") state = "T";
+    return word === "START" ? "START TRANSACTION" : word;
+  }
+
+  /** Returns false if the query failed. */
+  function answer(sql, values, described) {
+    const saved = take(sql, values);
+    if (!saved && isControl(sql)) {
+      // It can be several, such as `BEGIN; SET LOCAL ...`.
+      for (const part of sql.split(";").filter((text) => text.trim())) send(message("C", cstring(control(part))));
+      return true;
+    }
+    if (!saved) return fail(unknown(sql)), false;
+    for (const { columns, rows, tag } of saved.sets ?? []) {
+      if (!described && columns.length) send(rowDescription(columns));
+      for (const row of rows) send(dataRow(row));
+      if (tag === "I" || tag === "s") send(message(tag));
+      else if (tag !== undefined) send(message("C", cstring(tag)));
+    }
+    if (saved.error) return fail(saved.error.fields), false;
+    return true;
+  }
+
+  function read(type, body) {
+    const parts = new Parts(body);
+    if (type === "S") {
+      ignoring = false;
+      return send(message("Z", Buffer.from(state)));
+    }
+    if (ignoring) return;
+    if (type === "Q") {
+      answer(parts.text(), [], false);
+      send(message("Z", Buffer.from(state)));
+    } else if (type === "P") {
+      statements.set(parts.text(), parts.text());
+      send(message("1"));
+    } else if (type === "B") {
+      const portal = parts.text();
+      const sql = statements.get(parts.text()) ?? "";
+      const formats = parts.list(() => parts.short());
+      const values = parts.list(() => parts.value()).map((bytes, i) => bytes && bytes.toString(formatOf(formats, i) ? "base64" : "utf8"));
+      portals.set(portal, { sql, values, formats: parts.list(() => parts.short()) });
+      send(message("2"));
+    } else if (type === "D") {
+      const isStatement = body[parts.at++] === 83;
+      const name = parts.text();
+      const portal = isStatement ? undefined : portals.get(name);
+      const sql = portal ? portal.sql : (statements.get(name) ?? "");
+      const saved = peek(sql, portal?.values);
+      if (!saved && !isControl(sql)) {
+        take(sql, portal?.values ?? []);
+        ignoring = true;
+        return fail(unknown(sql));
+      }
+      if (saved?.error && !saved.sets) {
+        take(sql, portal?.values);
+        ignoring = true;
+        return fail(saved.error.fields);
+      }
+      if (isStatement) send(message("t", int16(saved?.types?.length ?? 0), ...(saved?.types ?? []).map(int32)));
+      const columns = saved?.sets?.[0]?.columns ?? [];
+      send(columns.length ? rowDescription(columns, portal?.formats ?? [0]) : message("n"));
+    } else if (type === "E") {
+      const { sql, values } = portals.get(parts.text()) ?? { sql: "", values: [] };
+      if (!answer(sql, values, true)) ignoring = true;
+    } else if (type === "C") {
+      send(message("3"));
+    }
+  }
+
+  const messages = splitter(Infinity, read);
+  return (chunk) => {
+    if (begun) return messages(chunk);
+    const greeting = isGreeting(chunk);
+    if (greeting === "ssl") return send(Buffer.from("S"));
+    if (greeting === "gss") return send(Buffer.from("N"));
+    if (!greeting) throw new Error("Repro only knows PostgreSQL here");
+    begun = true;
+    const settings = { server_version: "16.0", server_encoding: "UTF8", client_encoding: "UTF8", DateStyle: "ISO, MDY", integer_datetimes: "on", standard_conforming_strings: "on", TimeZone: "UTC" };
+    send(Buffer.concat([
+      message("R", int32(0)),
+      ...Object.entries(settings).map(([name, value]) => message("S", cstring(name), cstring(value))),
+      message("K", int32(1), int32(1)),
+      message("Z", Buffer.from("I")),
+    ]));
+  };
+}
+
 // ---- Errors a server handles by itself --------------------------------------
 
 /** `TypeError: x is not a function (in total)`, from an error or the stack a framework prints. */
@@ -274,8 +765,12 @@ function install() {
     if (logFile) appendFileSync(logFile, JSON.stringify(entry) + "\n");
   }
 
-  function print({ method, url }, { status, json, text, error, caught }) {
+  function print({ method, url, sql }, { status, json, text, error, caught, sets }) {
     if (!show) return;
+    if (sql) {
+      const rows = (sets ?? []).reduce((sum, set) => sum + set.rows.length, 0);
+      return void process.stderr.write(`[repro] ${sql.slice(0, 200)} -> ${error?.message ?? `${rows} ${rows === 1 ? "row" : "rows"}`}\n`);
+    }
     const body = json !== undefined ? JSON.stringify(json) : (text ?? "");
     const short = body.length > 200 ? `${body.slice(0, 200)}...` : body;
     process.stderr.write(`[repro] ${method} ${url} -> ${status ?? error?.message} ${short}`.trimEnd() + "\n");
@@ -285,12 +780,24 @@ function install() {
   // ---- Answers from the recording ----------------------------------------
 
   const answers = new Map();
+  /** The same for queries to a database, by their text. */
+  const queries = new Map();
+  /** The database is replaced if there are answers from one, or a real one may be reached by accident. */
+  let replaced = false;
+  const databasePorts = new Set([5432, 5433, 6432, 6543]);
   /** The request that made a server fail, if this is a crash that was caught. */
   let send;
   if (!recording) {
     const saved = JSON.parse(fs.readFileSync(RECORDING, "utf8"));
     send = saved.send;
+    replaced = Boolean(saved.caught) || saved.requests.some(({ request }) => request.sql);
     saved.requests.forEach((entry, index) => {
+      if (entry.request.sql) {
+        if (!queries.has(entry.request.sql)) queries.set(entry.request.sql, []);
+        queries.get(entry.request.sql).push({ index, ...entry });
+        if (entry.answer.port) databasePorts.add(entry.answer.port);
+        return;
+      }
       const key = JSON.stringify(entry.request);
       if (!answers.has(key)) answers.set(key, []);
       answers.get(key).push({ index, ...entry });
@@ -319,6 +826,32 @@ function install() {
     log({ index: entry.index });
     print(what, entry.answer);
     return unpack(entry.answer);
+  }
+
+  /**
+   * The answer to a query. The same values come first. Others still count,
+   * because times, random ids and removed tokens differ on every run.
+   */
+  function findQuery(sql, values) {
+    const list = queries.get(tidy(sql)) ?? [];
+    if (!values) return list.find(({ used }) => !used) ?? list.at(-1);
+    const wanted = describeQuery({ sql, values }).values;
+    const alike = list.filter(({ request }) =>
+      request.values.length === wanted.length && request.values.every((value, i) => (value === null) === (wanted[i] === null)));
+    const equal = alike.filter(({ request }) => request.values.every((value, i) => value === wanted[i]));
+    return equal.find(({ used }) => !used) ?? equal.at(-1) ?? alike.find(({ used }) => !used) ?? alike.at(-1);
+  }
+
+  function takeQuery(sql, values) {
+    const entry = findQuery(sql, values);
+    if (entry) {
+      entry.used = true;
+      log({ index: entry.index });
+      print(entry.request, entry.answer);
+    } else if (!isControl(sql)) {
+      log({ missed: `the database query ${tidy(sql)}` });
+    }
+    return entry?.answer;
   }
 
   /** Ask the real API, save its answer without secrets, and return it unchanged. */
@@ -663,13 +1196,83 @@ function install() {
   patch(http, "http:");
   patch(https, "https:");
 
+  // ---- Databases ---------------------------------------------------------
+
+  if (recording) {
+    watchConnections(MAX_ROWS, (sql, port) => {
+      const started = process.hrtime.bigint().toString();
+      const entry = {};
+      entry.finished = () => {
+        rememberRequest({ headers: [], body: NO_BYTES });
+        rememberRows(entry.result);
+        log({ started, request: describeQuery(entry.query), answer: packRows(entry.query, entry.result, port) });
+      };
+      return entry;
+    });
+  }
+
+  const pretended = new WeakSet();
+  /** Let a socket believe it reached a database, without any connection. */
+  function pretend(socket) {
+    pretended.add(socket);
+    const speak = pretendDatabase((bytes) => setImmediate(() => {
+      if (!socket.destroyed) socket.push(bytes);
+    }), (sql, values) => findQuery(sql, values)?.answer, takeQuery);
+    socket.connecting = true;
+    socket._read = () => {};
+    socket._writev = null;
+    socket._write = (chunk, encoding, next) => {
+      try {
+        speak(Buffer.from(chunk, encoding));
+        next();
+      } catch (error) {
+        next(error);
+      }
+    };
+    socket._final = (next) => {
+      next();
+      socket.push(null);
+    };
+    setImmediate(() => {
+      if (socket.destroyed) return;
+      socket.connecting = false;
+      socket.emit("connect");
+      socket.emit("ready");
+      if (socket.encrypted) socket.emit("secureConnect");
+    });
+    return socket;
+  }
+  const isDatabase = (port, pipe) => (typeof pipe === "string" ? pipe.includes(".s.PGSQL.") : databasePorts.has(Number(port)));
+
+  if (replaced) {
+    // Nothing connects there. A program without an address would stop before it asks.
+    if (queries.size) process.env.DATABASE_URL ??= "postgres://repro:repro@localhost:5432/repro";
+    const tls = require("node:tls");
+    const { connect } = tls;
+    tls.connect = function (...args) {
+      const options = args.find((arg) => arg && typeof arg === "object") ?? {};
+      const port = typeof args[0] === "number" ? args[0] : options.port;
+      if (options.socket ? !pretended.has(options.socket) : !isDatabase(port)) return connect.apply(this, args);
+      const socket = Object.assign(new net.Socket(), { encrypted: true, authorized: true, getPeerCertificate: () => ({}) });
+      const callback = args.find((arg) => typeof arg === "function");
+      if (callback) socket.once("secureConnect", callback);
+      return pretend(socket);
+    };
+  }
+
   // ---- Everything else ---------------------------------------------------
 
   if (!recording) {
     const { connect } = net.Socket.prototype;
     net.Socket.prototype.connect = function (...args) {
       const first = Array.isArray(args[0]) ? args[0][0] : args[0];
-      const { host, port, path: pipe } = first && typeof first === "object" ? first : { port: first, host: args[1] };
+      const { host, port, path: pipe } = first && typeof first === "object" ? first
+        : typeof first === "string" && !/^\d+$/.test(first) ? { path: first } : { port: first, host: args[1] };
+      if (replaced && isDatabase(port, pipe) && !ownPorts.has(Number(port))) {
+        const callback = (Array.isArray(args[0]) ? args[0] : args).find((arg) => typeof arg === "function");
+        if (callback) this.once("connect", callback);
+        return pretend(this);
+      }
       if (pipe || typeof host !== "string" || isLocal(host)) return connect.apply(this, args);
       log({ missed: `a connection to ${host}:${port}` });
       process.nextTick(() => this.destroy(new Error(`Repro has no recording of the connection to ${host}:${port}`)));
@@ -685,7 +1288,7 @@ if (require.main === module) launch();
 // The crash catcher (npm/repro/catch.cjs) only uses the functions.
 else if (globalThis[Symbol.for("repro.catch")]) {
   module.exports = {
-    DECODERS, describe, describeError, describeThrown, forget, hideText, hideUrl, isLocal, isSecretName, noteErrors, pack, pairs, readOptions,
-    rememberData, rememberHeaders, rememberRequest, HIDDEN,
+    DECODERS, describe, describeError, describeQuery, describeThrown, forget, hideText, hideUrl, isLocal, isSecretName, noteErrors, pack, packRows, pairs, pretendDatabase,
+    readOptions, rememberData, rememberHeaders, rememberRequest, rememberRows, watchConnections, HIDDEN,
   };
 } else if (!isPackageManager()) install();

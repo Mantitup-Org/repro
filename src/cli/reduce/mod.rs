@@ -72,7 +72,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
             "Using {} from the running app",
             match crash.requests.len() {
                 0 => "the request".to_owned(),
-                answers => format!("the request and {}", count(answers, "API answer")),
+                answers => format!("the request and {}", count(answers, "saved answer")),
             }
         ));
     }
@@ -259,7 +259,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
     ui.warn("Review the folder for private code, names and URLs before you share it.");
     if oracle.has_answers() {
         ui.warn(format!(
-            "{RECORDING_NAME} holds real API answers. Passwords and tokens were replaced, \
+            "{RECORDING_NAME} holds real answers of your API or database. Passwords and tokens were replaced, \
              but names, emails and other data were not."
         ));
     }
@@ -335,7 +335,7 @@ fn record(oracle: &mut Oracle, project: &mut Project, ui: &Ui) -> io::Result<()>
     workspace.set_sources(&project.sources)?;
     let recording = oracle.record(workspace.path()).map_err(|err| {
         io::Error::other(format!(
-            "Cannot record the API answers: {err}.{}",
+            "Cannot record the answers: {err}.{}",
             must_end(&err.to_string())
         ))
     })?;
@@ -344,14 +344,14 @@ fn record(oracle: &mut Oracle, project: &mut Project, ui: &Ui) -> io::Result<()>
             ui.ok("The command calls no other API, so there was nothing to record");
         } else {
             return Err(io::Error::other(
-                "The command sent no request that Repro can record. It records fetch, node:http \
-             and node:https, and everything built on them, such as axios.",
+                "The command asked for nothing that Repro can record. It records fetch, node:http, \
+             node:https and PostgreSQL, and everything built on them, such as axios or Drizzle.",
             ));
         }
     } else {
         ui.ok(format!(
-            "Recorded {}. The real API is not called again",
-            count(recording.exchanges.len(), "API answer")
+            "Recorded {}. Nothing real is called again",
+            count(recording.exchanges.len(), "answer")
         ));
     }
     for exchange in recording.exchanges.iter().take(SHOWN) {
@@ -397,7 +397,7 @@ fn baseline(oracle: &Oracle, workspace: &Workspace) -> io::Result<Vec<Failure>> 
         Check::Report(found) => match found.iter().find(|f| f.label == MISSED) {
             Some(missed) => Err(io::Error::other(format!(
                 "The command asked for something that was not recorded: {missed}. Repro can \
-                 only replay HTTP requests that are the same on every run."
+                 only replay HTTP requests and PostgreSQL queries that are the same on every run."
             ))),
             None => Ok(found),
         },
@@ -566,9 +566,9 @@ fn notes(oracle: &Oracle, crash: Option<&Crash>) -> Vec<&'static str> {
     }
     if oracle.has_answers() {
         notes.push(
-            "The API answers were recorded in `repro-api.json`, and `repro-api.cjs` gives them \
-             to the command. It works offline and never calls the real API. Passwords and \
-             tokens were replaced with `REDACTED`.",
+            "The answers of APIs and databases were recorded in `repro-api.json`, and \
+             `repro-api.cjs` gives them to the command. It works offline and never calls the \
+             real ones. Passwords and tokens were replaced with `REDACTED`.",
         );
     }
     notes
