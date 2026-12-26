@@ -72,6 +72,7 @@ The first run calls the real API once, with everything the command does there. I
 - Requests sent with `fetch`, `node:http` or `node:https` in Node.js, and with packages built on them, such as axios, got and node-fetch.
 - Queries to a PostgreSQL database, with `pg`, `postgres` or a package built on them, such as Drizzle. The values in a query are saved as short fingerprints, not as text. `COPY` is not supported.
 - Other databases, WebSockets, HTTP/2 and requests sent with the `undici` package are not recorded. Repro stops and names the connection.
+- For Python apps, use [`repro crash`](/docs/crash#python-apps) instead.
 - The requests must be the same on every run. If an address or a body holds the current time or a random number, Repro stops and names the request.
 - The command has to end by itself, so it cannot be a server that keeps running. A script that starts your server, sends it a request and stops works. Requests to a server inside the same command run your code and are not recorded.
 - `.env` files are never copied. Set the variables in your terminal and pass them by name, such as `--env API_KEY`.

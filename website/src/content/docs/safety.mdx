@@ -27,7 +27,7 @@ With [`--record`](/docs/api-errors) or `--request`, the exported folder holds th
 
 ## Running apps
 
-[`repro/catch`](/docs/crash) saves errors, requests and the answers of APIs and PostgreSQL in `.repro/crashes`, on the computer the app runs on. Passwords, tokens and cookies are replaced. It sends nothing unless you set `REPRO_KEY` for Repro Pro. Then it sends a summary of each error, and with `REPRO_SEND=replay` also the request and the answers.
+[The catcher](/docs/crash) for Node.js and Python saves errors, requests and the answers of APIs and databases in `.repro/crashes`, on the computer the app runs on. Passwords, tokens and cookies are replaced. It sends nothing unless you set `REPRO_KEY` for Repro Pro. Then it sends a summary of each error, and with `REPRO_SEND=replay` also the request and the answers.
 
 The [script for websites](/docs/browser-errors) sends errors from your visitors' browsers, with the last buttons they pressed. It never reads what they type.
 
