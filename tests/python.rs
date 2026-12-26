@@ -195,6 +195,14 @@ fn reduces_a_unittest_test() {
     let command = "python -m unittest tests.test_shop.ShopTest.test_half";
     assert!(readme.contains(command), "{readme}");
     assert!(readme.contains("AssertionError: 2 != 2.5"), "{readme}");
+    // The copy of `half` can't notice a fix, so the README has a test that can.
+    let (_, alone) = readme.split_once("## For the original project").unwrap();
+    assert!(alone.contains("import shop"), "{alone}");
+    assert!(alone.contains("shop.half(self.value), 2.5"), "{alone}");
+    assert!(
+        !alone.contains("def half") && !alone.contains("twice"),
+        "{alone}"
+    );
     let text = stderr(&reduced.output);
     assert!(text.contains("test runner kept loaded"), "{text}");
 }
@@ -313,6 +321,9 @@ fn reduces_a_pytest_test_and_its_dependencies() {
     let code = reduced.read("tests/test_prices.py");
     assert!(code.contains("8900") && code.contains("56070"), "{code}");
     assert!(!code.contains("from bookings"), "{code}");
+    let readme = reduced.read("README.md");
+    let (_, alone) = readme.split_once("## For the original project").unwrap();
+    assert!(alone.contains("from bookings"), "{alone}");
     let requirements = reduced.read("requirements.txt");
     assert!(requirements.contains("pytest"), "{requirements}");
     assert!(!requirements.contains("requests"), "{requirements}");
@@ -349,4 +360,177 @@ fn verifies_in_a_fresh_environment() {
     let reduced = reduce(project.path(), &args);
     let readme = reduced.read("README.md");
     assert!(readme.contains("fresh pip install"), "{readme}");
+}
+
+// ---- Errors of a running app -----------------------------------------------
+
+/// Answers with the total of an order, and asks another API for the prices.
+const APP: &[(&str, &str)] = &[
+    (
+        "app.py",
+        r#"import repro_catch
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from shop.orders import total
+from shop.mail import remind
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        order = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        remind(order)
+        try:
+            status, answer = 200, {"total": total(order)}
+        except Exception as error:
+            repro_catch.report(error)
+            status, answer = 500, {"error": "failed"}
+        body = json.dumps(answer).encode()
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+if __name__ == "__main__":
+    HTTPServer(("", 8000), Handler).serve_forever()
+"#,
+    ),
+    ("shop/__init__.py", ""),
+    (
+        "shop/mail.py",
+        "def remind(order):\n    print(\"order\", order[\"items\"])\n",
+    ),
+    (
+        "shop/orders.py",
+        r#"import json
+import urllib.request
+
+API = "http://prices.internal:9200"
+
+
+class NoPrice(Exception):
+    pass
+
+
+def ask(path, data):
+    body = json.dumps(data).encode()
+    request = urllib.request.Request(API + path, body, {"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=5) as answer:
+        return json.load(answer)
+
+
+def total(order):
+    prices = ask("/prices", {"token": "price-token-1234", "items": order["items"]})
+    for item in order["items"]:
+        if prices[str(item)] is None:
+            raise NoPrice("no price for {}".format(item))
+    return sum(prices.values())
+"#,
+    ),
+    (
+        "repro_catch.py",
+        "raise RuntimeError(\"only Repro's own script may run here\")\n",
+    ),
+];
+
+/// What `repro_catch.py` saved for it. The last value of the first request is
+/// the fingerprint of its body, without the token.
+const CAUGHT: &str = r#"{
+  "version": 1,
+  "id": "0a1b2c3d4e",
+  "time": "2026-12-26T10:00:00.000Z",
+  "count": 1,
+  "error": { "text": "shop.orders.NoPrice: no price for 5 (in total)", "where": "total (shop/orders.py:23)" },
+  "route": "POST /orders",
+  "status": 500,
+  "command": "python app.py",
+  "python": "3.12.1",
+  "database": null,
+  "requests": [
+    {
+      "request": { "method": "POST", "url": "http://prices.internal:9200/prices", "headers": ["content-type"], "body": "30527e088e9142c9" },
+      "answer": { "status": 200, "statusText": "OK", "headers": [["Content-Type", "application/json"]], "json": { "5": null } }
+    }
+  ],
+  "missing": [],
+  "send": {
+    "method": "POST",
+    "url": "/orders?token=REDACTED",
+    "host": "localhost:8000",
+    "headers": [["Content-Type", "application/json"]],
+    "body": "{\"items\": [5]}"
+  }
+}
+"#;
+
+fn crash(root: &Path, args: &[&str]) -> Reduced {
+    let temporary = project(&[]);
+    let out = temporary.path().join("small");
+    let out_text = out.to_string_lossy().into_owned();
+    let args = [args, &["--jobs", "2", "--out", &out_text]].concat();
+    Reduced {
+        output: repro("crash", root, &args),
+        _temporary: temporary,
+        out,
+    }
+}
+
+#[test]
+fn a_failed_request_of_a_python_app_becomes_a_small_reproduction() {
+    let files = [APP, &[(".repro/crashes/0a1b2c3d4e.json", CAUGHT)]].concat();
+    let app = isolated(&files);
+    let reduced = crash(app.path(), &["0a1b2c3d4e"]);
+    let code = reduced.read("app.py");
+    assert!(code.contains("raise NoPrice"), "{code}");
+    assert!(!code.contains("remind") && !code.contains("sum("), "{code}");
+    assert!(!reduced.out.join("repro_catch.py").exists());
+    let readme = reduced.read("README.md");
+    assert!(readme.contains("\npython repro_api.py\n"), "{readme}");
+    let failure = "POST http://localhost/orders?token=REDACTED returned 500\n\
+                   NoPrice: no price for 5 (in total)\n";
+    assert!(readme.contains(failure), "{readme}");
+
+    // People run it without Repro.
+    let run = Command::new(*PYTHON)
+        .arg("repro_api.py")
+        .current_dir(&reduced.out)
+        .output()
+        .unwrap();
+    let text = stderr(&run);
+    assert!(run.status.success(), "{text}");
+    for line in [
+        "[repro] POST http://prices.internal:9200/prices -> 200",
+        "[repro] POST http://localhost/orders?token=REDACTED -> 500",
+        "[repro] NoPrice: no price for 5 (in total)",
+    ] {
+        assert!(text.contains(line), "{line}\n{text}");
+    }
+}
+
+#[test]
+fn a_python_script_that_crashes_gets_its_answers_again() {
+    let caught = CAUGHT
+        .split_once("  \"send\"")
+        .map(|(start, _)| format!("{}\n}}\n", start.trim_end().trim_end_matches(',')))
+        .unwrap()
+        .replace("python app.py", "python report.py")
+        .replace("\"status\": 500", "\"status\": null");
+    let script = "import repro_catch\nfrom shop.orders import total\n\n\
+                  print(\"starting\")\nprint(total({\"items\": [5]}))\n";
+    let files = [
+        &APP[1..4],
+        &[
+            ("report.py", script),
+            ("repro_catch.py", ""),
+            (".repro/crashes/0a1b2c3d4e.json", &caught),
+        ],
+    ]
+    .concat();
+    let app = isolated(&files);
+    let reduced = crash(app.path(), &["0a1b2c3d4e"]);
+    let code = reduced.read("report.py");
+    assert!(code.contains("raise NoPrice"), "{code}");
+    assert!(!code.contains("starting"), "{code}");
+    let readme = reduced.read("README.md");
+    assert!(readme.contains("NoPrice: no price for 5"), "{readme}");
 }

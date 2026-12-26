@@ -208,6 +208,12 @@ npx @mantitup/repro crash .                         # list what was caught
 npx @mantitup/repro crash . <id> --out ../my-repro  # show it again and reduce it
 ```
 
+For a Python app, save [one file](https://repro.mantitup.tech/pro-static/repro_catch.py) in the project and import it first where the app starts. It needs no packages and works with Flask, Django, FastAPI, aiohttp, Tornado and others:
+
+```python
+import repro_catch
+```
+
 Repro starts the app, sends the same request with the same answers and keeps only the code that still fails. The [delivery example](examples/delivery/src) went from **86 lines to 37**. Nothing leaves your computer. [More about running apps](https://repro.mantitup.tech/docs/crash).
 
 ## Use it on your project
@@ -275,7 +281,7 @@ repro reduce examples/bookings --test "a_week_is_cheaper" --out ../bookings-test
 
 Repro uses the project's own virtual environment, reads the code with that Python's parser, and keeps the same exception from the same function, or the same failing pytest or unittest test. [The bookings example](examples/bookings) crashes when it looks up a voucher. Repro reduced it from **11 files to 1** and from **172 lines to 54** in about 75 seconds. The failing test needs pytest and went to **37 lines** in about 45 seconds.
 
-Unused packages are removed from requirements files and `pyproject.toml`. `--record`, `--request`, `repro crash` and `repro dependencies` still need Node.js code. [More about Python](https://repro.mantitup.tech/docs/python).
+Unused packages are removed from requirements files and `pyproject.toml`. When Repro moves your code into a test, the README of the reproduction also has the smallest test that works in the project itself. `repro crash` reduces [errors in a running app](#errors-in-a-running-app); the answers of a Python app's database are not saved. `--record`, `--request` and `repro dependencies` still need Node.js code. [More about Python](https://repro.mantitup.tech/docs/python).
 
 ## Free investigation tools
 

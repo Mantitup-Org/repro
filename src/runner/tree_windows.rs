@@ -1,4 +1,5 @@
-//! Stop a process and its children with a job object.
+//! Stop a process and its children with a job object. Python from Microsoft's
+//! store leaves the job, so its processes are also looked up by their parent.
 
 use std::ffi::c_void;
 use std::io;
@@ -22,6 +23,23 @@ struct ExtendedLimits {
     memory: [usize; 4],
 }
 
+/// One process in a snapshot of all of them: `PROCESSENTRY32W`.
+#[repr(C)]
+struct Entry {
+    size: u32,
+    usage: u32,
+    id: u32,
+    heap: usize,
+    module: u32,
+    threads: u32,
+    parent: u32,
+    priority: i32,
+    flags: u32,
+    file: [u16; 260],
+}
+
+const SNAPSHOT_PROCESSES: u32 = 2;
+const TERMINATE_AND_QUERY: u32 = 0x0001 | 0x1000;
 const EXTENDED_LIMIT_INFORMATION: i32 = 9;
 const KILL_ON_JOB_CLOSE: u32 = 0x2000;
 
@@ -37,10 +55,78 @@ unsafe extern "system" {
     fn AssignProcessToJobObject(job: *mut c_void, process: *mut c_void) -> i32;
     fn TerminateJobObject(job: *mut c_void, code: u32) -> i32;
     fn CloseHandle(handle: *mut c_void) -> i32;
+    fn CreateToolhelp32Snapshot(flags: u32, process: u32) -> *mut c_void;
+    fn Process32FirstW(snapshot: *mut c_void, entry: *mut Entry) -> i32;
+    fn Process32NextW(snapshot: *mut c_void, entry: *mut Entry) -> i32;
+    fn OpenProcess(access: u32, inherit: i32, id: u32) -> *mut c_void;
+    fn TerminateProcess(process: *mut c_void, code: u32) -> i32;
+    fn GetProcessTimes(
+        process: *mut c_void,
+        created: *mut u64,
+        exited: *mut u64,
+        kernel: *mut u64,
+        user: *mut u64,
+    ) -> i32;
 }
 
 /// A job object. Windows also ends the job if Repro itself is stopped.
 pub struct Tree(*mut c_void);
+
+/// Stop everything a running process started. The job may have lost it.
+pub fn kill_descendants(child: &Child) {
+    let parents = parents();
+    let mut found = vec![(child.id(), created(child.as_raw_handle()))];
+    let mut at = 0;
+    while let Some(&(parent, since)) = found.get(at) {
+        at += 1;
+        for &(id, _) in parents.iter().filter(|(_, of)| *of == parent) {
+            // SAFETY: the handle is checked, used and closed here.
+            unsafe {
+                let process = OpenProcess(TERMINATE_AND_QUERY, 0, id);
+                if process.is_null() {
+                    continue;
+                }
+                // Windows reuses ids, so an older process has another parent.
+                let time = created(process);
+                if time >= since && time > 0 && !found.iter().any(|(known, _)| *known == id) {
+                    TerminateProcess(process, 1);
+                    found.push((id, time));
+                }
+                CloseHandle(process);
+            }
+        }
+    }
+}
+
+/// Every process with its parent.
+fn parents() -> Vec<(u32, u32)> {
+    let mut found = Vec::new();
+    // SAFETY: `entry` has the size it names, and the snapshot is closed once.
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(SNAPSHOT_PROCESSES, 0);
+        if snapshot.is_null() || snapshot as isize == -1 {
+            return found;
+        }
+        let mut entry: Entry = std::mem::zeroed();
+        entry.size = size_of::<Entry>() as u32;
+        let mut more = Process32FirstW(snapshot, &raw mut entry);
+        while more != 0 {
+            found.push((entry.id, entry.parent));
+            more = Process32NextW(snapshot, &raw mut entry);
+        }
+        CloseHandle(snapshot);
+    }
+    found
+}
+
+/// When a process started, or 0 if Windows does not say.
+fn created(process: *mut c_void) -> u64 {
+    let mut times = [0_u64; 4];
+    let [created, exited, kernel, user] = &mut times;
+    // SAFETY: a FILETIME has the size of a u64, and all four outlive the call.
+    let known = unsafe { GetProcessTimes(process, created, exited, kernel, user) };
+    if known == 0 { 0 } else { times[0] }
+}
 
 // SAFETY: a job handle may be used and closed from any thread.
 unsafe impl Send for Tree {}

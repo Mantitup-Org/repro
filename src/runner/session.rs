@@ -54,8 +54,10 @@ impl Session {
     fn stop(&mut self) {
         if let Some(live) = self.live.take() {
             drop(live.stdin);
-            live.tree.kill();
             let mut child = live.child;
+            super::tree::kill_descendants(&child);
+            let _ = child.kill();
+            live.tree.kill();
             let _ = child.wait();
         }
     }

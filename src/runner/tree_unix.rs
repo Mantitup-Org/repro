@@ -15,6 +15,9 @@ pub fn prepare(command: &mut Command) {
     command.process_group(0);
 }
 
+/// All of them are in the group.
+pub fn kill_descendants(_: &Child) {}
+
 impl Tree {
     pub fn adopt(child: &Child) -> io::Result<Self> {
         Ok(Self(child.id() as i32))

@@ -1,5 +1,6 @@
-//! Show an error that `npm/repro/catch.cjs` caught in a running app again, and
-//! reduce it.
+//! Show an error that was caught in a running app again, and reduce it. The
+//! catcher is `npm/repro/catch.cjs` for Node.js and Repro Pro's `repro_catch.py`
+//! for Python. Both save the same kind of file.
 //!
 //! The catcher saved the request that failed and the API answers the app got.
 //! Here the app starts in a copy of the project and gets the same request and
@@ -49,7 +50,7 @@ impl Crash {
     pub fn is_same(&self, text: &str) -> bool {
         let first = message(&self.error);
         // Nothing but the status was known.
-        first.contains(" returned ") || plain(text).contains(&plain(&first))
+        first.contains(" returned ") || plain(text).contains(&plain(without_module(&first)))
     }
 }
 
@@ -59,6 +60,19 @@ fn message(error: &str) -> String {
     match line.rfind(" (in ") {
         Some(at) if line.ends_with(')') => line[..at].to_owned(),
         _ => line.to_owned(),
+    }
+}
+
+/// `EmptyCart: no items` from `shop.errors.EmptyCart: no items`. Python names
+/// the module of a class, and the class can move.
+fn without_module(message: &str) -> &str {
+    let end = message.find(':').unwrap_or(message.len());
+    let is_path = message[..end]
+        .chars()
+        .all(|c| c.is_alphanumeric() || "._".contains(c));
+    match message[..end].rfind('.') {
+        Some(dot) if is_path => &message[dot + 1..],
+        _ => message,
     }
 }
 
@@ -152,7 +166,11 @@ fn read(saved: &Value, options: &CrashOptions, root: &Path) -> io::Result<Crash>
             check_command(&line, root).map_err(|reason| {
                 io::Error::other(format!(
                     "The app was started with `{line}`, but {reason}. \
-                     Say how to start it here, such as --run \"node src/server.js\"."
+                     Say how to start it here, such as --run \"{}\".",
+                    match line.starts_with("python") {
+                        true => "python -m uvicorn main:app",
+                        false => "node src/server.js",
+                    }
                 ))
             })?;
             line
@@ -193,8 +211,12 @@ fn check_command(line: &str, root: &Path) -> Result<(), String> {
             .all(|c| c.is_ascii_alphanumeric() || "./:=@,+-_".contains(c))
     };
     let mut words = line.split(' ');
-    if words.next() != Some("node") || !line.split(' ').all(plain) {
-        return Err("Repro only starts plain `node` commands by itself".to_owned());
+    let program = words.next().unwrap_or_default();
+    if !["node", "python"].contains(&program) || !line.split(' ').all(plain) {
+        return Err("Repro only starts plain `node` and `python` commands by itself".to_owned());
+    }
+    if program == "python" && line.split(' ').nth(1) == Some("-m") {
+        return check_module(line, root);
     }
     let script = words
         .find(|word| !word.starts_with('-'))
@@ -215,6 +237,9 @@ fn check_command(line: &str, root: &Path) -> Result<(), String> {
                 | "--env-file"
                 | "-c"
                 | "--check"
+                | "-m"
+                | "-i"
+                | "-X"
         )
     };
     if line
@@ -237,6 +262,42 @@ fn check_command(line: &str, root: &Path) -> Result<(), String> {
         return Err(format!("{script} is not source code"));
     }
     Ok(())
+}
+
+/// Python programs that load an app by its name.
+const SERVERS: &[&str] = &[
+    "uvicorn",
+    "flask",
+    "gunicorn",
+    "hypercorn",
+    "daphne",
+    "waitress",
+    "fastapi",
+    "django",
+];
+
+/// `python -m <module>` may start a known server or a module of this project,
+/// and may not name a file outside of it.
+fn check_module(line: &str, root: &Path) -> Result<(), String> {
+    let mut words = line.split(' ').skip(2);
+    let module = words.next().unwrap_or_default();
+    let path = module.replace('.', "/");
+    let is_own = ["", "src/"].iter().any(|folder| {
+        [".py", "/__main__.py"]
+            .iter()
+            .any(|end| root.join(format!("{folder}{path}{end}")).is_file())
+    });
+    if module.is_empty() || !(is_own || SERVERS.contains(&module)) {
+        return Err(format!("`{module}` is not a server Repro knows"));
+    }
+    let leaves = |word: &str| {
+        let word = word.rsplit('=').next().unwrap_or(word);
+        word.starts_with('/') || word.split('/').any(|part| part == "..") || word.contains(":/")
+    };
+    match words.find(|word| leaves(word)) {
+        Some(word) => Err(format!("{word} can be outside the project")),
+        None => Ok(()),
+    }
 }
 
 fn allow(command: &str) -> io::Result<()> {
@@ -280,6 +341,13 @@ fn hints(saved: &Value, crash: &Crash, options: &CrashOptions) -> String {
             clean(name.as_str().unwrap_or_default())
         );
     }
+    if let Some(database) = saved.get("database").and_then(Value::as_str) {
+        hints += &format!(
+            "\n  The app uses a database ({}). Its answers are not saved for Python, so give the \
+             app a test database, such as with --env DATABASE_URL.",
+            clean(database)
+        );
+    }
     if options.settings.env.is_empty() {
         hints += "\n  If the app needs environment variables, pass each one with --env <name>.";
     }
@@ -297,10 +365,16 @@ fn list(root: &Path, ui: &Ui) -> io::Result<()> {
     };
     ui.banner("crash", format!("/   {}", root.display()));
     if found.is_empty() {
-        ui.info(
-            "No crash was caught here. Start your app with: \
-             node --require @mantitup/repro/catch server.js",
-        );
+        ui.info(match repro::python::is_project(root) && !root.join("package.json").is_file() {
+            true => {
+                "No crash was caught here. Save https://repro.mantitup.tech/pro-static/repro_catch.py \
+                 in your project, and add `import repro_catch` where the app starts."
+            }
+            false => {
+                "No crash was caught here. Start your app with: \
+                 node --require @mantitup/repro/catch server.js"
+            }
+        });
         return Ok(());
     }
     found.sort_by_key(|crash| std::cmp::Reverse(field(crash, "time")));
@@ -342,6 +416,8 @@ mod tests {
             check("node --max-old-space-size=512 ./examples/checkout.cjs --port=80"),
             Ok(())
         );
+        assert_eq!(check("python -m uvicorn shop.main:app --port 80"), Ok(()));
+        assert_eq!(check("python -u src/python/hook.py"), Ok(()));
         for line in [
             "",
             "node",
@@ -354,6 +430,11 @@ mod tests {
             "node --eval=ls examples/checkout.cjs",
             "node --require ./other.js examples/checkout.cjs",
             "node examples/missing.cjs",
+            "python -c examples/checkout.cjs",
+            "python -m http.server",
+            "python -m uvicorn main:app --app-dir ../other",
+            "python -m gunicorn -c /tmp/settings.py main:app",
+            "python -m",
             "node ../../../Cargo.toml",
             "node -",
         ] {
@@ -373,5 +454,8 @@ mod tests {
         assert!(crash("TypeError: no row 5 (in total)").is_same(text));
         assert!(crash("POST returned 500").is_same(text));
         assert!(!crash("RangeError: no row 5").is_same(text));
+        let moved = "GET http://localhost/a returned 500\nEmptyCart: no v1.2 (in total)";
+        assert!(crash("shop.errors.EmptyCart: no v1.2 (in total)").is_same(moved));
+        assert_eq!(without_module("Not a.b: c"), "Not a.b: c");
     }
 }

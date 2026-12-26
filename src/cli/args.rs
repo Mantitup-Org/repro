@@ -27,8 +27,10 @@ scan finds the project's checks (TypeScript, Vitest or Jest, the build
 script; for Python pytest or unittest, and mypy), runs them, lists every
 failure and reduces the ones you choose.
 
-crash shows an error of a running Node.js app again and reduces it. Start the
-app with: node --require @mantitup/repro/catch server.js
+crash shows an error of a running app again and reduces it. Start a Node.js app
+with: node --require @mantitup/repro/catch server.js
+For Python, save https://repro.mantitup.tech/pro-static/repro_catch.py in the
+project and add `import repro_catch` where the app starts.
 Without an id, it lists what was caught.
 
 The failure to keep, one of:

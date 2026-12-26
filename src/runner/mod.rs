@@ -113,6 +113,10 @@ pub fn run(command: &mut Command, limits: Limits) -> io::Result<Outcome> {
     forward(child.stdout.take().unwrap(), 0, sender.clone());
     forward(child.stderr.take().unwrap(), 1, sender);
     let outcome = collect(&mut child, &receiver, limits);
+    if !matches!(outcome, Ok(Outcome::Finished { .. })) {
+        tree::kill_descendants(&child);
+        let _ = child.kill();
+    }
     tree.kill();
     child.wait()?;
     outcome
