@@ -73,9 +73,9 @@ npx @mantitup/repro crash <project> <id> --out <folder>
 ```
 
 - For Python, `import repro_catch` has to be the first line of the file that starts the app. Then start the app as usual.
-- With the catcher loaded, send the request that fails. The error, the request and the answers of APIs (and PostgreSQL, for Node.js) are saved in `.repro/crashes`. Then `crash` without an id lists the errors, and `crash` with one shows it again and reduces it.
+- With the catcher loaded, send the request that fails. The error, the request and the answers of APIs and the database (PostgreSQL, and for Python also MySQL and SQLite) are saved in `.repro/crashes`. Then `crash` without an id lists the errors, and `crash` with one shows it again and reduces it.
 - Ask the user before installing the package, adding the file or restarting their server with the catcher.
-- `crash` starts the app many times. For Node.js, PostgreSQL is replaced by the saved answers. If the app uses another database, or is a Python app with any database, ask which one it may use, and pass its variables with `--env`.
+- `crash` starts the app many times. Those databases are replaced by the saved answers. If the app uses another one, such as MongoDB or Redis, ask which one it may use, and pass its variables with `--env`.
 - If the app runs from a build folder, add `--run "node src/server.js"` or `--run "python -m uvicorn main:app"`. If the route needs a sign-in, add `--header "cookie: <value>"`.
 
 ## Read the result

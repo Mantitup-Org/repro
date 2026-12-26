@@ -534,3 +534,105 @@ fn a_python_script_that_crashes_gets_its_answers_again() {
     let readme = reduced.read("README.md");
     assert!(readme.contains("NoPrice: no price for 5"), "{readme}");
 }
+
+/// A shop with its prices in SQLite, and what the catcher saved for it.
+const STORE: &[(&str, &str)] = &[
+    (
+        "app.py",
+        r#"import repro_catch
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from shop.orders import total
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        order = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        body = json.dumps({"total": total(order)}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+if __name__ == "__main__":
+    HTTPServer(("", 8000), Handler).serve_forever()
+"#,
+    ),
+    ("shop/__init__.py", ""),
+    (
+        "shop/orders.py",
+        r#"import sqlite3
+
+
+class NoPrice(Exception):
+    pass
+
+
+def total(order):
+    shop = sqlite3.connect("shop.db")
+    amount = 0
+    for item in order["items"]:
+        name, price = shop.execute("SELECT name, price FROM items WHERE id = ?", (item,)).fetchone()
+        if price is None:
+            raise NoPrice("no price for {}".format(name))
+        amount += price
+    return amount
+"#,
+    ),
+    ("repro_catch.py", ""),
+    (
+        ".repro/crashes/0a1b2c3d4e.json",
+        r#"{
+  "version": 1,
+  "id": "0a1b2c3d4e",
+  "time": "2026-12-26T10:00:00.000Z",
+  "count": 1,
+  "error": { "text": "shop.orders.NoPrice: no price for Cup (in total)", "where": "total (shop/orders.py:14)" },
+  "route": "POST /orders",
+  "status": 500,
+  "command": "python app.py",
+  "python": "3.12.1",
+  "database": null,
+  "requests": [
+    { "request": { "sql": "CONNECT", "values": [], "kind": "sqlite" }, "answer": {} },
+    {
+      "request": { "sql": "SELECT name, price FROM items WHERE id = ?", "values": ["ef2d127d"], "kind": "sqlite" },
+      "answer": { "sets": [{ "columns": [["name"], ["price"]], "rows": [["Cup", null]], "changed": -1, "id": 0 }] }
+    }
+  ],
+  "missing": [],
+  "send": { "method": "POST", "url": "/orders", "host": "localhost:8000", "headers": [], "body": "{\"items\": [5]}" }
+}
+"#,
+    ),
+];
+
+#[test]
+fn a_python_app_gets_the_answers_of_its_database_again() {
+    let app = isolated(STORE);
+    let reduced = crash(app.path(), &["0a1b2c3d4e"]);
+    let code = reduced.read("app.py");
+    assert!(code.contains("raise NoPrice"), "{code}");
+    assert!(!code.contains("amount += price"), "{code}");
+    assert!(!app.path().join("shop.db").exists());
+
+    // The second run is the one of the playground: one process, without sockets and threads.
+    for alone in [false, true] {
+        let mut command = Command::new(*PYTHON);
+        command.arg("repro_api.py").current_dir(&reduced.out);
+        if alone {
+            command.env("REPRO_IN_PROCESS", "1");
+        }
+        let run = command.output().unwrap();
+        let text = stderr(&run);
+        assert!(run.status.success(), "{text}");
+        for line in [
+            "[repro] SELECT name, price FROM items WHERE id = ? -> 1 row",
+            "[repro] POST http://localhost/orders -> 500",
+            "[repro] NoPrice: no price for Cup (in total)",
+        ] {
+            assert!(text.contains(line), "{line}\n{text}");
+        }
+    }
+}

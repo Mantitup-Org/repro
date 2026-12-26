@@ -41,6 +41,17 @@ With `--install`, the final check creates a new virtual environment and runs `pi
 
 If your own project is installed with `pip install -e .`, Repro makes sure that the copy is imported, and not your original files. If a run still loads code from the original project, that run does not count.
 
+## Errors in a running app
+
+A server has no command that ends with the bug. Save [repro_catch.py](https://repro.mantitup.tech/pro-static/repro_catch.py) in the project, add `import repro_catch` to the first line of the file that starts the app, and send the request that fails. Then reduce the error:
+
+```sh
+repro crash ./my-app
+repro crash ./my-app <id> --out ../my-app-repro
+```
+
+The app gets the saved answers of its APIs and its PostgreSQL, MySQL or SQLite database, so the reproduction runs without them. [How it works](/docs/crash#python-apps).
+
 ## Example
 
 The [bookings example](https://github.com/Mantitup-Org/repro/tree/main/examples/bookings) has two bugs. One stops the program:
@@ -57,8 +68,8 @@ Repro reduced it from **11 files and 172 lines to 1 file and 54 lines** in about
 
 ## Limits
 
-- [`--record`, `--request`](/docs/api-errors), [`repro crash`](/docs/crash) and [`repro dependencies`](/docs/dependency-detective) work with Node.js only.
-- The Django test runner is not supported, and Django projects have not been tested yet.
+- [`--record`, `--request`](/docs/api-errors) and [`repro dependencies`](/docs/dependency-detective) work with Node.js only.
+- The Django test runner is not supported. Errors of a running Django app are.
 - If the failure depends on the order of a `set`, set `PYTHONHASHSEED` in your shell and pass it with `--env PYTHONHASHSEED`. Otherwise the two first runs can disagree.
 - Notebooks are not reduced.
 

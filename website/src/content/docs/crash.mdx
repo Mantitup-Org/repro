@@ -3,7 +3,13 @@ npm install @mantitup/repro
 node --require @mantitup/repro/catch src/server.js
 ```
 
-`repro/catch` watches a running Node.js app. When a request ends with a 5xx status, or the app crashes, it saves the error, the request and the answers the app got from APIs and its PostgreSQL database. `repro crash` then starts your app, sends the same request with the same answers, checks that the same error comes back and reduces the code.
+For a Python app, save [repro_catch.py](https://repro.mantitup.tech/pro-static/repro_catch.py) in the project and import it on the first line of the file that starts the app. It needs no packages:
+
+```python
+import repro_catch
+```
+
+The catcher watches a running Node.js or Python app. When a request ends with a 5xx status, or the app crashes, it saves the error, the request and the answers the app got from APIs and its database. `repro crash` then starts your app, sends the same request with the same answers, checks that the same error comes back and reduces the code.
 
 You don't write a failing test or a script first. The error itself is the recipe.
 
@@ -54,6 +60,21 @@ npx @mantitup/repro crash . <id> --out ../../../delivery-repro
 
 Repro reduced it from **86 lines to 37** in about a minute. The line that fails, `customer.email.trim()`, is still there.
 
+## Python apps
+
+`repro crash` starts the app with the command it was running with, such as `python -m uvicorn main:app`, in the project's own virtual environment. It works with Flask, Django, FastAPI, aiohttp, Tornado and other servers.
+
+| Saved and given again | Packages |
+| --- | --- |
+| APIs | `requests`, `urllib`, `httpx` and `aiohttp` |
+| PostgreSQL | `psycopg2`, `psycopg`, `asyncpg` and `pg8000` |
+| MySQL and MariaDB | `mysqlclient`, `PyMySQL`, `aiomysql` and `mysql-connector-python` |
+| SQLite | `sqlite3` and `aiosqlite` |
+
+Packages built on these work too, such as SQLAlchemy and the models of Django. The values in a query are saved as short fingerprints. Rows are saved as they are, except for columns with names such as `password` or `token`.
+
+The reproduction starts with `python repro_api.py`. It needs no database and no network.
+
 ## Errors the app handles
 
 `repro/catch` notices errors that a request handler lets through and errors printed with `console.error`. For an error your code handles silently, report it yourself:
@@ -67,6 +88,8 @@ try {
   report(error);
 }
 ```
+
+In Python, `repro_catch` notices errors that a request handler lets through and errors that are logged with their traceback. Report others with `repro_catch.report(error)`.
 
 ## What is saved
 
@@ -82,11 +105,12 @@ Nothing leaves your computer unless you set `REPRO_KEY`, which connects the app 
 
 ## Limits
 
-- Only Node.js apps, version 18 or later. Cloudflare Workers are not supported. For errors on your web pages, see [browser errors](/docs/browser-errors).
-- Only HTTP and PostgreSQL are replayed. An error that depends on another database, a WebSocket or HTTP/2 may not come back, and Repro says so.
+- Only apps with Node.js 18 or later, or Python 3.8 or later. Cloudflare Workers are not supported. For errors on your web pages, see [browser errors](/docs/browser-errors).
+- Only HTTP and PostgreSQL are replayed, and for Python also MySQL and SQLite. An error that depends on another database, such as MongoDB or Redis, a WebSocket or HTTP/2 may not come back, and Repro says so.
+- `COPY`, prepared statements of MySQL and cursors that stay on the server are not saved. Neither are answers with more than 1,000 rows.
 - If the app runs from a build folder such as `dist`, name the source: `--run "node src/server.js"`.
 - Bodies over 256 KB are not saved, so those errors cannot be replayed.
 
 <Callout type="warning" title="This runs your code">
-  `repro crash` starts your app many times with your permissions. PostgreSQL is replaced by the saved answers. If the app uses another database, point it at a test one, not the real one.
+  `repro crash` starts your app many times with your permissions. The databases above are replaced by the saved answers. If the app uses another one, point it at a test one, not the real one.
 </Callout>

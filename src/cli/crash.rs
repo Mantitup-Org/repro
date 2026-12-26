@@ -343,8 +343,8 @@ fn hints(saved: &Value, crash: &Crash, options: &CrashOptions) -> String {
     }
     if let Some(database) = saved.get("database").and_then(Value::as_str) {
         hints += &format!(
-            "\n  The app uses a database ({}). Its answers are not saved for Python, so give the \
-             app a test database, such as with --env DATABASE_URL.",
+            "\n  The app uses a database ({}) whose answers are not saved, so give the app a test \
+             database, such as with --env DATABASE_URL.",
             clean(database)
         );
     }

@@ -199,7 +199,7 @@ Passwords, tokens and cookies are replaced before anything is saved. Other data 
 
 ### Errors in a running app
 
-A server has no command that ends with the bug. Start it with Repro's catcher, and each error is saved with its request and the answers of APIs and PostgreSQL behind it:
+A server has no command that ends with the bug. Start it with Repro's catcher, and each error is saved with its request and the answers of APIs and the database behind it:
 
 ```sh
 npm install @mantitup/repro
@@ -281,7 +281,7 @@ repro reduce examples/bookings --test "a_week_is_cheaper" --out ../bookings-test
 
 Repro uses the project's own virtual environment, reads the code with that Python's parser, and keeps the same exception from the same function, or the same failing pytest or unittest test. [The bookings example](examples/bookings) crashes when it looks up a voucher. Repro reduced it from **11 files to 1** and from **172 lines to 54** in about 75 seconds. The failing test needs pytest and went to **37 lines** in about 45 seconds.
 
-Unused packages are removed from requirements files and `pyproject.toml`. When Repro moves your code into a test, the README of the reproduction also has the smallest test that works in the project itself. `repro crash` reduces [errors in a running app](#errors-in-a-running-app); the answers of a Python app's database are not saved. `--record`, `--request` and `repro dependencies` still need Node.js code. [More about Python](https://repro.mantitup.tech/docs/python).
+Unused packages are removed from requirements files and `pyproject.toml`. When Repro moves your code into a test, the README of the reproduction also has the smallest test that works in the project itself. `repro crash` reduces [errors in a running app](#errors-in-a-running-app), and gives a Python app the saved answers of PostgreSQL, MySQL and SQLite. `--record`, `--request` and `repro dependencies` still need Node.js code. [More about Python](https://repro.mantitup.tech/docs/python).
 
 ## Free investigation tools
 
@@ -387,7 +387,7 @@ Most of the time goes into checks, so Repro saves them in three ways.
 <br>
 
 - Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions, so a call and its declaration lose a parameter only if one step removes both.
-- API answers are recorded from HTTP requests in Node.js that are the same on every run. Answers of a PostgreSQL database are recorded too. Other databases, WebSockets and HTTP/2 are not supported.
+- `--record` saves API answers from HTTP requests in Node.js that are the same on every run, and those of a PostgreSQL database. For a Python app, `repro crash` replays APIs, PostgreSQL, MySQL and SQLite. Other databases, WebSockets and HTTP/2 are not supported.
 - Uncaught errors are read from the output of Node.js and Python. Errors in a browser can be [reported](https://repro.mantitup.tech/docs/browser-errors), but not reproduced yet.
 - Turbopack, which `next build` uses by default since Next.js 16, refuses packages that are linked from outside the project, so it fails in Repro's copies with `Could not find the Next.js package`. Use `npx next build --webpack` instead.
 - Jest starts again for every check, so failing Jest tests take longer to reduce than Vitest tests.

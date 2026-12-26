@@ -12,13 +12,13 @@ Repro is young. These are the limits we know about.
 - Jest starts again for every check, so failing Jest tests take longer to reduce than Vitest tests.
 - Turbopack refuses packages linked from outside the project, so `next build` fails in Repro's copies. Use `npx next build --webpack`.
 - `scan` only finds bugs that make something fail. For wrong output, name the text with [`--wrong`](/docs/wrong-output). A broken layout needs a failing test first.
-- [API answers](/docs/api-errors) are recorded from HTTP requests in Node.js that are the same on every run. The same goes for the answers of a PostgreSQL database. Other databases, WebSockets and HTTP/2 are not supported. For a server that keeps running, use [`repro crash`](/docs/crash).
+- [API answers](/docs/api-errors) are recorded from HTTP requests in Node.js that are the same on every run. The same goes for the answers of a PostgreSQL database. For a server that keeps running, use [`repro crash`](/docs/crash), which for Python also replays MySQL and SQLite. Other databases, WebSockets and HTTP/2 are not supported.
 
 ## Projects
 
 - Dependencies are only removed for projects with an npm lockfile or none. pnpm, Yarn and Bun projects keep theirs, and so do Python projects with a `uv.lock`, `poetry.lock`, `pdm.lock` or `Pipfile.lock`.
 - `--install` needs an npm lockfile, or for Python a requirements file or `pyproject.toml`.
-- For [Python](/docs/python), recorded API answers, running servers and `repro dependencies` are not supported yet.
+- For [Python](/docs/python), `--record`, `--request` and `repro dependencies` are not supported yet. Errors of a running app are.
 
 ## Platforms
 
