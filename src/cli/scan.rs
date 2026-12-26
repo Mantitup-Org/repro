@@ -3,11 +3,13 @@
 use std::fs;
 use std::io::{self, BufRead, IsTerminal};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use repro::export;
 use repro::json::Value;
 use repro::oracle::{Check, Failure, Kind, Oracle, Plan, detect};
 use repro::project::{Project, Workspace, canonical};
+use repro::python::{self, Python};
 use repro::runner::Limits;
 use repro::typescript::Compiler;
 
@@ -26,11 +28,25 @@ pub fn run(options: &ScanOptions, ui: &Ui) -> io::Result<()> {
     let root = canonical(&options.project).map_err(|err| {
         io::Error::other(format!("Cannot open {}: {err}", options.project.display()))
     })?;
-    let plans = detect(&root, options.config.as_deref(), &options.run);
+    let project = Project::scan(&root)?;
+    let runs = options
+        .run
+        .iter()
+        .map(|line| match python::runs_python(&root, line) {
+            true => python::command_line(&root, line),
+            false => Ok(line.clone()),
+        })
+        .collect::<io::Result<Vec<String>>>()?;
+    let python = find_python(&root, &runs, ui)?;
+    let mut files = project.fixed.clone();
+    files.extend(project.sources.clone());
+    let config = options.config.as_deref();
+    let plans = detect(&root, &files, python.as_deref(), config, &runs);
     if plans.is_empty() {
         return Err(io::Error::other(
-            "Found nothing to run: no TypeScript, Vitest or Jest in node_modules and no build \
-             script. Install the project's dependencies, or name a command with --run.",
+            "Found nothing to run: no TypeScript, Vitest or Jest in node_modules, no build \
+             script and no Python tests. Install the project's dependencies, or name a command \
+             with --run.",
         ));
     }
     // The embedded adapter keeps identities private to this MCP session. Check
@@ -40,7 +56,7 @@ pub fn run(options: &ScanOptions, ui: &Ui) -> io::Result<()> {
     if mcp && matches!(options.choice, Choice::Numbers(_)) {
         io::stdin().read_line(&mut expected)?;
     }
-    let (found, incomplete) = run_checks(&root, &plans, options, ui)?;
+    let (found, incomplete) = run_checks(&root, &project, &plans, python, options, ui)?;
     ui.blank();
     if incomplete && (found.is_empty() || mcp) {
         return Err(io::Error::other(
@@ -110,15 +126,33 @@ pub fn run(options: &ScanOptions, ui: &Ui) -> io::Result<()> {
     report(ui, &results)
 }
 
+/// The project's Python, if a check could need it. A JavaScript project with
+/// a few scripts can do without.
+fn find_python(root: &Path, runs: &[String], ui: &Ui) -> io::Result<Option<Arc<Python>>> {
+    let asked = runs.iter().any(|line| python::runs_python(root, line));
+    if !asked && !python::is_project(root) {
+        return Ok(None);
+    }
+    match Python::find(root) {
+        Ok(python) => Ok(Some(Arc::new(python))),
+        Err(err) if !asked && root.join("package.json").is_file() => {
+            ui.warn(format!("Skipped the Python checks. {err}"));
+            Ok(None)
+        }
+        Err(err) => Err(err),
+    }
+}
+
 /// Run each check once in a copy of the project, so build output never
 /// reaches the project.
 fn run_checks(
     root: &Path,
+    project: &Project,
     plans: &[Plan],
+    python: Option<Arc<Python>>,
     options: &ScanOptions,
     ui: &Ui,
 ) -> io::Result<(Vec<Found>, bool)> {
-    let project = Project::scan(root)?;
     for (name, reason) in &project.left_out {
         ui.warn(format!("Left out {name} because {reason}."));
     }
@@ -133,7 +167,14 @@ fn run_checks(
         // the last one wrote.
         workspace.set_sources(&project.sources)?;
         let compiler = Compiler::new(root.to_owned(), &plan.config, "", limits);
-        let oracle = Oracle::new(compiler, plan.kind.clone(), options.settings.env.clone());
+        let runs_python = match &plan.kind {
+            Kind::Test { runner, .. } => runner.runner.is_python(),
+            Kind::Run(line) | Kind::Build(line) => python::runs_python(root, line),
+            _ => false,
+        };
+        let python = python.clone().filter(|_| runs_python);
+        let env = options.settings.env.clone();
+        let oracle = Oracle::new(compiler, plan.kind.clone(), python, env);
         ui.info(format!("Running {}…", plan.name));
         match oracle.check(workspace.path())? {
             Check::Report(failures) => {
@@ -241,7 +282,13 @@ fn reduce_options(
     let (target, folder) = match &item.plan.kind {
         Kind::TypeScript => (Target::Diagnostic(label.clone()), label.to_lowercase()),
         Kind::Test { .. } => (Target::Test(label.clone()), "test".to_owned()),
-        Kind::Build(line) => (Target::Build(line.clone()), "build".to_owned()),
+        Kind::Build(line) => {
+            let folder = match item.plan.name.as_str() {
+                "mypy" => "mypy",
+                _ => "build",
+            };
+            (Target::Build(line.clone()), folder.to_owned())
+        }
         // A scan never looks for the kinds that need more than a command.
         Kind::Run(line) | Kind::Output { line, .. } | Kind::Request { line, .. } => {
             (Target::Run(line.clone()), "error".to_owned())
@@ -257,6 +304,10 @@ fn reduce_options(
             false => item.plan.config.clone(),
         },
         exact: Some(item.failure.key.clone()),
+        runner: match &item.plan.kind {
+            Kind::Test { runner, .. } => Some(runner.runner),
+            _ => None,
+        },
         record: false,
         crash: None,
         settings: options.settings.clone(),

@@ -14,10 +14,11 @@ Repro still uses the first candidate that works, in the order it would have trie
 
 ## Tools that stay loaded
 
-Starting `tsc` with TypeScript 5, or Vitest, takes about a second. Repro keeps one per copy in memory instead.
+Starting `tsc` with TypeScript 5, Vitest or pytest takes about a second. Repro keeps one per copy in memory instead.
 
 - A loaded TypeScript compiler checks an unchanged library in milliseconds.
 - A loaded Vitest runs one test again in about a quarter of a second.
+- A loaded pytest runs one test again in about a tenth of a second.
 
 On the pricing example this cut the time from 3 minutes 11 seconds to 1 minute 13 seconds.
 
@@ -32,6 +33,7 @@ A loaded tool is used only if its report on the original project matches a fresh
 | TypeScript error | milliseconds, once loaded | seconds |
 | Uncaught error | how long the command takes | seconds |
 | Vitest test | about a quarter of a second | about a minute |
+| pytest test | about a tenth of a second | under a minute |
 | Jest test | Jest's start-up time | a few minutes |
 | Build | one full build | minutes |
 

@@ -72,7 +72,10 @@ fn is_error(line: &str) -> bool {
             .split_whitespace()
             .rfind(|word| !word.starts_with('['));
         name.is_some_and(|name| {
-            name.ends_with("Error") && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+            name.ends_with("Error")
+                && name
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '_' | '.'))
         })
     })
 }

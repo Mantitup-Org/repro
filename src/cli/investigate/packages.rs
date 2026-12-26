@@ -127,9 +127,9 @@ pub(super) fn search(
             "Use package-lock.json without npm-shrinkwrap.json.",
         ));
     }
-    let manifest = files
-        .get("package.json")
-        .ok_or_else(|| io::Error::other("Missing package.json"))?;
+    let manifest = files.get("package.json").ok_or_else(|| {
+        io::Error::other("Missing package.json. This command works with npm projects.")
+    })?;
     let current = packages(
         files
             .get("package-lock.json")
@@ -165,7 +165,7 @@ pub(super) fn search(
     );
     let baseline = Workspace::new(&files)?;
     npm(&baseline, "ci", check)?;
-    let report = observe(&baseline, check, None)?;
+    let report = observe((&baseline, root), check, None)?;
     let target = reduce::choose(&report, check)?;
     ui.info(format!("Tracking {target}"));
     let mut incomplete = 0;
@@ -173,7 +173,7 @@ pub(super) fn search(
     for (name, entry, old, new) in changes {
         let label = format!("{name} {new} -> {old}");
         let result = rollback(&files, &name, entry, old, check)
-            .and_then(|work| observe(&work, check, Some(target)))
+            .and_then(|work| observe((&work, root), check, Some(target)))
             .and_then(|report| fails(&report, target));
         match result {
             Ok(false) => {

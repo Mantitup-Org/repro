@@ -101,13 +101,15 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-`cargo test` needs no npm packages. To also run the real TypeScript compiler, Vitest and Vite, install the example projects once and include the ignored tests:
+`cargo test` needs Node.js and Python 3.8 or later, but no packages. To also run the real TypeScript compiler, Vitest, Vite, pytest and mypy, install the example projects and a virtual environment once and include the ignored tests:
 
 ```sh
 npm ci --ignore-scripts --prefix examples/shop
 npm ci --ignore-scripts --prefix examples/storefront
 npm ci --ignore-scripts --prefix examples/pricing
 npm ci --ignore-scripts --prefix examples/gallery
+python -m venv .venv
+.venv/bin/python -m pip install pytest mypy   # on Windows: .venv\Scripts\python
 cargo test -- --include-ignored
 ```
 

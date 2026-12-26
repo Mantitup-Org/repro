@@ -4,7 +4,9 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io;
 use std::path::Path;
 
+use super::Files;
 use crate::json::Value;
+use crate::python::{INSTALLERS, Python, manifest};
 use crate::typescript::Compiler;
 
 /// The parts of `package.json` that name dependencies.
@@ -15,9 +17,10 @@ pub const SECTIONS: &[&str] = &[
     "peerDependencies",
 ];
 
-/// A dependency named in `package.json`.
+/// A dependency named in `package.json` or a Python manifest.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Dependency {
+    pub file: String,
     pub section: String,
     pub name: String,
 }
@@ -30,6 +33,7 @@ pub fn declared(manifest: &[u8]) -> Result<Vec<Dependency>, String> {
         .flat_map(|section| {
             let members = value.get(section).map(Value::members).unwrap_or_default();
             members.iter().map(|(name, _)| Dependency {
+                file: "package.json".to_owned(),
                 section: (*section).to_owned(),
                 name: name.clone(),
             })
@@ -52,16 +56,100 @@ pub fn without(manifest: &[u8], removed: &[Dependency]) -> Result<Vec<u8>, Strin
     Ok(write_like(&value, manifest))
 }
 
+/// The files that name a project's dependencies, and how to edit them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Manifests {
+    /// `package.json`
+    #[default]
+    Npm,
+    /// These requirements files and `pyproject.toml`.
+    Python(Vec<String>),
+}
+
+impl Manifests {
+    /// The names of the files.
+    pub fn names(&self) -> Vec<&str> {
+        match self {
+            Self::Npm => vec!["package.json"],
+            Self::Python(names) => names.iter().map(String::as_str).collect(),
+        }
+    }
+
+    /// Every dependency the manifests among `files` declare.
+    pub fn declared(&self, files: &Files) -> Result<Vec<Dependency>, String> {
+        let mut found = Vec::new();
+        for name in self.names() {
+            let Some(text) = files.get(name) else {
+                continue;
+            };
+            match self {
+                Self::Npm => found.extend(declared(text)?),
+                Self::Python(_) => {
+                    let entries = manifest::entries(name, &String::from_utf8_lossy(text));
+                    found.extend(entries.into_iter().map(|entry| Dependency {
+                        file: name.to_owned(),
+                        section: entry.section,
+                        name: entry.name,
+                    }));
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// The manifests among `files` without `removed`.
+    pub fn without(&self, files: &Files, removed: &[Dependency]) -> Result<Files, String> {
+        let mut smaller = Files::new();
+        for name in self.names() {
+            let Some(text) = files.get(name) else {
+                continue;
+            };
+            let text = match self {
+                Self::Npm => without(text, removed)?,
+                Self::Python(_) => {
+                    manifest::without(name, &String::from_utf8_lossy(text), |entry| {
+                        removed.iter().any(|d| {
+                            d.file == name && d.section == entry.section && d.name == entry.name
+                        })
+                    })
+                    .into_bytes()
+                }
+            };
+            smaller.insert(name.to_owned(), text.into());
+        }
+        Ok(smaller)
+    }
+}
+
 /// Installed packages, each with the installed packages it uses.
 #[derive(Debug, Default)]
 pub struct PackageGraph {
     uses: BTreeMap<String, Vec<String>>,
+    pub manifests: Manifests,
+    /// Packages that are needed even if no manifest names them.
+    always: Vec<String>,
 }
 
 impl PackageGraph {
     /// Read the packages in a `node_modules` folder.
     pub fn read(compiler: &Compiler, modules: &Path) -> io::Result<Self> {
         Ok(Self::from_listing(&compiler.list_packages(modules)?))
+    }
+
+    /// The packages `python` has installed. `tools` run the check.
+    pub fn python(python: &Python, manifests: Vec<String>, tools: &[&str]) -> Self {
+        let packages = python.packages.iter();
+        Self {
+            uses: packages
+                .map(|(name, package)| (name.clone(), package.uses.clone()))
+                .collect(),
+            manifests: Manifests::Python(manifests),
+            always: INSTALLERS
+                .iter()
+                .chain(tools)
+                .map(|name| (*name).to_owned())
+                .collect(),
+        }
     }
 
     /// Lines of tab-separated names: a package, then the packages it uses.
@@ -75,21 +163,25 @@ impl PackageGraph {
                 (name, names.collect())
             })
             .collect();
-        Self { uses }
+        Self {
+            uses,
+            ..Self::default()
+        }
     }
 
     pub fn names(&self) -> impl Iterator<Item = &String> {
         self.uses.keys()
     }
 
-    /// The installed packages a manifest's dependencies need, all the way
-    /// down. `None` if the manifest cannot be read.
-    pub fn needed(&self, manifest: &[u8]) -> Option<BTreeSet<String>> {
+    /// The installed packages that the dependencies in `manifests` need, all
+    /// the way down. `None` if a manifest cannot be read.
+    pub fn needed(&self, manifests: &Files) -> Option<BTreeSet<String>> {
         let mut needed = BTreeSet::new();
-        let mut queue: VecDeque<String> = declared(manifest)
-            .ok()?
+        let declared = self.manifests.declared(manifests).ok()?;
+        let mut queue: VecDeque<String> = declared
             .into_iter()
             .map(|d| d.name)
+            .chain(self.always.iter().cloned())
             .collect();
         while let Some(name) = queue.pop_front() {
             if let Some(uses) = self.uses.get(&name)
@@ -245,6 +337,7 @@ mod tests {
 
     fn dependency(section: &str, name: &str) -> Dependency {
         Dependency {
+            file: "package.json".into(),
             section: section.into(),
             name: name.into(),
         }
@@ -277,10 +370,12 @@ mod tests {
                 )
             })
             .collect(),
+            ..PackageGraph::default()
         };
-        let manifest =
-            without(MANIFEST.as_bytes(), &[dependency("dependencies", "right")]).unwrap();
-        let needed = packages.needed(&manifest).unwrap();
+        let files = Files::from([("package.json".to_owned(), MANIFEST.as_bytes().into())]);
+        let removed = [dependency("dependencies", "right")];
+        let manifests = packages.manifests.without(&files, &removed).unwrap();
+        let needed = packages.needed(&manifests).unwrap();
         assert_eq!(
             needed.into_iter().collect::<Vec<_>>(),
             ["left", "shared", "typescript"]

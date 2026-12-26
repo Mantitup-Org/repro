@@ -22,6 +22,8 @@ pub enum Packages<'a> {
     Linked(&'a [String], Option<&'a Arc<PackageGraph>>),
     /// Run `npm ci` using only the exported manifest and lockfile.
     Installed,
+    /// Make a new virtual environment and give these words to `pip install`.
+    Environment(&'a [String]),
 }
 
 pub enum Replay {
@@ -43,6 +45,7 @@ pub fn replay<'a>(
         .map(|name| Ok((name.clone(), fs::read(out.join(name))?.into())))
         .collect::<io::Result<Files>>()?;
     let mut clean = Workspace::new(&files)?;
+    let mut python = oracle.python.clone();
     match packages {
         Packages::Linked(dirs, graph) => {
             clean.link_packages(&oracle.compiler, dirs)?;
@@ -55,10 +58,20 @@ pub fn replay<'a>(
                 return Ok(Replay::Unverified(format!("npm ci failed: {reason}")));
             }
         }
+        Packages::Environment(installs) => {
+            if let Some(original) = &oracle.python {
+                let root = &oracle.compiler.root;
+                let limits = Limits::seconds(INSTALL_SECONDS);
+                match original.install(clean.path(), root, installs, limits)? {
+                    Ok(new) => python = Some(Arc::new(new)),
+                    Err(reason) => return Ok(Replay::Unverified(reason)),
+                }
+            }
+        }
     }
     let mut found = Vec::new();
     for _ in 0..2 {
-        let check = oracle.check(clean.path())?;
+        let check = oracle.check_with(clean.path(), python.as_deref())?;
         match (oracle.judge(&check, target, known), check) {
             (Verdict::Match, Check::Report(report)) => found = report,
             (Verdict::Inconclusive(reason), _) => return Ok(Replay::Unverified(reason)),

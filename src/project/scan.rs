@@ -7,6 +7,7 @@ use std::path::Path;
 use super::files::{Files, read_into, relative};
 use super::package_manager::PackageManager;
 use super::{Project, looks_like_credentials, package_dirs};
+use crate::python;
 
 /// Folders of installed packages, version control and build output.
 const SKIPPED: &[&str] = &[
@@ -29,6 +30,15 @@ const SKIPPED: &[&str] = &[
     ".vite",
     ".parcel-cache",
     "coverage",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".hypothesis",
+    ".ipynb_checkpoints",
+    ".tox",
+    ".nox",
+    ".eggs",
 ];
 
 /// Files larger than this are left out.
@@ -64,7 +74,10 @@ fn visit(root: &Path, dir: &Path, project: &mut Project) -> io::Result<()> {
             continue;
         }
         if kind.is_dir() {
-            if !SKIPPED.contains(&name.as_str()) {
+            let skipped = SKIPPED.contains(&name.as_str())
+                || name.ends_with(".egg-info")
+                || python::is_environment(&path);
+            if !skipped {
                 visit(root, &path, project)?;
             }
             continue;
@@ -91,6 +104,7 @@ fn is_fixed(file: &str) -> bool {
         || (name.starts_with("tsconfig") || name.starts_with("jsconfig")) && name.ends_with(".json")
         || name.contains(".config.")
         || name.starts_with('.')
+        || python::manifest::is_configuration(name)
 }
 
 #[cfg(test)]
@@ -106,6 +120,8 @@ mod tests {
             "vite.config.ts",
             "web/next.config.mjs",
             ".babelrc",
+            "pyproject.toml",
+            "requirements-dev.txt",
         ] {
             assert!(is_fixed(name), "{name}");
         }
@@ -114,6 +130,8 @@ mod tests {
             "index.html",
             "src/config.ts",
             "public/logo.svg",
+            "shop/config.py",
+            "notes.txt",
         ] {
             assert!(!is_fixed(name), "{name}");
         }

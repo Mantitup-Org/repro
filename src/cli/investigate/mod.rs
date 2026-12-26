@@ -3,6 +3,7 @@ mod history;
 mod packages;
 
 use std::io;
+use std::path::Path;
 
 use repro::oracle::{Check, Failure, Kind, LOGGED};
 use repro::project::{Workspace, canonical};
@@ -21,15 +22,16 @@ pub fn run(options: &Investigation, ui: &Ui) -> io::Result<()> {
     }
 }
 
-// Each candidate must produce a stable report, including passing controls.
+// Each candidate must produce a stable report, including passing controls. The
+// original in `root` says which Python runs it.
 fn observe(
-    work: &Workspace,
+    (work, root): (&Workspace, &Path),
     check: &ReduceOptions,
     target: Option<&Failure>,
 ) -> io::Result<Vec<Failure>> {
     let mut local = check.clone();
     local.project = work.path().to_owned();
-    let oracle = reduce::open_project(&local)?;
+    let oracle = reduce::open_project(&local, root)?;
     let once = || match oracle.check(work.path())? {
         Check::Report(mut found) => {
             // Without the wrong output, an error the command also prints

@@ -1,12 +1,13 @@
-//! Find the checks a project already has: the TypeScript compiler, a test
-//! runner and a build script.
+//! Find the checks a project already has: the TypeScript compiler, mypy, test
+//! runners and a build script.
 
 use std::fs;
 use std::path::Path;
 
 use super::{Kind, TestRunner};
 use crate::json::Value;
-use crate::project::PackageManager;
+use crate::project::{Files, PackageManager};
+use crate::python::Python;
 
 /// One check to run on a project.
 #[derive(Clone)]
@@ -19,8 +20,15 @@ pub struct Plan {
 }
 
 /// Every check found in `root`, plus the commands in `runs`. `config`
-/// replaces the TypeScript configurations Repro would find itself.
-pub fn detect(root: &Path, config: Option<&str>, runs: &[String]) -> Vec<Plan> {
+/// replaces the TypeScript configurations Repro would find itself. `python`
+/// is set for Python projects.
+pub fn detect(
+    root: &Path,
+    files: &Files,
+    python: Option<&Python>,
+    config: Option<&str>,
+    runs: &[String],
+) -> Vec<Plan> {
     let mut plans = Vec::new();
     if root.join("node_modules/typescript/bin/tsc").is_file() {
         let configs = match config {
@@ -40,6 +48,9 @@ pub fn detect(root: &Path, config: Option<&str>, runs: &[String]) -> Vec<Plan> {
             config: String::new(),
         });
     }
+    if let Some(python) = python {
+        plans.extend(python_plans(files, python));
+    }
     if has_script(root, "build") {
         let manager = PackageManager::find(root).unwrap_or(PackageManager::Npm);
         let line = manager.run_script("build");
@@ -54,6 +65,57 @@ pub fn detect(root: &Path, config: Option<&str>, runs: &[String]) -> Vec<Plan> {
         kind: Kind::Run(line.clone()),
         config: String::new(),
     }));
+    plans
+}
+
+/// mypy, if the project configures it, and pytest or unittest.
+fn python_plans(files: &Files, python: &Python) -> Vec<Plan> {
+    let mut plans = Vec::new();
+    let text = |name: &str| {
+        let text = files.get(name).map(|text| String::from_utf8_lossy(text));
+        text.unwrap_or_default().into_owned()
+    };
+    let settings = [
+        ("mypy.ini", "[mypy]"),
+        (".mypy.ini", "[mypy]"),
+        ("setup.cfg", "[mypy]"),
+        ("pyproject.toml", "[tool.mypy]"),
+    ]
+    .into_iter()
+    .find_map(|(name, table)| {
+        text(name)
+            .split_once(table)
+            .map(|(_, rest)| rest.to_owned())
+    });
+    if let Some(settings) = settings
+        && python.packages.contains_key("mypy")
+    {
+        // The settings can name what to check. Otherwise it is everything.
+        let table = settings.split("\n[").next().unwrap_or_default();
+        let named = table.lines().any(|line| {
+            let key = line.split('=').next().unwrap_or_default().trim();
+            line.contains('=') && ["files", "packages", "modules"].contains(&key)
+        });
+        let line = match named {
+            true => "python -m mypy",
+            false => "python -m mypy .",
+        };
+        plans.push(Plan {
+            name: "mypy".to_owned(),
+            kind: Kind::Build(line.to_owned()),
+            config: String::new(),
+        });
+    }
+    if let Some(runner) = TestRunner::find_python(python, files) {
+        plans.push(Plan {
+            name: match runner.runner {
+                super::Runner::Pytest => format!("pytest {}", runner.version),
+                _ => "unittest".to_owned(),
+            },
+            kind: Kind::Test { runner, only: None },
+            config: String::new(),
+        });
+    }
     plans
 }
 

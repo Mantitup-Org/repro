@@ -261,7 +261,7 @@ const example = (name: string) => {
 export const systemsSection = {
   title: "Where Repro helps",
   intro:
-    "Repro works with JavaScript and TypeScript projects that have something failing: a type error, a crash, a test or a build.",
+    "Repro works with JavaScript, TypeScript and Python projects that have something failing: a type error, a crash, a test or a build.",
   columns: { problem: "What goes wrong", help: "What Repro gives you" },
 };
 
@@ -339,7 +339,7 @@ export const largeSection = {
       items: [
         "Bugs that don’t make anything fail. Write a failing test first.",
         "Errors that only happen in a browser.",
-        "Languages other than JavaScript and TypeScript.",
+        "Languages other than JavaScript, TypeScript and Python.",
       ],
     },
   ],

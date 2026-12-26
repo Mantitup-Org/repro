@@ -1,4 +1,9 @@
 //! The pieces of one file that a search may remove or replace.
+//!
+//! The parser that finds them depends on the language: the project's own
+//! TypeScript for TypeScript and JavaScript, and its own Python for Python.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Kinds of simplification, tried in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -17,16 +22,7 @@ pub enum Pass {
 impl Pass {
     pub const ALL: [Pass; 4] = [Pass::Body, Pass::Statement, Pass::Jsx, Pass::List];
 
-    /// What a piece is replaced with.
-    pub fn replacement(self) -> &'static [u8] {
-        match self {
-            // `never` fits every return type, and the parameters stay.
-            Pass::Body => b" { throw 0; }",
-            _ => b"",
-        }
-    }
-
-    fn parse(name: &str) -> Option<Self> {
+    pub fn parse(name: &str) -> Option<Self> {
         match name {
             "body" => Some(Pass::Body),
             "statement" => Some(Pass::Statement),
@@ -55,17 +51,91 @@ pub struct Import {
     pub specifier: String,
 }
 
+/// What code sets, reads, returns and passes. `shrink::hollow` compares it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Facts {
+    /// The names of blocks that return a value.
+    pub returning: BTreeSet<String>,
+    /// Blocks that neither return a value nor throw.
+    pub silent: BTreeSet<String>,
+    pub fields: BTreeSet<String>,
+    pub read: BTreeSet<String>,
+    /// Declared without a value, as in `let total;`.
+    pub declared: BTreeSet<String>,
+    pub assigned: BTreeSet<String>,
+    /// The fewest arguments any call of this name passes.
+    pub calls: BTreeMap<String, usize>,
+    /// How many a function of this name takes.
+    pub parameters: BTreeMap<String, usize>,
+}
+
+impl Facts {
+    /// Add what another file does.
+    pub fn add(&mut self, other: Facts) {
+        self.returning.extend(other.returning);
+        self.silent.extend(other.silent);
+        self.fields.extend(other.fields);
+        self.read.extend(other.read);
+        self.declared.extend(other.declared);
+        self.assigned.extend(other.assigned);
+        self.parameters.extend(other.parameters);
+        for (name, count) in other.calls {
+            self.call(&name, count);
+        }
+    }
+
+    /// Count a call of `name` with `count` arguments.
+    pub fn call(&mut self, name: &str, count: usize) {
+        let fewest = self.calls.entry(name.to_owned()).or_insert(count);
+        *fewest = count.min(*fewest);
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Language {
+    /// TypeScript, JavaScript, and text such as pages and styles.
+    #[default]
+    Script,
+    Python,
+}
+
+impl Language {
+    /// The language of a code file, by its name.
+    pub fn of(name: &str) -> Option<Self> {
+        match name.rsplit('.').next().unwrap_or_default() {
+            "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs" => Some(Self::Script),
+            "py" => Some(Self::Python),
+            _ => None,
+        }
+    }
+
+    /// What a function body is replaced with.
+    pub fn stub(self) -> &'static [u8] {
+        match self {
+            // `never` fits every return type, and the parameters stay.
+            Self::Script => b" { throw 0; }",
+            Self::Python => b" raise NotImplementedError",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outline {
+    pub language: Language,
     pub edits: Vec<Edit>,
     pub imports: Vec<Import>,
+    /// The start and end of the statements in each block that needs at least
+    /// one. Python has no empty blocks.
+    pub blocks: Vec<Vec<(usize, usize)>>,
+    /// Found only by the Python parser.
+    pub facts: Facts,
 }
 
 impl Outline {
     /// Without a parser: lines, and blocks of lines between brackets.
     /// Relative imports are found by their usual spelling.
     pub fn lines(text: &[u8]) -> Self {
-        super::lines::outline(text)
+        crate::typescript::outline_lines(text)
     }
 
     /// Read the helper's lines: `pass depth start end` or
@@ -110,7 +180,7 @@ impl Outline {
 
 /// `./cart` from `import { x } from "./cart"`, `export * from './cart'`,
 /// `import "./cart"` or `require("./cart")`.
-pub(super) fn relative_import(line: &str) -> Option<String> {
+pub fn relative_import(line: &str) -> Option<String> {
     let trimmed = line.trim_start();
     let after = if trimmed.starts_with("import ") || trimmed.starts_with("export ") {
         match trimmed.rfind(" from ") {

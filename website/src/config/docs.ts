@@ -96,7 +96,7 @@ export const docs: ContentGroup[] = [
       {
         slug: "runtime-errors",
         title: "Runtime errors",
-        description: "Keep an uncaught error from a Node.js command.",
+        description: "Keep an uncaught error from a Node.js or Python command.",
       },
       {
         slug: "wrong-output",
@@ -111,12 +111,22 @@ export const docs: ContentGroup[] = [
       {
         slug: "failing-tests",
         title: "Failing tests",
-        description: "Keep one failing Vitest or Jest test.",
+        description: "Keep one failing Vitest, Jest, pytest or unittest test.",
       },
       {
         slug: "build-failures",
         title: "Build failures",
         description: "Keep an error from Vite, Next.js or any build command.",
+      },
+    ],
+  },
+  {
+    title: "Languages",
+    items: [
+      {
+        slug: "python",
+        title: "Python",
+        description: "Reduce Python crashes, pytest and unittest tests, and mypy errors.",
       },
     ],
   },
@@ -131,7 +141,7 @@ export const docs: ContentGroup[] = [
       {
         slug: "dependencies",
         title: "Dependency reduction",
-        description: "How unused packages leave package.json and the lockfile.",
+        description: "How unused packages leave package.json, the lockfile and Python manifests.",
       },
       {
         slug: "speed",

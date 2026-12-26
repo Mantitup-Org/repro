@@ -11,11 +11,13 @@
 //! - a variable is still there, but nothing is assigned to it any more.
 //!
 //! This reads words and brackets, not syntax. Where it is wrong, the result
-//! is only larger than it could be.
+//! is only larger than it could be. For Python, where a lost `return` gives
+//! `None`, the parser finds the same facts. It also notices a function that
+//! returned a value only sometimes, such as a lookup, and now never does.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::code;
+use crate::outline::{Facts, Language};
 use crate::project::Files;
 
 /// What the original code sets and returns.
@@ -27,35 +29,19 @@ pub struct Values {
     calls: BTreeMap<String, usize>,
 }
 
-#[derive(Default)]
-struct Facts {
-    returning: BTreeSet<String>,
-    /// Blocks that neither return a value nor throw.
-    silent: BTreeSet<String>,
-    fields: BTreeSet<String>,
-    read: BTreeSet<String>,
-    /// Declared without a value, as in `let total;`.
-    declared: BTreeSet<String>,
-    assigned: BTreeSet<String>,
-    /// The fewest arguments any call of this name passes.
-    calls: BTreeMap<String, usize>,
-    /// How many a function of this name takes.
-    parameters: BTreeMap<String, usize>,
-}
-
 impl Values {
-    pub fn of(original: &Files) -> Self {
-        let facts = Facts::of(original);
+    pub fn of(facts: Facts) -> Self {
         Self {
-            returning: facts.returning,
+            // Two functions can share a name. If only one returns a value,
+            // the name says nothing.
+            returning: &facts.returning - &facts.silent,
             fields: facts.fields,
             assigned: facts.assigned,
             calls: facts.calls,
         }
     }
 
-    pub fn missing_in(&self, candidate: &Files) -> bool {
-        let facts = Facts::of(candidate);
+    pub fn missing_in(&self, facts: &Facts) -> bool {
         let lost = |name: &&String| self.fields.contains(*name) && !facts.fields.contains(*name);
         let unset =
             |name: &&String| self.assigned.contains(*name) && !facts.assigned.contains(*name);
@@ -74,77 +60,75 @@ impl Values {
     }
 }
 
-impl Facts {
-    fn of(files: &Files) -> Self {
-        let mut facts = Self::default();
-        for (name, text) in files.iter().filter(|(name, _)| code::is_code(name)) {
-            // Declarations have no values to lose.
-            if !name.contains(".d.") {
-                facts.read(&String::from_utf8_lossy(text));
+/// The facts of every TypeScript and JavaScript file together.
+pub fn facts(files: &Files) -> Facts {
+    let mut facts = Facts::default();
+    for (name, text) in files {
+        // Declarations have no values to lose.
+        if Language::of(name) == Some(Language::Script) && !name.contains(".d.") {
+            read(&mut facts, &String::from_utf8_lossy(text));
+        }
+    }
+    facts
+}
+
+fn read(facts: &mut Facts, text: &str) {
+    let tokens = tokens(text);
+    let word = |i: usize| tokens.get(i).map_or("", |token| token.text);
+    let openers = openers(&tokens);
+    for (i, token) in tokens.iter().enumerate() {
+        let before = if i == 0 { "" } else { word(i - 1) };
+        let after = word(i + 1);
+        let name = token.text;
+        if name == "{" {
+            let header = header(&tokens, &openers, i);
+            match returns(&tokens, &openers, i) {
+                Some(true) => facts.returning.insert(header),
+                Some(false) => false,
+                None => facts.silent.insert(header),
+            };
+        }
+        if !is_name(name) {
+            continue;
+        }
+        if after == "("
+            && let Some(end) = openers[i + 1]
+        {
+            let count = items(&tokens, &openers, i + 1, end);
+            if before == "function" || (before != "." && word(end + 1) == "{") {
+                facts.parameters.insert(name.to_owned(), count);
+            } else {
+                facts.call(name, count);
             }
         }
-        facts
-    }
-
-    fn read(&mut self, text: &str) {
-        let tokens = tokens(text);
-        let word = |i: usize| tokens.get(i).map_or("", |token| token.text);
-        let openers = openers(&tokens);
-        for (i, token) in tokens.iter().enumerate() {
-            let before = if i == 0 { "" } else { word(i - 1) };
-            let after = word(i + 1);
-            let name = token.text;
-            if name == "{" {
-                let header = header(&tokens, &openers, i);
-                match returns(&tokens, &openers, i) {
-                    Some(true) => self.returning.insert(header),
-                    Some(false) => false,
-                    None => self.silent.insert(header),
-                };
-            }
-            if !is_name(name) {
-                continue;
-            }
-            if after == "("
-                && let Some(end) = openers[i + 1]
-            {
-                let count = items(&tokens, &openers, i + 1, end);
-                if before == "function" || (before != "." && word(end + 1) == "{") {
-                    self.parameters.insert(name.to_owned(), count);
-                } else {
-                    let fewest = self.calls.entry(name.to_owned()).or_insert(count);
-                    *fewest = count.min(*fewest);
-                }
-            }
-            // `const name = (a, b) =>`, also after `async`.
-            let list = i + 2 + usize::from(word(i + 2) == "async");
-            if after == "="
-                && word(list) == "("
-                && let Some(end) = openers[list]
-                && word(end + 1) == "="
-                && word(end + 2) == ">"
-            {
-                let count = items(&tokens, &openers, list, end);
-                self.parameters.insert(name.to_owned(), count);
-            }
-            let assigns = after == "="
-                || matches!(after, "+" | "-" | "*" | "/" | "?") && word(i + 2) == "="
-                || after == "?" && word(i + 2) == "?" && word(i + 3) == "=";
-            let listed = matches!(before, "{" | ",");
-            if before == "." && assigns {
-                self.fields.insert(name.to_owned());
-            } else if before == "." {
-                self.read.insert(name.to_owned());
-            } else if listed && after == ":" {
-                self.fields.insert(name.to_owned());
-            } else if listed && matches!(after, "," | "}") {
-                // `{ name }` can take a field out of an object or set one.
-                self.read.insert(name.to_owned());
-            } else if assigns && before != "const" {
-                self.assigned.insert(name.to_owned());
-            } else if matches!(before, "let" | "var") {
-                self.declared.insert(name.to_owned());
-            }
+        // `const name = (a, b) =>`, also after `async`.
+        let list = i + 2 + usize::from(word(i + 2) == "async");
+        if after == "="
+            && word(list) == "("
+            && let Some(end) = openers[list]
+            && word(end + 1) == "="
+            && word(end + 2) == ">"
+        {
+            let count = items(&tokens, &openers, list, end);
+            facts.parameters.insert(name.to_owned(), count);
+        }
+        let assigns = after == "="
+            || matches!(after, "+" | "-" | "*" | "/" | "?") && word(i + 2) == "="
+            || after == "?" && word(i + 2) == "?" && word(i + 3) == "=";
+        let listed = matches!(before, "{" | ",");
+        if before == "." && assigns {
+            facts.fields.insert(name.to_owned());
+        } else if before == "." {
+            facts.read.insert(name.to_owned());
+        } else if listed && after == ":" {
+            facts.fields.insert(name.to_owned());
+        } else if listed && matches!(after, "," | "}") {
+            // `{ name }` can take a field out of an object or set one.
+            facts.read.insert(name.to_owned());
+        } else if assigns && before != "const" {
+            facts.assigned.insert(name.to_owned());
+        } else if matches!(before, "let" | "var") {
+            facts.declared.insert(name.to_owned());
         }
     }
 }
@@ -325,9 +309,9 @@ mod tests {
     }
 
     fn missing(original: &str, candidate: &str) -> bool {
-        let values = Values::of(&files(original));
-        assert!(!values.missing_in(&files(original)), "{original}");
-        values.missing_in(&files(candidate))
+        let values = Values::of(facts(&files(original)));
+        assert!(!values.missing_in(&facts(&files(original))), "{original}");
+        values.missing_in(&facts(&files(candidate)))
     }
 
     #[test]
@@ -357,6 +341,11 @@ print(rate('NL'));
             "function rate(country, { year }) { throw 0; }"
         ));
         assert!(!missing(code, "print('NL');"));
+        // Of two functions with one name, the other never returned a value.
+        assert!(!missing(
+            "a = { run() { return 1; } }; b = { run() { log(); } };",
+            "a = { run() {} };"
+        ));
         // A function that never returned a value can be emptied.
         assert!(!missing(
             "function log(x) {\n print(x);\n return;\n}",

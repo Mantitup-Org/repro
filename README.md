@@ -6,7 +6,7 @@
 
 **Turn a big bug into a tiny reproduction.**
 
-Repro shrinks a JavaScript or TypeScript project to the few lines that still show your bug,<br>
+Repro shrinks a JavaScript, TypeScript or Python project to the few lines that still show your bug,<br>
 checks the result in a clean folder and hands you a folder a maintainer can run in seconds.
 
 [![CI](https://github.com/Mantitup-Org/repro/actions/workflows/ci.yml/badge.svg)](https://github.com/Mantitup-Org/repro/actions/workflows/ci.yml)
@@ -49,6 +49,7 @@ Point Repro at a project and choose one failure: a **compiler error**, an **unca
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Use it on your project](#use-it-on-your-project)
+- [Python projects](#python-projects)
 - [Free investigation tools](#free-investigation-tools)
 - [How it works](#how-it-works)
 - [Safety and privacy](#safety-and-privacy)
@@ -107,7 +108,7 @@ npm install --global @mantitup/repro
 repro --help
 ```
 
-There are builds for Windows, macOS and Linux, on x64 and arm64. To work on Repro itself, see [Build from source](#build-from-source).
+Python projects also need Python 3.8 or later. There are builds for Windows, macOS and Linux, on x64 and arm64. To work on Repro itself, see [Build from source](#build-from-source).
 
 ## Quick start
 
@@ -132,7 +133,7 @@ If you don't know which failure to reduce, let Repro look first.
 repro scan examples/gallery
 ```
 
-`repro scan` finds the checks the project already has: the TypeScript compiler for `tsconfig.json` and the configurations it references, Vitest or Jest, and the `build` script in `package.json`. It runs each one in a copy of the project and lists every failure with a number. In a terminal, it then asks which ones to reduce. Each one gets its own folder, such as `gallery-repro/1-ts2724` and `gallery-repro/2-build`.
+`repro scan` finds the checks the project already has: the TypeScript compiler for `tsconfig.json` and the configurations it references, Vitest or Jest, and the `build` script in `package.json`. In a Python project it finds pytest or unittest, and mypy if the project configures it. It runs each one in a copy of the project and lists every failure with a number. In a terminal, it then asks which ones to reduce. Each one gets its own folder, such as `gallery-repro/1-ts2724` and `gallery-repro/2-build`.
 
 On the gallery example it found two failures, a TypeScript error and the Vite build error, and reduced both in under a minute.
 
@@ -223,11 +224,11 @@ With `reduce`, choose exactly one failure:
 | Failure | What stays the same |
 | --- | --- |
 | `--diagnostic TS2322` | A TypeScript error: the same file, code and message. Tested with TypeScript 5.9, 7.0 and 7.1. |
-| `--run "<command>"` | An uncaught error from a command, such as `node src/index.js`: the same error message, thrown by a function with the same name. |
+| `--run "<command>"` | An uncaught error from a command, such as `node src/index.js` or `python main.py`: the same error message, thrown by a function with the same name. |
 | `--run "<command>" --wrong "<text>"` | Wrong output from a command that does not fail: the same line with the wrong text. Other numbers in the line may change. |
 | `--run "<command>" --request "<request>"` | A wrong API answer: the same request, with the same `--status <code>` or an empty `--empty <field>`. |
-| `--test "<name>"` | A failing Vitest or Jest test whose name contains the text: the same test and the same failure message. |
-| `--build "<command>"` | A failing build, such as `npm run build` or `npx next build`: the same error line. By default this is the first error the build prints. |
+| `--test "<name>"` | A failing Vitest, Jest, pytest or unittest test whose name contains the text: the same test and the same failure message. |
+| `--build "<command>"` | A failing build, such as `npm run build`, `npx next build` or `mypy .`: the same error line. By default this is the first error the build prints. |
 
 Repro shows the matching failures and asks you to choose one with `--pick` when the choice is unclear. Commands run in the system shell (`cmd` on Windows, `sh` elsewhere), from the top of a copy of the project.
 
@@ -245,8 +246,8 @@ Repro shows the matching failures and asks you to choose one with `--pick` when 
 
 | Option for both | Purpose |
 | --- | --- |
-| `--install` | Verify with a fresh `npm ci --ignore-scripts`. This uses the network and needs an npm lockfile. |
-| `--keep-dependencies` | Leave `package.json` and the lockfile as they are. |
+| `--install` | Verify with a fresh `npm ci --ignore-scripts`. This uses the network and needs an npm lockfile. For Python, `pip install` in a new virtual environment. |
+| `--keep-dependencies` | Leave `package.json` and the lockfile, or the requirements files and `pyproject.toml`, as they are. |
 | `--env <name>` | Pass this environment variable to commands and test runners. Repeat it for more. |
 | `--time-limit <seconds>` | Stop searching and export the best result so far. The default is 600. |
 | `--timeout <seconds>` | The longest a single check may take. The default is 60. Raise it for slow builds. |
@@ -261,6 +262,20 @@ Without `--install`, the clean check reuses the packages already installed in yo
 ### With an AI agent
 
 Coding agents such as Claude Code, Cursor and Codex can run Repro for you. [agents/](agents) has a skill that tells them when to use it, which commands to run and how to read the result, with steps to install it. The website has [a prompt to copy](https://repro.mantitup.tech/docs/ai-agents).
+
+## Python projects
+
+The same commands work on Python projects:
+
+```sh
+repro scan ./my-app --run "python main.py"
+repro reduce examples/bookings --run "python main.py" --out ../bookings-repro
+repro reduce examples/bookings --test "a_week_is_cheaper" --out ../bookings-test-repro
+```
+
+Repro uses the project's own virtual environment, reads the code with that Python's parser, and keeps the same exception from the same function, or the same failing pytest or unittest test. [The bookings example](examples/bookings) crashes when it looks up a voucher. Repro reduced it from **11 files to 1** and from **172 lines to 54** in about 75 seconds. The failing test needs pytest and went to **37 lines** in about 45 seconds.
+
+Unused packages are removed from requirements files and `pyproject.toml`. `--record`, `--request`, `repro crash` and `repro dependencies` still need Node.js code. [More about Python](https://repro.mantitup.tech/docs/python).
 
 ## Free investigation tools
 
@@ -323,7 +338,7 @@ Call `repro_scan` with no arguments, then `repro_reduce` with `{"pick":1}` in th
 
 1. **Capture the failure.** The check runs twice on a copy of the project, and both runs must agree. For a test, only the chosen test runs from then on.
 2. **Propose a smaller version.** Repro starts with the file where the failure is reported, or the file the command runs, and moves outward through its imports. In each file it tries four kinds of change, in this order:
-   - replace a function body with `{ throw 0; }`
+   - replace a function body with `{ throw 0; }`, or with `raise NotImplementedError` in Python
    - remove a statement, class member or type member
    - remove a JSX child or attribute
    - remove an item from a comma-separated list, such as a parameter, an argument, an object property, a named import or an enum member
@@ -343,7 +358,7 @@ Call `repro_scan` with no arguments, then `repro_reduce` with `{"pick":1}` in th
 
 If the search finishes in time, no single remaining change of these kinds keeps the failure on its own. A different order might still give a smaller result. Repro does not find the root cause or suggest a fix.
 
-Repro reads code with the TypeScript parser installed in the project. Without one, it works line by line, and treats each block between brackets as one piece so that a whole `if` or function can go at once. HTML, CSS, Vue and Svelte files are always reduced line by line.
+Repro reads code with the TypeScript parser installed in the project. Python files are read with the `ast` module of the project's own Python. Without a parser, it works line by line, and treats each block between brackets as one piece so that a whole `if` or function can go at once. HTML, CSS, Vue and Svelte files are always reduced line by line.
 
 For TypeScript errors, Repro turns off `noUnusedLocals` and `noUnusedParameters` while it works, because every useful deletion leaves something unused. The command in the exported README does the same. Both stay on if the error you chose is about unused code.
 
@@ -356,7 +371,7 @@ Most of the time goes into checks, so Repro saves them in three ways.
 
 - **Nearest code first.** Code the failure does not depend on is usually removed with its file, before Repro spends any time inside that file. On a generated project of 120 files and 2,397 lines, Repro found the 8 lines behind a TypeScript error in 78 checks and about 9 seconds.
 - **Several checks at once.** With `--jobs`, candidates are checked side by side in separate copies. Repro still uses the first one that works, in the order it would have tried them, so the result is the same as with `--jobs 1`.
-- **Tools that stay loaded.** Starting `tsc` with TypeScript 5, or Vitest, takes about a second. Repro keeps one per copy in memory instead. A loaded TypeScript compiler checks an unchanged library in milliseconds, and a loaded Vitest runs one test again in about a quarter of a second. A loaded tool is used only if its report on the original project matches a fresh run exactly. At the end of each round, a fresh run checks the result. If they ever disagree, Repro goes back to the last confirmed result and continues with fresh runs alone. On the pricing example this cut the time from 3 minutes 11 seconds to 1 minute 13 seconds.
+- **Tools that stay loaded.** Starting `tsc` with TypeScript 5, Vitest or pytest takes about a second. Repro keeps one per copy in memory instead. A loaded TypeScript compiler checks an unchanged library in milliseconds, and a loaded Vitest runs one test again in about a quarter of a second. A loaded tool is used only if its report on the original project matches a fresh run exactly. At the end of each round, a fresh run checks the result. If they ever disagree, Repro goes back to the last confirmed result and continues with fresh runs alone. On the pricing example this cut the time from 3 minutes 11 seconds to 1 minute 13 seconds.
 
 </details>
 
@@ -367,11 +382,11 @@ Most of the time goes into checks, so Repro saves them in three ways.
 
 - Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions, so a call and its declaration lose a parameter only if one step removes both.
 - API answers are recorded from HTTP requests in Node.js that are the same on every run. Answers of a PostgreSQL database are recorded too. Other databases, WebSockets and HTTP/2 are not supported.
-- Uncaught errors are read from Node.js output. Errors in a browser can be [reported](https://repro.mantitup.tech/docs/browser-errors), but not reproduced yet.
+- Uncaught errors are read from the output of Node.js and Python. Errors in a browser can be [reported](https://repro.mantitup.tech/docs/browser-errors), but not reproduced yet.
 - Turbopack, which `next build` uses by default since Next.js 16, refuses packages that are linked from outside the project, so it fails in Repro's copies with `Could not find the Next.js package`. Use `npx next build --webpack` instead.
 - Jest starts again for every check, so failing Jest tests take longer to reduce than Vitest tests.
 - Without a TypeScript parser, regular expressions that contain brackets can make blocks harder to find. The result is still checked, so this costs time, not correctness.
-- Dependencies are only removed for projects with an npm lockfile or none.
+- Dependencies are only removed for projects with an npm lockfile or none. Python projects with a lockfile, such as `uv.lock` or `poetry.lock`, keep theirs.
 - Every source file must be inside the project folder.
 - Windows is the most tested. The automated tests also run on Linux. On macOS, each release is only checked to start.
 
@@ -425,8 +440,8 @@ Use `cargo run --quiet --` in place of `repro` to try your changes. These are th
 ```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                        # fast tests, no npm packages needed
-cargo test -- --include-ignored   # also the real compiler, Vitest and Vite, after npm ci in the examples
+cargo test                        # fast tests, need Node.js and Python but no packages
+cargo test -- --include-ignored   # also the real compiler, Vitest, Vite, pytest and mypy, see CONTRIBUTING.md
 ```
 
 <details>
@@ -438,17 +453,18 @@ Each folder has one job and its unit tests sit beside the code.
 
 | Path | Responsibility |
 | --- | --- |
-| [src/reduce.rs](src/reduce.rs) | The deletion algorithm. It takes a list and a check, and knows nothing about JavaScript. |
+| [src/reduce.rs](src/reduce.rs) | The deletion algorithm. It takes a list and a check, and knows nothing about any language. |
 | [src/oracle/](src/oracle) | Runs one kind of check, turns its output into failures and decides whether a candidate still shows the target. One file each for commands, uncaught errors, test runners and builds. `detect.rs` finds the checks a project has, and `vitest_server.mjs` keeps Vitest loaded. |
 | [src/typescript/](src/typescript) | Runs the compiler and parses its errors. `helper.mjs` outlines files with the project's own parser, lists installed packages and serves the compiler that stays loaded. `lines.rs` outlines code without a parser. |
+| [src/python/](src/python) | Finds the project's Python and keeps its runs inside the copy. `helper.py` outlines and merges files, `hook.py` hides packages and catches imports from the original project, and `tests.py` runs pytest and unittest. |
 | [src/runner/](src/runner) | Runs a program, or keeps one running for requests, with a time limit, an output limit and a small environment. |
-| [src/project/](src/project) | Decides which files matter, reads and edits `package.json` and npm lockfiles, and manages the temporary copy. |
+| [src/project/](src/project) | Decides which files matter, reads and edits `package.json`, npm lockfiles and Python manifests, and manages the temporary copy. |
 | [src/shrink/](src/shrink) | Plans the search: the kinds of change, the import order, merging files, removing dependencies and checking candidates side by side. |
 | [src/export/](src/export) | Writes the result, replays it and creates its README. |
 | [src/json.rs](src/json.rs) | A small JSON reader and writer that keeps the original layout of manifests and lockfiles. |
 | [src/cli/](src/cli) | Reads arguments and connects the parts. Each command has its own file. |
 | [src/cli/ui/](src/cli/ui) | Colors, the logo, sections, bars and the progress line. |
-| [tests/](tests) | Runs the finished program from the outside. `reduce.rs` covers TypeScript errors, `modes.rs` the other failures and `scan.rs` the scan. |
+| [tests/](tests) | Runs the finished program from the outside. `reduce.rs` covers TypeScript errors, `modes.rs` the other failures, `python.rs` Python projects and `scan.rs` the scan. |
 | [website/](website) | The website and docs, in Next.js, Tailwind CSS and MDX. Its [README](website/README.md) explains how to run it and add a page. |
 | [agents/](agents) | The skill that teaches AI coding agents to use Repro. |
 
@@ -458,7 +474,7 @@ Some common changes are small. A new package manager needs an entry in [package_
 
 ## Background
 
-Automatic reduction has a long history. [Zeller and Hildebrandt's paper on delta debugging](https://www.cs.toronto.edu/~chechik/courses18/csc410/delta-debugging.pdf) describes the underlying approach. [Mozilla's Lithium](https://github.com/MozillaSecurity/lithium) provides line-based reduction with a user-defined test, and [C-Reduce](https://github.com/csmith-project/creduce) reduces C programs. Repro adds the work around the algorithm for JavaScript projects: choosing a failure, shrinking a project with several files and its dependencies, and checking the result in a clean folder.
+Automatic reduction has a long history. [Zeller and Hildebrandt's paper on delta debugging](https://www.cs.toronto.edu/~chechik/courses18/csc410/delta-debugging.pdf) describes the underlying approach. [Mozilla's Lithium](https://github.com/MozillaSecurity/lithium) provides line-based reduction with a user-defined test, and [C-Reduce](https://github.com/csmith-project/creduce) reduces C programs. Repro adds the work around the algorithm for JavaScript, TypeScript and Python projects: choosing a failure, shrinking a project with several files and its dependencies, and checking the result in a clean folder.
 
 ## License
 

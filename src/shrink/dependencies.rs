@@ -1,21 +1,21 @@
-//! Remove dependencies from `package.json` while the failure stays.
+//! Remove dependencies from the manifests while the failure stays.
 
 use std::io;
 
 use super::Trials;
-use crate::project::{Dependency, Files, declared, without};
+use crate::project::{Dependency, Files, Manifests};
 use crate::reduce_batched;
 
-/// A smaller `manifest`, or `None` if every dependency is needed. Packages
-/// named in `keep` stay. Call `Trials::use_packages` first, so that each
+/// Smaller manifests, or `None` if every dependency is needed. `fixed` holds
+/// the original ones. Packages named in `keep` stay. Call `Trials::use_packages` first, so that each
 /// copy shows only the packages its manifest needs.
 pub fn reduce_dependencies(
     trials: &mut Trials,
     sources: &Files,
-    manifest: &[u8],
+    (manifests, fixed): (&Manifests, &Files),
     keep: &[&str],
-) -> io::Result<Option<Vec<u8>>> {
-    let all = declared(manifest).map_err(io::Error::other)?;
+) -> io::Result<Option<Files>> {
+    let all = manifests.declared(fixed).map_err(io::Error::other)?;
     let removable: Vec<Dependency> = all
         .into_iter()
         .filter(|d| !keep.contains(&d.name.as_str()))
@@ -29,9 +29,12 @@ pub fn reduce_dependencies(
             .filter(|d| !kept.contains(d))
             .cloned()
             .collect();
-        let manifest = without(manifest, &removed).map_err(io::Error::other)?;
         let mut files = sources.clone();
-        files.insert("package.json".to_owned(), manifest.into());
+        files.extend(
+            manifests
+                .without(fixed, &removed)
+                .map_err(io::Error::other)?,
+        );
         Ok(files)
     };
     let kept = reduce_batched(removable.clone(), trials.width(), |batch| {
@@ -48,5 +51,10 @@ pub fn reduce_dependencies(
     if !trials.confirm(&best)? {
         return Ok(None);
     }
-    Ok(Some(best["package.json"].to_vec()))
+    let names = manifests.names();
+    Ok(Some(
+        best.into_iter()
+            .filter(|(name, _)| names.contains(&name.as_str()))
+            .collect(),
+    ))
 }

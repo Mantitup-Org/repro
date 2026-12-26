@@ -4,7 +4,7 @@ repro reduce ./my-app --build "npm run build" --out ../my-app-repro
 
 `--build` keeps a failing build. A candidate counts as the same failure when the build prints the same error line. By default this is the first error the build prints. To keep a later one, give its number with `--pick`, counting the errors in the order the build prints them.
 
-Any command works: `npm run build`, `npx vite build`, `npx next build --webpack` and others.
+Any command works: `npm run build`, `npx vite build`, `npx next build --webpack` and others. For Python, a type checker or linter such as `mypy .` works too.
 
 ## New errors are allowed
 

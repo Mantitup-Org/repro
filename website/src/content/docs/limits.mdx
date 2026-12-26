@@ -8,7 +8,7 @@ Repro is young. These are the limits we know about.
 
 ## Failures
 
-- Uncaught errors are read from Node.js output. Errors in a browser can be [reported](/docs/browser-errors), but not reproduced yet.
+- Uncaught errors are read from the output of Node.js and Python. Errors in a browser can be [reported](/docs/browser-errors), but not reproduced yet.
 - Jest starts again for every check, so failing Jest tests take longer to reduce than Vitest tests.
 - Turbopack refuses packages linked from outside the project, so `next build` fails in Repro's copies. Use `npx next build --webpack`.
 - `scan` only finds bugs that make something fail. For wrong output, name the text with [`--wrong`](/docs/wrong-output). A broken layout needs a failing test first.
@@ -16,8 +16,9 @@ Repro is young. These are the limits we know about.
 
 ## Projects
 
-- Dependencies are only removed for projects with an npm lockfile or none. pnpm, Yarn and Bun projects keep theirs.
-- `--install` needs an npm lockfile.
+- Dependencies are only removed for projects with an npm lockfile or none. pnpm, Yarn and Bun projects keep theirs, and so do Python projects with a `uv.lock`, `poetry.lock`, `pdm.lock` or `Pipfile.lock`.
+- `--install` needs an npm lockfile, or for Python a requirements file or `pyproject.toml`.
+- For [Python](/docs/python), recorded API answers, running servers and `repro dependencies` are not supported yet.
 
 ## Platforms
 

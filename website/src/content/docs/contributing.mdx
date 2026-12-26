@@ -8,12 +8,12 @@ You need **Rust 1.89 or later** with Cargo, from [rustup.rs](https://rustup.rs),
 git clone https://github.com/Mantitup-Org/repro.git
 cd repro
 cargo run --quiet -- --help       # runs your build; use it in place of repro
-cargo test                        # fast tests, no npm packages needed
+cargo test                        # fast tests, need Node.js and Python but no packages
 npm ci --ignore-scripts --prefix examples/shop
 npm ci --ignore-scripts --prefix examples/storefront
 npm ci --ignore-scripts --prefix examples/pricing
 npm ci --ignore-scripts --prefix examples/gallery
-cargo test -- --include-ignored   # also runs the real compiler, Vitest and Vite
+cargo test -- --include-ignored   # also runs the real compiler, Vitest and Vite, pytest and mypy, see CONTRIBUTING.md
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 ```
@@ -24,11 +24,12 @@ Each folder has one job, and its unit tests sit beside the code.
 
 | Path | Responsibility |
 | --- | --- |
-| `src/reduce.rs` | The deletion algorithm. It takes a list and a check, and knows nothing about JavaScript. |
+| `src/reduce.rs` | The deletion algorithm. It takes a list and a check, and knows nothing about any language. |
 | `src/oracle/` | Runs one kind of check and decides whether a candidate still shows the target. `detect.rs` finds the checks a project has. |
 | `src/typescript/` | Runs the compiler and parses its errors, and outlines files with the project's own parser. |
+| `src/python/` | Finds the project's Python, reads its files and keeps its runs inside the copy. |
 | `src/runner/` | Runs a program with a time limit, an output limit and a small environment. |
-| `src/project/` | Decides which files matter, edits `package.json` and npm lockfiles, and manages the temporary copy. |
+| `src/project/` | Decides which files matter, edits `package.json`, npm lockfiles and Python manifests, and manages the temporary copy. |
 | `src/shrink/` | Plans the search: the kinds of change, the import order, merging files and removing dependencies. |
 | `src/export/` | Writes the result, replays it and creates its README. |
 | `src/cli/` | Reads arguments and connects the parts. Each command has its own file. |

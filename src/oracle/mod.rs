@@ -13,12 +13,14 @@ mod output;
 mod runtime;
 mod test_runner;
 mod test_server;
+mod traceback;
 
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
 use api::{Expected, Recording, Request, Traffic};
+pub(crate) use command::tool;
 pub use detect::{Plan, detect};
 pub use failure::{Check, Failure, Verdict};
 pub use output::LOGGED;
@@ -26,6 +28,7 @@ pub use test_runner::{Runner, Selected, TestRunner};
 pub use test_server::TestServer;
 
 use crate::project::Files;
+use crate::python::{self, Python};
 use crate::runner::{self, Outcome};
 use crate::typescript::Compiler;
 
@@ -63,6 +66,8 @@ pub struct Oracle {
     /// Runs TypeScript checks, and parses and links files for every kind.
     pub compiler: Compiler,
     pub kind: Kind,
+    /// Set if the check runs Python.
+    pub python: Option<Arc<Python>>,
     /// More environment variables the user allowed through.
     env: Vec<String>,
     /// API answers given to the command. Without them it uses the network.
@@ -70,10 +75,16 @@ pub struct Oracle {
 }
 
 impl Oracle {
-    pub fn new(compiler: Compiler, kind: Kind, env: Vec<String>) -> Self {
+    pub fn new(
+        compiler: Compiler,
+        kind: Kind,
+        python: Option<Arc<Python>>,
+        env: Vec<String>,
+    ) -> Self {
         Self {
             compiler,
             kind,
+            python,
             env,
             recording: None,
         }
@@ -117,9 +128,14 @@ impl Oracle {
 
     /// Whether the failure says nothing about its cause. The same wrong
     /// output can then come from code that is only missing something.
-    pub fn is_quiet(&self) -> bool {
+    pub fn is_quiet(&self, target: Option<&Failure>) -> bool {
         match &self.kind {
             Kind::Output { .. } => true,
+            // A Python function that lost its `return` gives `None`, the most
+            // common value in errors.
+            Kind::Run(_) | Kind::Test { .. } => {
+                self.python.is_some() && target.is_some_and(|target| target.text.contains("None"))
+            }
             Kind::Request { request, .. } => matches!(request.expected, Expected::Empty(_)),
             _ => false,
         }
@@ -127,16 +143,33 @@ impl Oracle {
 
     /// Check the copy of the project in `dir`.
     pub fn check(&self, dir: &Path) -> io::Result<Check> {
+        self.check_with(dir, self.python.as_deref())
+    }
+
+    /// `check` with another Python, such as a new virtual environment.
+    pub fn check_with(&self, dir: &Path, python: Option<&Python>) -> io::Result<Check> {
+        let check = self.run(dir, python)?;
+        Ok(match python.and_then(|python| python.left_copy(dir)) {
+            Some(reason) => Check::Inconclusive(reason),
+            None => check,
+        })
+    }
+
+    fn run(&self, dir: &Path, python: Option<&Python>) -> io::Result<Check> {
         let dirs = [dir, self.compiler.root.as_path()];
         let line = match &self.kind {
             Kind::TypeScript => return self.compiler.check(dir),
             Kind::Test { runner, only } => {
                 let report = dir.join(REPORT);
                 let _ = std::fs::remove_file(&report);
-                let mut node = command::tool("node", &self.env);
-                node.args(runner.args(&report, only.as_ref()))
+                let mut tests = match python.filter(|_| runner.runner.is_python()) {
+                    Some(python) => python.tests(dir, &self.env),
+                    None => command::tool("node", &self.env),
+                };
+                tests
+                    .args(runner.args(&report, only.as_ref()))
                     .current_dir(dir);
-                let outcome = runner::run(&mut node, self.compiler.limits)?;
+                let outcome = runner::run(&mut tests, self.compiler.limits)?;
                 return Ok(match outcome {
                     Outcome::Finished { stderr, .. } => {
                         runner.read_report(&report, &command::clean(&stderr, &dirs), &dirs)
@@ -150,6 +183,9 @@ impl Oracle {
             | Kind::Request { line, .. } => line,
         };
         let mut shell = command::shell(line, dir, &self.env);
+        if let Some(python) = python {
+            python.prepare(&mut shell, dir, &self.env);
+        }
         if self.recording.is_some() {
             api::attach(&mut shell, dir, false);
         }
@@ -194,7 +230,8 @@ impl Oracle {
             return None;
         };
         let dirs = (dir, self.compiler.root.as_path());
-        TestServer::new(runner, only, dirs, &self.env, self.compiler.limits)
+        let python = self.python.as_ref();
+        TestServer::new(runner, only, dirs, python, &self.env, self.compiler.limits)
     }
 
     pub fn judge(&self, check: &Check, target: &Failure, known: &[Failure]) -> Verdict {
@@ -221,20 +258,46 @@ impl Oracle {
     pub fn focus(&self, target: &Failure, sources: &Files) -> Focus {
         match &self.kind {
             Kind::TypeScript | Kind::Test { .. } => Focus {
-                roots: target.file.iter().cloned().collect(),
+                roots: target
+                    .file
+                    .iter()
+                    .cloned()
+                    .chain(self.fixtures(target, sources))
+                    .collect(),
                 merge_into: target.file.clone(),
             },
             // The files the command names, such as `src/index.js`.
             Kind::Run(line) | Kind::Output { line, .. } | Kind::Request { line, .. } => {
-                let roots: Vec<String> = line
+                let words: Vec<String> = line
                     .split_whitespace()
                     .map(|word| word.trim_matches(['"', '\'']).replace('\\', "/"))
                     .map(|word| word.trim_start_matches("./").to_owned())
-                    .filter(|word| sources.contains_key(word))
                     .collect();
+                let mut roots: Vec<String> = words
+                    .iter()
+                    .filter(|word| sources.contains_key(*word))
+                    .cloned()
+                    .collect();
+                // `python -m shop.report`
+                if self.python.is_some()
+                    && let Some(at) = words.iter().position(|word| word == "-m")
+                    && let Some(module) = words.get(at + 1)
+                {
+                    roots.extend(python::module_file(module, sources));
+                }
                 Focus {
                     merge_into: roots.first().cloned(),
                     roots,
+                }
+            }
+            // Type checkers and linters start each line with the file.
+            Kind::Build(_) if self.python.is_some() => {
+                let file = target.text.split(':').next().unwrap_or_default();
+                let file = file.replace('\\', "/");
+                let file = Some(file).filter(|file| sources.contains_key(file));
+                Focus {
+                    roots: file.iter().cloned().collect(),
+                    merge_into: file,
                 }
             }
             Kind::Build(_) => Focus {
@@ -242,6 +305,21 @@ impl Oracle {
                 merge_into: None,
             },
         }
+    }
+
+    /// pytest loads every `conftest.py` above a test without an import.
+    fn fixtures(&self, target: &Failure, sources: &Files) -> Vec<String> {
+        let Some(file) = target.file.as_ref().filter(|_| self.python.is_some()) else {
+            return Vec::new();
+        };
+        sources
+            .keys()
+            .filter(|name| {
+                name.strip_suffix("conftest.py")
+                    .is_some_and(|folder| file.starts_with(folder))
+            })
+            .cloned()
+            .collect()
     }
 
     /// The command that shows the failure, as people type it.
@@ -261,6 +339,9 @@ impl Oracle {
             }
             Kind::Test { runner, only } => match only {
                 Some(only) => runner.command_line(only),
+                None if runner.runner.is_python() => {
+                    format!("python -m {}", runner.runner.package())
+                }
                 None => format!("npx {}", runner.runner.package()),
             },
             _ if self.has_recording() => format!("node {}", api::SCRIPT_NAME),
@@ -276,6 +357,10 @@ impl Oracle {
         match &self.kind {
             Kind::TypeScript => vec!["typescript"],
             Kind::Test { runner, .. } => vec![runner.runner.package()],
+            Kind::Build(line) if self.python.is_some() => ["mypy", "pyright", "ruff"]
+                .into_iter()
+                .filter(|tool| line.split_whitespace().any(|word| word == *tool))
+                .collect(),
             _ => Vec::new(),
         }
     }

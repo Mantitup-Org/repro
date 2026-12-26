@@ -112,6 +112,7 @@ pub fn run(options: &CrashOptions, ui: &Ui) -> io::Result<()> {
             pick: None,
             config: "tsconfig.json".to_owned(),
             exact: None,
+            runner: None,
             record: false,
             crash: Some(crash),
             settings: options.settings.clone(),

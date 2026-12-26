@@ -4,3 +4,5 @@
 node_modules/
 /npm/dist/
 /.next/
+/.venv/
+__pycache__/

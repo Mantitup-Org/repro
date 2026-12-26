@@ -2,7 +2,7 @@
 
 **Turn a big bug into a tiny reproduction.**
 
-Repro shrinks a JavaScript or TypeScript project to the few lines that still show your bug, checks the result in a clean folder and hands you a folder a maintainer can run in seconds. Your project is never modified.
+Repro shrinks a JavaScript, TypeScript or Python project to the few lines that still show your bug, checks the result in a clean folder and hands you a folder a maintainer can run in seconds. Your project is never modified.
 
 ## Use it
 
@@ -19,7 +19,7 @@ npm install --global @mantitup/repro
 repro scan .
 ```
 
-`scan` finds the checks your project already has (TypeScript, Vitest or Jest, and the build script), lists every failure and reduces the ones you choose.
+`scan` finds the checks your project already has (TypeScript, Vitest or Jest, the build script, and pytest, unittest or mypy in Python projects), lists every failure and reduces the ones you choose.
 
 To reduce one failure directly:
 
@@ -30,6 +30,7 @@ repro reduce . --run "node src/index.js" --wrong "Total: NaN" --out ../my-repro
 repro reduce . --run "node src/index.js" --record --out ../my-repro
 repro reduce . --test "discount code" --out ../my-repro
 repro reduce . --build "npm run build" --out ../my-repro
+repro reduce . --run "python main.py" --out ../my-repro
 ```
 
 `--wrong` keeps [wrong output](https://repro.mantitup.tech/docs/wrong-output) from a command that does not fail. `--record` calls your API once and then [replays its answers](https://repro.mantitup.tech/docs/api-errors) offline. Passwords and tokens are not saved.
@@ -54,6 +55,7 @@ For errors in your visitors' browsers, there is `@mantitup/repro/browser`. [How 
 
 - Node.js 18 or later
 - The project's own dependencies, already installed
+- Python 3.8 or later, for [Python projects](https://repro.mantitup.tech/docs/python)
 
 There are builds for Windows, macOS and Linux, on x64 and arm64. npm downloads only the one for your computer, as an optional dependency, so do not install with `--omit=optional`.
 
