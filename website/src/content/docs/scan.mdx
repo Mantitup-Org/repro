@@ -7,6 +7,7 @@ repro scan <project> [--all | --pick 1,3] [--out <folder>] [options]
 - the TypeScript compiler, for `tsconfig.json` and every configuration it references
 - Vitest or Jest, if the project uses one
 - the `build` script in `package.json`
+- pytest or unittest, and mypy if it is configured, in [Python projects](/docs/python)
 
 It lists every failure with a number. In a terminal, it then asks which ones to reduce. Each one gets its own folder, such as `gallery-repro/1-ts2724` and `gallery-repro/2-build`.
 

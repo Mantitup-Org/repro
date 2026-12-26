@@ -26,8 +26,10 @@ pub struct Summary<'a> {
     pub verified: Result<&'a str, &'a str>,
     /// For example `TypeScript 5.9.3`.
     pub tool: &'a str,
-    /// Dependencies removed from `package.json`.
+    /// Dependencies removed from the manifests.
     pub removed_dependencies: &'a [String],
+    /// The names of the manifests, such as `package.json`.
+    pub manifests: &'a str,
     pub out: &'a Path,
     /// Commands a maintainer runs in the folder.
     pub commands: &'a [String],
@@ -107,8 +109,9 @@ pub fn print(ui: &Ui, summary: &Summary) {
             ui.paint(
                 Color::Dim,
                 format!(
-                    "{} removed from package.json: {}",
+                    "{} removed from {}: {}",
                     ui::count(summary.removed_dependencies.len(), "dependency"),
+                    summary.manifests,
                     summary.removed_dependencies.join(", ")
                 )
             )

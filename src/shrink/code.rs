@@ -4,15 +4,13 @@ use std::io;
 use std::sync::Arc;
 
 use super::Trials;
+use crate::outline::{Edit, Language, Outline, Pass};
 use crate::project::Files;
 use crate::reduce_batched;
-use crate::typescript::{Edit, Outline, Pass};
 
-const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
-
-/// TypeScript or JavaScript, which the compiler can outline.
+/// Code that a parser can outline.
 pub fn is_code(name: &str) -> bool {
-    EXTENSIONS.contains(&name.rsplit('.').next().unwrap_or_default())
+    Language::of(name).is_some()
 }
 
 /// Other text files whose lines can be removed, such as pages and styles.
@@ -77,7 +75,7 @@ fn run_pass(
         level.sort_by_key(|edit| edit.start);
         let candidate = |kept: &[Edit]| {
             let mut files = best.clone();
-            files.insert(name.to_owned(), apply(&text, &level, kept).into());
+            files.insert(name.to_owned(), apply(&text, outline, &level, kept).into());
             files
         };
         let kept = reduce_batched(level.clone(), trials.width(), |batch| {
@@ -114,7 +112,19 @@ pub fn tidy(text: &[u8]) -> Vec<u8> {
 }
 
 /// `text` with every piece of `level` that is missing from `kept` replaced.
-fn apply(text: &[u8], level: &[Edit], kept: &[Edit]) -> Vec<u8> {
+fn apply(text: &[u8], outline: &Outline, level: &[Edit], kept: &[Edit]) -> Vec<u8> {
+    let removed = |statement: &(usize, usize)| {
+        level
+            .iter()
+            .any(|piece| (piece.start, piece.end) == *statement && !kept.contains(piece))
+    };
+    // Blocks that would be empty get a `pass`.
+    let emptied: Vec<usize> = outline
+        .blocks
+        .iter()
+        .filter(|statements| statements.iter().all(removed))
+        .map(|statements| statements[0].0)
+        .collect();
     let mut result = Vec::with_capacity(text.len());
     let mut position = 0;
     for piece in level.iter().filter(|piece| !kept.contains(piece)) {
@@ -122,7 +132,11 @@ fn apply(text: &[u8], level: &[Edit], kept: &[Edit]) -> Vec<u8> {
             continue;
         }
         result.extend_from_slice(&text[position..piece.start]);
-        result.extend_from_slice(piece.pass.replacement());
+        result.extend_from_slice(match piece.pass {
+            Pass::Body => outline.language.stub(),
+            Pass::Statement if emptied.contains(&piece.start) => b"pass",
+            _ => b"",
+        });
         position = piece.end;
     }
     result.extend_from_slice(&text[position..]);
@@ -155,11 +169,32 @@ mod tests {
     fn removes_pieces_with_their_line_breaks() {
         let text = b"one;\ntwo;\nthree;\n";
         let level = edits(Pass::Statement, &[(0, 4), (4, 9), (9, 16)]);
-        let keep = |kept: &[Edit]| String::from_utf8(apply(text, &level, kept)).unwrap();
+        let keep = |kept: &[Edit]| {
+            String::from_utf8(apply(text, &Outline::default(), &level, kept)).unwrap()
+        };
         assert_eq!(keep(&level), "one;\ntwo;\nthree;\n");
         assert_eq!(keep(&[level[0], level[2]]), "one;\nthree;\n");
         assert_eq!(keep(&[level[1]]), "two;\n");
         assert_eq!(keep(&[]), "");
+    }
+
+    #[test]
+    fn a_python_block_is_never_empty() {
+        let text = b"def f():\n    a()\n    b()\n";
+        let level = edits(Pass::Statement, &[(13, 21), (21, 24)]);
+        let outline = Outline {
+            language: Language::Python,
+            blocks: vec![vec![(13, 21), (21, 24)]],
+            ..Default::default()
+        };
+        let keep = |kept: &[Edit]| String::from_utf8(apply(text, &outline, &level, kept)).unwrap();
+        assert_eq!(keep(&level[1..]), "def f():\n    b()\n");
+        assert_eq!(keep(&[]), "def f():\n    pass\n");
+        let body = edits(Pass::Body, &[(8, 24)]);
+        assert_eq!(
+            String::from_utf8(apply(text, &outline, &body, &[])).unwrap(),
+            "def f(): raise NotImplementedError\n"
+        );
     }
 
     #[test]
@@ -174,12 +209,12 @@ mod tests {
     fn replaces_bodies_and_removes_list_items() {
         let text = b"function f(a, b) { return a; }";
         let body = edits(Pass::Body, &[(16, 30)]);
-        let stubbed = String::from_utf8(apply(text, &body, &[])).unwrap();
+        let stubbed = String::from_utf8(apply(text, &Outline::default(), &body, &[])).unwrap();
         assert_eq!(stubbed, "function f(a, b) { throw 0; }");
         let list = edits(Pass::List, &[(11, 13), (13, 15)]);
-        let one = String::from_utf8(apply(text, &list, &list[..1])).unwrap();
+        let one = String::from_utf8(apply(text, &Outline::default(), &list, &list[..1])).unwrap();
         assert_eq!(one, "function f(a,) { return a; }");
-        let none = String::from_utf8(apply(text, &list, &[])).unwrap();
+        let none = String::from_utf8(apply(text, &Outline::default(), &list, &[])).unwrap();
         assert_eq!(none, "function f() { return a; }");
     }
 }

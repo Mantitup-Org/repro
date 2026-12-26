@@ -9,7 +9,7 @@ Paste this into the agent's chat, or into its instructions file, such as `AGENTS
 ```prompt
 <Describe the bug here.>
 
-Make a minimal reproduction of this bug with Repro, a command-line tool that shrinks a JavaScript or TypeScript project while the same failure keeps happening. Do not write the example yourself.
+Make a minimal reproduction of this bug with Repro, a command-line tool that shrinks a JavaScript, TypeScript or Python project while the same failure keeps happening. Do not write the example yourself.
 
 1. Check that `repro --version` works. If it does not, ask me before installing anything.
 2. Run `repro scan <project>` to list the failures. Then run `repro scan <project> --pick <number> --out <new folder>` for the failure this bug is about. If you already know the failure, use `repro reduce <project>` with `--diagnostic <code>`, `--run <command>`, `--test <name>` or `--build <command>` instead.

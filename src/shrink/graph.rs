@@ -1,16 +1,17 @@
-//! Which files import which, through relative imports.
+//! Which files import which, inside the project.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io;
 
 use super::Trials;
 use super::code::is_code;
+use crate::outline::{Import, Language};
 use crate::project::Files;
-use crate::typescript::Import;
+use crate::python;
 
 pub struct Graph {
-    /// For each code file, its relative imports and the file each one names
-    /// if the project has it.
+    /// For each code file, its imports and the file each one names if the
+    /// project has it.
     imports: BTreeMap<String, Vec<(Import, Option<String>)>>,
 }
 
@@ -22,7 +23,10 @@ impl Graph {
             let resolved = found
                 .into_iter()
                 .map(|import| {
-                    let file = resolve(name, &import.specifier, files);
+                    let file = match Language::of(name) {
+                        Some(Language::Python) => python::resolve(name, &import.specifier, files),
+                        _ => resolve(name, &import.specifier, files),
+                    };
                     (import, file)
                 })
                 .collect();

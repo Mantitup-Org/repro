@@ -20,7 +20,7 @@ const shareImage = {
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: "repro. Turn a big bug into a tiny reproduction. Open source for JavaScript and TypeScript.",
+  alt: "repro. Turn a big bug into a tiny reproduction. Open source for JavaScript, TypeScript and Python.",
 };
 
 export const metadata: Metadata = {

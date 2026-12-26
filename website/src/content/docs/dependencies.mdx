@@ -8,7 +8,7 @@ An npm lockfile is pruned to match, so `npm ci` installs exactly what is left.
 
 ## What always stays
 
-The package that runs the check, such as `typescript`, `vitest` or `jest`, is never removed.
+The package that runs the check, such as `typescript`, `vitest`, `jest` or `pytest`, is never removed.
 
 ## Results
 
@@ -22,10 +22,12 @@ The exported README lists the packages that were removed.
 
 ## Package managers
 
-| Lockfile | Dependencies |
+| Lockfile or manifest | Dependencies |
 | --- | --- |
 | `package-lock.json` | Removed, and the lockfile is pruned |
 | none | Removed from `package.json` |
+| `requirements*.txt`, `pyproject.toml` | Removed. See [Python](/docs/python#packages) |
+| `uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock` | Kept as they are |
 | pnpm, Yarn or Bun | Kept as they are, because Repro cannot update those lockfiles yet |
 
 ## Keep them all
@@ -38,4 +40,4 @@ repro reduce ./my-app --diagnostic TS2322 --keep-dependencies --out ../my-app-re
 
 ## Prove the lockfile is enough
 
-Without `--install`, the clean check reuses the packages already installed in your project. With it, Repro runs a fresh `npm ci --ignore-scripts` in the clean folder. This uses the network.
+Without `--install`, the clean check reuses the packages already installed in your project. With it, Repro runs a fresh `npm ci --ignore-scripts` in the clean folder, or for Python `pip install` in a new virtual environment. This uses the network.

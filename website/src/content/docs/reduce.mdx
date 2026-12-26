@@ -10,7 +10,7 @@ Use `reduce` when you know which failure you want to keep. Name exactly one:
 | `--run "<command>"` | An uncaught error from a command: the same message, thrown by a function with the same name. |
 | `--run "<command>" --wrong "<text>"` | [Wrong output](/docs/wrong-output): the same line with the wrong text. |
 | `--run "<command>" --request "<request>"` | [A wrong API answer](/docs/api-errors): the same request with the same `--status` or `--empty` field. |
-| `--test "<name>"` | A failing Vitest or Jest test whose name contains the text: the same test and failure message. |
+| `--test "<name>"` | A failing Vitest, Jest, pytest or unittest test whose name contains the text: the same test and failure message. |
 | `--build "<command>"` | A failing build: the same error line. By default, the first error the build prints. |
 
 ```sh

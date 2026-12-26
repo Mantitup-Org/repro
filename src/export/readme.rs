@@ -7,7 +7,8 @@ use crate::oracle::Failure;
 pub struct Versions {
     /// For example `TypeScript 5.9.3` or `Vitest 3.2.4`.
     pub tool: Option<String>,
-    pub node: String,
+    /// For example `Node.js 24.0.0` or `Python 3.12.4`.
+    pub runtime: String,
 }
 
 pub struct Readme<'a> {
@@ -21,6 +22,8 @@ pub struct Readme<'a> {
     /// What else people need to know about the failure or the folder.
     pub notes: &'a [&'a str],
     pub removed_dependencies: &'a [String],
+    /// The files they were removed from, such as `package.json`.
+    pub manifests: &'a str,
     pub versions: &'a Versions,
     /// How the clean replay went, as one or more sentences.
     pub status: &'a str,
@@ -61,14 +64,15 @@ Expected failure:
         if !self.removed_dependencies.is_empty() {
             writeln!(
                 f,
-                "These dependencies were removed from `package.json` because the failure \
+                "These dependencies were removed from {} because the failure \
                  does not need them: {}.\n",
+                self.manifests,
                 self.removed_dependencies.join(", ")
             )?;
         }
         let found_with = match &self.versions.tool {
-            Some(tool) => format!("{tool} and Node.js {}", self.versions.node),
-            None => format!("Node.js {}", self.versions.node),
+            Some(tool) => format!("{tool} and {}", self.versions.runtime),
+            None => self.versions.runtime.clone(),
         };
         writeln!(
             f,
@@ -88,7 +92,7 @@ mod tests {
         let target = failure(&Diagnostic::parse("a.ts(1,2): error TS2322: No.").unwrap());
         let versions = Versions {
             tool: Some("TypeScript 5.9.3".into()),
-            node: "24.0.0".into(),
+            runtime: "Node.js 24.0.0".into(),
         };
         let commands = [
             "npm ci --ignore-scripts".to_owned(),
@@ -101,6 +105,7 @@ mod tests {
             commands: &commands,
             notes: &["It prints the line above."],
             removed_dependencies: &[],
+            manifests: "`package.json`",
             versions: &versions,
             status: "Verified.",
         };

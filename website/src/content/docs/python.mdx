@@ -1,0 +1,67 @@
+Repro reduces Python projects the same way as JavaScript and TypeScript ones: it removes your code until only the failure is left, and replays the result twice in a clean folder.
+
+```sh
+repro scan ./my-app --run "python main.py"
+repro reduce ./my-app --run "python main.py" --out ../my-app-repro
+```
+
+## Requirements
+
+- **Python 3.8 or later**, and the project's packages, installed.
+- **Node.js 18 or later**, because Repro is installed with npm.
+
+Repro uses the Python of your project: `.venv` or another virtual environment in the project or above it in the same repository, then the active one, then the `python` on your path. The first line of its output names the version.
+
+## Failures
+
+| Failure | What stays the same |
+| --- | --- |
+| `--run "python main.py"` | An uncaught error: the same class and message, raised by a function with the same name. |
+| `--run "python main.py" --wrong "Total: None"` | Wrong output from a command that does not fail. |
+| `--test "<name>"` | One failing pytest or unittest test, with the same message. |
+| `--build "mypy ."` | An error of a type checker, linter or other tool: the same error line. |
+
+[`repro scan`](/docs/scan) finds pytest or unittest by itself, and mypy if the project is set up for it. [`repro bisect`](/docs/bisect) works with Python commands and tests too.
+
+Commands such as `uv run main.py` and `poetry run pytest` work if the project has a virtual environment. Repro then runs `main.py` with that environment directly.
+
+## Tests
+
+Repro uses pytest if it is installed, and unittest otherwise. Fixtures in `conftest.py` are reduced with the rest of the code. For a test with parameters, `--test "test_parse[a=b]"` keeps one case.
+
+pytest stays loaded between checks, and the project's modules are loaded again each time. At the end of each round a fresh run confirms the result, and if the two ever disagree, Repro goes back to fresh runs. See [Speed](/docs/speed).
+
+## Packages
+
+Once the code is small, Repro tries removing each dependency from `requirements*.txt` files and `pyproject.toml`. A package that is no longer listed is hidden from the copy, together with the packages only it used, so code that still needs it fails.
+
+Projects with a `uv.lock`, `poetry.lock`, `pdm.lock` or `Pipfile.lock` keep their dependencies, because Repro cannot update those lockfiles yet.
+
+With `--install`, the final check creates a new virtual environment and runs `pip install` in it. This uses the network, and can run the build scripts of packages. It works for requirements files and `pyproject.toml`, but not for the lockfiles above.
+
+If your own project is installed with `pip install -e .`, Repro makes sure that the copy is imported, and not your original files. If a run still loads code from the original project, that run does not count.
+
+## Example
+
+The [bookings example](https://github.com/Mantitup-Org/repro/tree/main/examples/bookings) has two bugs. One stops the program:
+
+```text
+AttributeError: 'NoneType' object has no attribute 'percent'
+```
+
+```sh
+repro reduce examples/bookings --run "python main.py" --out ../bookings-repro
+```
+
+Repro reduced it from **11 files and 172 lines to 1 file and 54 lines** in about 75 seconds. The other is a failing pytest test, which went to **1 file and 37 lines**.
+
+## Limits
+
+- [`--record`, `--request`](/docs/api-errors), [`repro crash`](/docs/crash) and [`repro dependencies`](/docs/dependency-detective) work with Node.js only.
+- The Django test runner is not supported, and Django projects have not been tested yet.
+- If the failure depends on the order of a `set`, set `PYTHONHASHSEED` in your shell and pass it with `--env PYTHONHASHSEED`. Otherwise the two first runs can disagree.
+- Notebooks are not reduced.
+
+<Callout type="warning" title="This runs your code">
+  Commands and tests run the project's code with your permissions, many times. See [Safety and privacy](/docs/safety).
+</Callout>

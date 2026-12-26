@@ -8,8 +8,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Once};
 use std::time::Duration;
 
-use super::dependencies::PackageGraph;
+use super::dependencies::{Manifests, PackageGraph};
 use super::files::{Files, canonical, write_file, write_files};
+use crate::python;
 use crate::typescript::Compiler;
 
 /// A new lock file is unlocked for a moment, so younger ones are left alone.
@@ -83,7 +84,8 @@ impl Workspace {
     }
 
     /// From now on, show only the installed packages that the current
-    /// `package.json` needs. Links to the others are moved aside.
+    /// manifests need. Links to the others are moved aside, and Python is told
+    /// which to hide.
     pub fn use_packages(&mut self, packages: Arc<PackageGraph>) -> io::Result<()> {
         self.packages = Some(packages);
         self.show_needed_packages()
@@ -91,7 +93,7 @@ impl Workspace {
 
     /// Hold exactly `sources`, and drop anything the last run wrote, including
     /// folders left empty.
-    /// A `package.json` among the sources replaces the original.
+    /// A manifest among the sources replaces the original.
     pub fn set_sources(&mut self, sources: &Files) -> io::Result<()> {
         self.remove_extra_files(&self.dir, "", sources)?;
         for (name, content) in sources {
@@ -116,11 +118,17 @@ impl Workspace {
         let Some(packages) = &self.packages else {
             return Ok(());
         };
-        let manifest = self
-            .sources
-            .get("package.json")
-            .or_else(|| self.fixed.get("package.json"));
-        let hide: BTreeSet<String> = match manifest.and_then(|m| packages.needed(m)) {
+        let mut manifests = Files::new();
+        for name in packages.manifests.names() {
+            if let Some(text) = self.sources.get(name).or_else(|| self.fixed.get(name)) {
+                manifests.insert(name.to_owned(), text.clone());
+            }
+        }
+        let needed = match manifests.is_empty() {
+            true => None,
+            false => packages.needed(&manifests),
+        };
+        let hide: BTreeSet<String> = match needed {
             Some(needed) => packages
                 .names()
                 .filter(|name| !needed.contains(*name))
@@ -128,6 +136,10 @@ impl Workspace {
                 .collect(),
             None => BTreeSet::new(),
         };
+        if let Manifests::Python(_) = packages.manifests {
+            let names: Vec<&str> = hide.iter().map(String::as_str).collect();
+            return write_file(&self.dir, python::HIDDEN, names.join("\n").as_bytes());
+        }
         let modules = self.dir.join("node_modules");
         let shown = modules.clone();
         let hidden = modules.join(HIDDEN);

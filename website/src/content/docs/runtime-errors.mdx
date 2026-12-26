@@ -2,9 +2,9 @@
 repro reduce ./my-app --run "node src/index.js" --out ../my-app-repro
 ```
 
-`--run` keeps an uncaught error from a command. A candidate counts as the same failure when Node.js prints the same error message, thrown by a function with the same name. File paths and line numbers may change.
+`--run` keeps an uncaught error from a command. A candidate counts as the same failure when Node.js or Python prints the same error message, thrown by a function with the same name. File paths and line numbers may change.
 
-The command runs in the system shell, `cmd` on Windows and `sh` elsewhere, from the top of a copy of the project. It can be anything that ends up running Node.js, such as `node src/index.js`, `npx tsx src/main.ts` or `npm run seed`.
+The command runs in the system shell, `cmd` on Windows and `sh` elsewhere, from the top of a copy of the project. It can be anything that ends up running Node.js or [Python](/docs/python), such as `node src/index.js`, `npx tsx src/main.ts`, `npm run seed` or `python main.py`.
 
 ## Example
 
@@ -38,5 +38,5 @@ repro scan ./my-app --run "node src/index.js" --run "node scripts/import.js"
 </Callout>
 
 <Callout type="note">
-  Only errors printed by Node.js are read. Errors that happen in a browser can be [reported](/docs/browser-errors), but not reproduced yet.
+  Only errors printed by Node.js and Python are read. Errors that happen in a browser can be [reported](/docs/browser-errors), but not reproduced yet.
 </Callout>

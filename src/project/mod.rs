@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::path::Path;
 
-pub use dependencies::{Dependency, PackageGraph, declared, prune_lock, without};
+pub use dependencies::{Dependency, Manifests, PackageGraph, declared, prune_lock};
 pub use files::{Files, canonical, count_lines, write_files};
 pub use package_manager::PackageManager;
 pub use workspace::Workspace;
@@ -117,9 +117,11 @@ fn sensitive_name(name: &str) -> bool {
             .any(|end| name.ends_with(end))
         || [
             ".npmrc",
+            ".pypirc",
             ".netrc",
             "credentials.json",
             "secrets.json",
+            "secrets.toml",
             "service-account.json",
         ]
         .contains(&name)

@@ -1,11 +1,11 @@
 ---
 name: repro
-description: Shrink a failing JavaScript or TypeScript project to a minimal, verified reproduction with the Repro command-line tool. Use when a bug needs a small example for an issue report, when a project is too large to debug directly, or when asked for a minimal reproduction of a TypeScript error, an uncaught error, wrong output, an API error, a failing Vitest or Jest test, or a failing build.
+description: Shrink a failing JavaScript, TypeScript or Python project to a minimal, verified reproduction with the Repro command-line tool. Use when a bug needs a small example for an issue report, when a project is too large to debug directly, or when asked for a minimal reproduction of a TypeScript error, an uncaught error, wrong output, an API error, a failing Vitest, Jest, pytest or unittest test, or a failing build.
 ---
 
 # Repro
 
-Repro is a command-line program that cuts a JavaScript or TypeScript project down to the few files and lines that still show one failure. It never writes new code. It removes and stubs what is already there, keeps a change only when the failure is exactly the same, and replays the result twice in a clean folder.
+Repro is a command-line program that cuts a JavaScript, TypeScript or Python project down to the few files and lines that still show one failure. It never writes new code. It removes and stubs what is already there, keeps a change only when the failure is exactly the same, and replays the result twice in a clean folder.
 
 Use it instead of writing a minimal example yourself. An example you write is new code and can fail differently; a Repro result is the user's own code and fails the same way.
 
@@ -13,6 +13,7 @@ Use it instead of writing a minimal example yourself. An example you write is ne
 
 - Check that it is installed: `repro --version`. If it is not, run it with `npx @mantitup/repro` in place of `repro`, or install it with `npm install --global @mantitup/repro`. Both download the package, so ask the user first.
 - Node.js must be on the path, and the project's dependencies must be installed, so `node_modules` exists. Repro uses the project's own TypeScript, test runner and build tools.
+- For a Python project, Python 3.8 or later and the project's packages must be installed, best in a `.venv` in the project. Repro finds that environment by itself. Node.js is only needed to install Repro.
 - Repro never changes the project. It works on a temporary copy and writes its result to a new folder outside the project. The `--out` folder must not exist yet, or be empty.
 
 ## Safety
@@ -25,7 +26,7 @@ Use it instead of writing a minimal example yourself. An example you write is ne
 repro scan <project>
 ```
 
-This finds the project's checks (TypeScript, Vitest or Jest, the build script), runs them and lists every failure with a number. When it is not run in a terminal it only lists them and exits with 0; it never waits for input. Then reduce the ones you need:
+This finds the project's checks (TypeScript, Vitest or Jest, the build script; for Python pytest or unittest, and mypy if it is configured), runs them and lists every failure with a number. When it is not run in a terminal it only lists them and exits with 0; it never waits for input. Then reduce the ones you need:
 
 ```sh
 repro scan <project> --pick 1,3 --out <folder>
@@ -46,6 +47,9 @@ repro reduce <project> --run "node src/index.js" --record --out <folder>
 repro reduce <project> --run "node src/index.js" --request "GET /orders/5" --status 500 --out <folder>
 repro reduce <project> --test "applies a discount code" --out <folder>
 repro reduce <project> --build "npm run build" --out <folder>
+repro reduce <project> --run "python main.py" --out <folder>
+repro reduce <project> --test "test_applies_discount" --out <folder>
+repro reduce <project> --build "mypy ." --out <folder>
 ```
 
 - `--wrong` keeps a wrong line of output from a command that does not fail. Give it as much of the line as you can. Then check that the remaining code still has the user's mistake: Repro keeps the line, not its reason.
@@ -53,11 +57,14 @@ repro reduce <project> --build "npm run build" --out <folder>
 - `--request` keeps a wrong API answer, with `--status <code>` or `--empty <field>`, such as `--empty customer.email`. It records too.
 - The command must end by itself. For a server, use `repro crash`, below.
 - `--test` takes the test's name or part of it.
+- `--record` and `--request` do not work with Python yet. Do not put `PYTHONPATH=` in a command: set it in the shell and add `--env PYTHONPATH`.
 - When several failures match, choose one with `--pick <number>`.
 - For a TypeScript project with several configurations, add `--project tsconfig.app.json`.
 - Commands see only a short list of environment variables. Pass others the project needs with `--env NAME`, once per variable.
 
 ## Reduce an error of a running server
+
+Only for Node.js.
 
 ```sh
 npm install @mantitup/repro
@@ -75,7 +82,7 @@ npx @mantitup/repro crash <project> <id> --out <folder>
 
 - When standard output is not a terminal, it holds only the path of each reproduction folder, one per line. Progress and summaries go to standard error.
 - Exit codes: `0` done and verified, `1` failed or the reproduction is unverified, `2` wrong arguments.
-- Each folder holds the remaining source, `package.json` and the lockfile without the dependencies the failure does not need, and a `README.md` with the commands to run, the expected failure, the tool versions and a **Status** line.
+- Each folder holds the remaining source, `package.json` and the lockfile (or `requirements.txt` and `pyproject.toml`) without the dependencies the failure does not need, and a `README.md` with the commands to run, the expected failure, the tool versions and a **Status** line.
 - If the README says `UNVERIFIED`, tell the user. Do not present it as verified.
 
 ## Time
@@ -94,6 +101,6 @@ Give the command a timeout of at least 10 minutes, or run it in the background. 
 
 - The bug is only visible in a browser, such as a broken layout, and no test fails because of it.
 - The failure comes and goes. Repro runs the check twice first and stops if the runs disagree.
-- The project is not JavaScript or TypeScript.
+- The project is not JavaScript, TypeScript or Python.
 
 Full documentation: https://github.com/Mantitup-Org/repro

@@ -1,4 +1,5 @@
-//! Recognize the same uncaught JavaScript error after the code has moved.
+//! Recognize the same uncaught error after the code has moved. Python errors
+//! are read by `traceback`.
 //!
 //! Node.js prints the code location, the error and its stack:
 //!
@@ -16,13 +17,14 @@
 
 use super::command::without_positions;
 use super::failure::{Check, Failure};
+use super::traceback;
 
 /// Read the cleaned output of a finished command.
 pub fn read(code: Option<i32>, stderr: &str) -> Check {
     if code == Some(0) {
         return Check::Report(Vec::new());
     }
-    match parse(stderr) {
+    match traceback::parse(stderr).or_else(|| parse(stderr)) {
         Some(failure) => Check::Report(vec![failure]),
         None => Check::Inconclusive("Command failed without a recognizable error".to_owned()),
     }

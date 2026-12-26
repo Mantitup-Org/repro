@@ -56,6 +56,12 @@ fn snapshot(root: &Path, hash: &str, check: &ReduceOptions) -> io::Result<Worksp
         return Err(io::Error::other("Tracked node_modules is unsupported."));
     }
     if check.settings.install {
+        if !work.path().join("package.json").is_file() {
+            return Err(io::Error::other(
+                "--install works with npm projects. Without it, every revision uses the packages \
+                 that are installed now.",
+            ));
+        }
         npm(&work, "ci", check)?;
     } else if root.join("node_modules").is_dir() {
         let compiler = Compiler::new(
@@ -101,12 +107,12 @@ pub(super) fn search(
     } else {
         "Using current installed packages for all revisions"
     });
-    let report = observe(&snapshot(root, &bad, check)?, check, None)?;
+    let report = observe((&snapshot(root, &bad, check)?, root), check, None)?;
     let target = reduce::choose(&report, check)?;
     ui.info(format!("Tracking {target}"));
     let probe = |hash: &str| -> io::Result<bool> {
         let result = snapshot(root, hash, check)
-            .and_then(|work| observe(&work, check, Some(target)))
+            .and_then(|work| observe((&work, root), check, Some(target)))
             .and_then(|report| fails(&report, target))
             .map_err(|err| io::Error::other(format!("Cannot classify {hash}: {err}")))?;
         ui.info(format!(

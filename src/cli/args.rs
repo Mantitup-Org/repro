@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use repro::oracle::Runner;
 use repro::oracle::api::{Expected, Request};
 
 pub const USAGE: &str = "\
@@ -23,7 +24,8 @@ dependencies tests direct npm rollbacks offline. --install allows npm downloads.
 Both accept --pick, --project, --timeout and --env. Use only trusted code.
 
 scan finds the project's checks (TypeScript, Vitest or Jest, the build
-script), runs them, lists every failure and reduces the ones you choose.
+script; for Python pytest or unittest, and mypy), runs them, lists every
+failure and reduces the ones you choose.
 
 crash shows an error of a running Node.js app again and reduces it. Start the
 app with: node --require @mantitup/repro/catch server.js
@@ -32,13 +34,15 @@ Without an id, it lists what was caught.
 The failure to keep, one of:
   --diagnostic <code>     A TypeScript error, such as TS2322
   --run <command>         An uncaught error from a command, such as \"node src/index.js\"
+                          or \"python main.py\"
   --run <command> --wrong <text>
                           Wrong output, such as --wrong \"Total: NaN\"
   --run <command> --request <request> --status <code> | --empty <field>
                           A wrong API answer, such as --request \"GET /orders/5\"
                           with --status 500 or --empty customer.email
-  --test <name>           A failing Vitest or Jest test, by its name or part of it
-  --build <command>       A failing build, such as \"npm run build\"
+  --test <name>           A failing Vitest, Jest, pytest or unittest test, by its name
+                          or part of it
+  --build <command>       A failing build, such as \"npm run build\" or \"mypy .\"
 
 Options for scan:
   --all                   Reduce every failure found
@@ -61,8 +65,10 @@ Options for crash:
                           (repeatable)
 
 Options for all of them:
-  --install               Verify with a fresh `npm ci` (uses the network)
-  --keep-dependencies     Do not remove dependencies from package.json
+  --install               Verify with a fresh `npm ci`, or `pip install` into a new
+                          virtual environment (uses the network)
+  --keep-dependencies     Do not remove dependencies from package.json or from
+                          requirements files and pyproject.toml
   --env <name>            Pass this environment variable to commands (repeatable)
   --time-limit <seconds>  Stop searching and keep the best result [600]
   --timeout <seconds>     Longest single check [60]
@@ -163,6 +169,9 @@ pub struct ReduceOptions {
     pub config: String,
     /// The exact failure to keep, from a scan. Not a command-line option.
     pub exact: Option<String>,
+    /// The test runner that reported the failure, from a scan. Not an option
+    /// either.
+    pub runner: Option<Runner>,
     /// Record the command's API answers and use them in every check.
     pub record: bool,
     /// Use what was saved when a running app failed. Not an option either.
@@ -304,6 +313,7 @@ fn parse_check(name: &str, mut args: impl Iterator<Item = String>) -> Result<Com
         pick,
         config,
         exact: None,
+        runner: None,
         crash: None,
         settings,
     };
@@ -513,7 +523,10 @@ fn parse_code(text: &str) -> Result<String, String> {
     let upper = text.to_ascii_uppercase();
     let digits = upper.strip_prefix("TS").unwrap_or(&upper);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(format!("{text} is not a TypeScript error code"));
+        return Err(format!(
+            "{text} is not a TypeScript error code. For a Python type checker, use --build, such as \
+             --build \"mypy .\""
+        ));
     }
     Ok(format!("TS{digits}"))
 }

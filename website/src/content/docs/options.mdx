@@ -2,8 +2,8 @@ These options work with both [`scan`](/docs/scan) and [`reduce`](/docs/reduce).
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `--install` | off | Verify with a fresh `npm ci --ignore-scripts`. This uses the network and needs an npm lockfile. |
-| `--keep-dependencies` | off | Leave `package.json` and the lockfile as they are. |
+| `--install` | off | Verify with a fresh `npm ci --ignore-scripts`. This uses the network and needs an npm lockfile. For Python, `pip install` in a new virtual environment. |
+| `--keep-dependencies` | off | Leave `package.json` and the lockfile, or the Python manifests, as they are. |
 | `--env <name>` | none | Pass this environment variable to commands and test runners. Repeat it for more. |
 | `--time-limit <seconds>` | `600` | Stop searching and export the best result so far. |
 | `--timeout <seconds>` | `60` | The longest a single check may take. Raise it for slow builds. |
@@ -11,7 +11,7 @@ These options work with both [`scan`](/docs/scan) and [`reduce`](/docs/reduce).
 
 ## The clean check
 
-Before it writes a folder, Repro runs the result twice in a clean directory. Without `--install`, that directory reuses the packages already installed in your project, and the exported README says so. With `--install`, Repro runs `npm ci` in it instead, which proves the lockfile is enough.
+Before it writes a folder, Repro runs the result twice in a clean directory. Without `--install`, that directory reuses the packages already installed in your project, and the exported README says so. With `--install`, Repro runs `npm ci` or `pip install` in it instead, which proves the lockfile is enough.
 
 ## Environment variables
 

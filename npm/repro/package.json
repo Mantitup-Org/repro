@@ -1,7 +1,7 @@
 {
   "name": "@mantitup/repro",
   "version": "0.0.0",
-  "description": "Turn a big bug into a tiny reproduction. Repro shrinks a JavaScript or TypeScript project to the few lines that still fail.",
+  "description": "Turn a big bug into a tiny reproduction. Repro shrinks a JavaScript, TypeScript or Python project to the few lines that still fail.",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -15,6 +15,7 @@
     "bug report",
     "typescript",
     "javascript",
+    "python",
     "delta debugging",
     "cli"
   ],

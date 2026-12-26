@@ -1,0 +1,3 @@
+# The code needs none of these. pytest runs the tests.
+pytest>=8
+requests>=2.31

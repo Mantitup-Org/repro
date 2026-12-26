@@ -7,11 +7,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::code;
-use super::hollow::Values;
+use super::hollow::{self, Values};
 use super::worker::{Judged, Worker};
 use crate::oracle::{Check, Failure, Focus, Oracle, Verdict};
+use crate::outline::{Facts, Language, Outline};
 use crate::project::{Files, PackageGraph, Workspace};
-use crate::typescript::Outline;
+use crate::python;
 use std::sync::Arc;
 
 /// Called after every compiler run with the run count, the candidate and
@@ -24,6 +25,8 @@ pub const NO_PARSER: &str = "the project has no TypeScript parser";
 pub struct Trials<'a> {
     oracle: &'a Oracle,
     workers: Vec<Worker<'a>>,
+    /// Reads Python files.
+    python: Option<python::Server>,
     target: &'a Failure,
     /// Every failure in the original. For most kinds, any other failure
     /// rejects a candidate.
@@ -64,6 +67,10 @@ impl<'a> Trials<'a> {
         assert!(!workspaces.is_empty(), "trials need a workspace");
         Self {
             oracle,
+            python: oracle
+                .python
+                .as_ref()
+                .map(|python| python.server(oracle.compiler.limits)),
             focus,
             workers: workspaces
                 .into_iter()
@@ -96,7 +103,7 @@ impl<'a> Trials<'a> {
 
     /// Keep a compiler loaded in each workspace to outline files, and,
     /// where possible, something that checks candidates quickly: the
-    /// compiler for TypeScript errors, Vitest for a failing test. A quick
+    /// compiler for TypeScript errors, the test runner for a failing test. A quick
     /// check is used only if it reports exactly what the real check
     /// reported for `original`. Returns whether it is used.
     ///
@@ -104,7 +111,9 @@ impl<'a> Trials<'a> {
     /// results for real.
     pub fn start_servers(&mut self, original: &Files) -> io::Result<bool> {
         self.confirmed.insert(key(original));
-        self.values = self.oracle.is_quiet().then(|| Values::of(original));
+        if self.oracle.is_quiet(Some(self.target)) {
+            self.values = Some(Values::of(self.facts(original)?));
+        }
         let compiler = &self.oracle.compiler;
         for worker in &mut self.workers {
             if compiler.has_parser() {
@@ -114,17 +123,22 @@ impl<'a> Trials<'a> {
         }
         let first = &mut self.workers[0];
         first.workspace.set_sources(original)?;
-        let agrees = matches!(
-            first.quick_check(self.oracle)?,
-            Some(Check::Report(found)) if found == self.known
-        );
+        // The second answer shows whether one run changes the next.
+        let mut agrees = true;
+        for _ in 0..2 {
+            agrees = agrees
+                && matches!(
+                    first.quick_check(self.oracle)?,
+                    Some(Check::Report(found)) if found == self.known
+                );
+        }
         if !agrees {
             self.stop_server_checks();
         }
         Ok(agrees)
     }
 
-    /// From now on, each candidate's `package.json` decides which installed
+    /// From now on, each candidate's manifests decide which installed
     /// packages its copy shows.
     pub fn use_packages(&mut self, packages: &Arc<PackageGraph>) -> io::Result<()> {
         // A loaded test runner would keep the packages it already read.
@@ -171,12 +185,13 @@ impl<'a> Trials<'a> {
         let keys: Vec<u64> = candidates.iter().map(key).collect();
         let mut pending: Vec<usize> = Vec::new();
         let mut remembered = None;
-        if let Some(values) = &self.values {
+        if let Some(values) = self.values.take() {
             for (key, candidate) in keys.iter().zip(candidates) {
-                if !self.answers.contains_key(key) && values.missing_in(candidate) {
+                if !self.answers.contains_key(key) && values.missing_in(&self.facts(candidate)?) {
                     self.answers.insert(*key, false);
                 }
             }
+            self.values = Some(values);
         }
         for (i, key) in keys.iter().enumerate() {
             match self.answers.get(key) {
@@ -232,6 +247,26 @@ impl<'a> Trials<'a> {
         Ok(accepted)
     }
 
+    /// What the code in `files` sets, reads, returns and passes.
+    fn facts(&mut self, files: &Files) -> io::Result<Facts> {
+        let mut facts = hollow::facts(files);
+        for name in files.keys() {
+            if Language::of(name) == Some(Language::Python) {
+                facts.add(self.outline(files, name)?.facts);
+            }
+        }
+        Ok(facts)
+    }
+
+    /// One file from several Python files, or `None` if they need to stay
+    /// apart.
+    pub fn merge_python(&mut self, parts: &[python::Part]) -> io::Result<Option<String>> {
+        match &mut self.python {
+            Some(server) => server.merge(parts),
+            None => Ok(None),
+        }
+    }
+
     /// The pieces of one file. Without a parser, or if the file cannot be
     /// parsed, each line is a piece.
     pub fn outline(&mut self, sources: &Files, name: &str) -> io::Result<Outline> {
@@ -242,6 +277,18 @@ impl<'a> Trials<'a> {
         // Pages and styles are always taken line by line.
         if !code::is_code(name) {
             let outline = Outline::lines(&sources[name]);
+            self.outlines.insert(id, outline.clone());
+            return Ok(outline);
+        }
+        if Language::of(name) == Some(Language::Python) {
+            let parsed = match &mut self.python {
+                Some(server) => server.outline(&sources[name])?,
+                None => Err("the command does not run Python".to_owned()),
+            };
+            let outline = parsed.unwrap_or_else(|reason| {
+                self.line_by_line.insert(name.to_owned(), reason);
+                python::outline_lines(&sources[name])
+            });
             self.outlines.insert(id, outline.clone());
             return Ok(outline);
         }

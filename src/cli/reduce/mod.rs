@@ -4,16 +4,18 @@ mod summary;
 
 use std::fs;
 use std::io::{self, IsTerminal};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use repro::export::{self, Packages, Readme, Replay, Versions};
 use repro::oracle::api::{Expected, MISSED, RECORDING_NAME, Recording, SCRIPT, SCRIPT_NAME};
-use repro::oracle::{Check, Failure, Kind, Oracle, TestRunner};
+use repro::oracle::{Check, Failure, Kind, Oracle, Runner, TestRunner};
 use repro::project::{
-    Files, PackageGraph, PackageManager, Project, Workspace, canonical, count_lines, declared,
-    prune_lock,
+    Files, Manifests, PackageGraph, PackageManager, Project, Workspace, canonical, count_lines,
+    declared, prune_lock,
 };
+use repro::python::{self, INSTALLERS, Python, manifest};
 use repro::runner::{self, Limits};
 use repro::shrink::{NO_PARSER, Trials, reduce_dependencies, shrink};
 use repro::typescript::Compiler;
@@ -31,16 +33,19 @@ const NPM_LOCKS: [&str; 2] = ["package-lock.json", "npm-shrinkwrap.json"];
 
 pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
     ui.banner("reduce", format!("/   {}", options.project.display()));
-    let mut oracle = open_project(options)?;
+    let mut oracle = open_project(options, &options.project)?;
     let root = oracle.compiler.root.clone();
     let out = export::check_destination(&options.out, &root)?;
     let versions = Versions {
         tool: tool_version(&oracle)?,
-        node: node_version()?,
+        runtime: match &oracle.python {
+            Some(python) => format!("Python {}", python.version),
+            None => format!("Node.js {}", node_version()?),
+        },
     };
     ui.ok(match &versions.tool {
-        Some(tool) => format!("{tool} · Node.js {}", versions.node),
-        None => format!("Node.js {}", versions.node),
+        Some(tool) => format!("{tool} · {}", versions.runtime),
+        None => versions.runtime.clone(),
     });
     let mut project = match oracle.kind {
         Kind::TypeScript => Project::load(&oracle.compiler)?,
@@ -58,9 +63,16 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
     for (name, reason) in &project.left_out {
         ui.warn(format!("Left out {name} because {reason}."));
     }
-    let manager = PackageManager::detect(&project.fixed);
-    if options.settings.install && manager != Some(PackageManager::Npm) {
+    let manager = PackageManager::detect(&project.fixed).filter(|_| oracle.python.is_none());
+    let locked = manifest::Manager::detect(&project.fixed).filter(|_| oracle.python.is_some());
+    if options.settings.install && oracle.python.is_none() && manager != Some(PackageManager::Npm) {
         return Err(io::Error::other("--install needs an npm lockfile"));
+    }
+    if options.settings.install && locked.is_some() {
+        return Err(io::Error::other(
+            "--install works with requirements files and pyproject.toml, not with the lockfile \
+             of another tool yet.",
+        ));
     }
 
     if options.record {
@@ -86,7 +98,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
     let checked = Instant::now();
     let mut known = baseline(&oracle, &workspaces[0])?;
     let limits = oracle.compiler.limits;
-    if oracle.has_recording() || oracle.is_quiet() {
+    if oracle.has_recording() || oracle.is_quiet(None) {
         // Without its last lines, a command may wait forever, for example
         // for a server it no longer stops. Nobody has to wait that long.
         let usual = checked.elapsed() / 2;
@@ -142,15 +154,23 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
     let sources = shrink(&mut trials, project.sources.clone())?;
 
     // Dependencies come last, once the code that used them is gone.
-    let mut reduced: Option<(Vec<u8>, Arc<PackageGraph>)> = None;
-    match dependency_plan(options, &project, manager) {
+    let mut reduced: Option<(Files, Arc<PackageGraph>)> = None;
+    let plan = match &oracle.python {
+        Some(_) => python_dependency_plan(options, &project, locked),
+        None => dependency_plan(options, &project, manager),
+    };
+    match plan {
         Ok(()) => {
-            let modules = root.join("node_modules");
-            let graph = Arc::new(PackageGraph::read(&oracle.compiler, &modules)?);
-            trials.use_packages(&graph)?;
-            let manifest = &project.fixed["package.json"];
             let keep = oracle.tool_packages();
-            if let Some(smaller) = reduce_dependencies(&mut trials, &sources, manifest, &keep)? {
+            let graph = Arc::new(match &oracle.python {
+                Some(python) => {
+                    PackageGraph::python(python, manifest::manifests(&project.fixed), &keep)
+                }
+                None => PackageGraph::read(&oracle.compiler, &root.join("node_modules"))?,
+            });
+            trials.use_packages(&graph)?;
+            let manifests = (&graph.manifests, &project.fixed);
+            if let Some(smaller) = reduce_dependencies(&mut trials, &sources, manifests, &keep)? {
                 reduced = Some((smaller, graph));
             }
         }
@@ -158,7 +178,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         Err(None) => {}
     }
     let trial_count = trials.count;
-    report(ui, &trials);
+    report(ui, &trials, &sources);
     // This also clears the progress line.
     drop(trials);
     let elapsed = started.elapsed();
@@ -169,33 +189,61 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
 
     let mut files = project.fixed.clone();
     files.extend(sources.clone());
-    let mut removed_dependencies = Vec::new();
-    if let Some((manifest, _)) = &reduced {
-        let after = declared(manifest).unwrap_or_default();
-        removed_dependencies = declared(&project.fixed["package.json"])
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|d| !after.contains(d))
-            .map(|d| d.name)
-            .collect();
-        for lock in NPM_LOCKS {
-            if let Some(pruned) = files.get(lock).and_then(|l| prune_lock(l, manifest)) {
-                files.insert(lock.to_owned(), pruned.into());
+    let mut removed_dependencies: Vec<String> = Vec::new();
+    let mut manifests = String::new();
+    if let Some((smaller, graph)) = &reduced {
+        let after = graph.manifests.declared(smaller).unwrap_or_default();
+        let before = graph.manifests.declared(&project.fixed);
+        for dependency in before.unwrap_or_default() {
+            if !after.contains(&dependency) && !removed_dependencies.contains(&dependency.name) {
+                removed_dependencies.push(dependency.name);
             }
         }
-        files.insert("package.json".to_owned(), manifest.clone().into());
+        if graph.manifests == Manifests::Npm {
+            for lock in NPM_LOCKS {
+                let pruned = files
+                    .get(lock)
+                    .and_then(|lock| prune_lock(lock, &smaller["package.json"]));
+                if let Some(pruned) = pruned {
+                    files.insert(lock.to_owned(), pruned.into());
+                }
+            }
+        }
+        let changed = smaller
+            .iter()
+            .filter(|(name, text)| project.fixed[*name] != **text);
+        manifests = changed
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>()
+            .join(" and ");
+        files.extend(smaller.clone());
         ui.ok(format!(
-            "Removed {} from package.json",
+            "Removed {} from {manifests}",
             count(removed_dependencies.len(), "dependency")
         ));
     }
     export::write(&out, &files)?;
-    let packages = if options.settings.install {
-        Packages::Installed
-    } else {
-        Packages::Linked(&project.package_dirs, reduced.as_ref().map(|(_, g)| g))
+    let installs = python_installs(&oracle, &files);
+    let graph = reduced.as_ref().map(|(_, graph)| graph);
+    let packages = match (options.settings.install, &oracle.python) {
+        (true, Some(_)) => Packages::Environment(&installs),
+        (true, None) => Packages::Installed,
+        (false, _) => Packages::Linked(&project.package_dirs, graph),
     };
-    let linked = !project.package_dirs.is_empty();
+    let linked = match &oracle.python {
+        // Everything the manifests do not name was hidden.
+        Some(python) => match graph.and_then(|graph| graph.needed(&files)) {
+            Some(needed) => needed
+                .iter()
+                .any(|name| !INSTALLERS.contains(&name.as_str())),
+            None => python.has_packages(),
+        },
+        None => !project.package_dirs.is_empty(),
+    };
+    let installer = options.settings.install.then_some(match &oracle.python {
+        Some(_) => "pip install",
+        None => "npm ci",
+    });
     oracle.compiler.limits = limits;
     let replay = export::replay(&oracle, &out, files.keys(), packages, &target, &known)?;
     match &replay {
@@ -203,15 +251,15 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         Replay::Unverified(reason) => ui.warn(format!("The clean folder failed: {reason}")),
     }
     let (status, found) = match &replay {
-        Replay::Verified(found) => (
-            verified_status(options.settings.install, linked),
-            found.as_slice(),
-        ),
+        Replay::Verified(found) => (verified_status(installer, linked), found.as_slice()),
         Replay::Unverified(reason) => (format!("UNVERIFIED. {reason}"), known.as_slice()),
     };
     // The position has usually moved since the first run.
     let shown = found.iter().find(|f| f.same(&target)).unwrap_or(&target);
-    let commands = commands(&oracle, manager, &files, versions.tool.as_deref());
+    let commands = match &oracle.python {
+        Some(python) => python_commands(&oracle, python, locked, &files, &installs),
+        None => commands(&oracle, manager, &files, versions.tool.as_deref()),
+    };
     let title = match &options.crash {
         Some(crash) if crash.send.is_some() => crash_title(crash),
         _ => title(&oracle, shown),
@@ -223,6 +271,11 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         commands: &commands,
         notes: &notes(&oracle, options.crash.as_ref()),
         removed_dependencies: &removed_dependencies,
+        manifests: &manifests
+            .split(" and ")
+            .map(|m| format!("`{m}`"))
+            .collect::<Vec<_>>()
+            .join(" and "),
         versions: &versions,
         status: &status,
     };
@@ -246,11 +299,12 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
             trials: trial_count,
             elapsed,
             verified: match &replay {
-                Replay::Verified(_) => Ok(checked_with(options.settings.install, linked)),
+                Replay::Verified(_) => Ok(checked_with(installer, linked)),
                 Replay::Unverified(reason) => Err(reason.as_str()),
             },
-            tool: versions.tool.as_deref().unwrap_or("Node.js"),
+            tool: versions.tool.as_deref().unwrap_or(&versions.runtime),
             removed_dependencies: &removed_dependencies,
+            manifests: &manifests,
             out: &out,
             commands: &commands,
         },
@@ -273,7 +327,11 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
     }
 }
 
-pub(super) fn open_project(options: &ReduceOptions) -> io::Result<Oracle> {
+/// `home` is the original project, which says which Python runs it. The
+/// project itself can be a copy.
+pub(super) fn open_project(options: &ReduceOptions, home: &Path) -> io::Result<Oracle> {
+    let home = canonical(home)
+        .map_err(|err| io::Error::other(format!("Cannot open {}: {err}", home.display())))?;
     let root = canonical(&options.project).map_err(|err| {
         io::Error::other(format!("Cannot open {}: {err}", options.project.display()))
     })?;
@@ -282,7 +340,23 @@ pub(super) fn open_project(options: &ReduceOptions) -> io::Result<Oracle> {
         _ => "",
     };
     let limits = Limits::seconds(options.settings.timeout);
+    // Paths of the original are removed from messages as well.
     let compiler = Compiler::new(root.clone(), &options.config, code, limits);
+    let mut python = None;
+    // A command that runs Python, as it has to run in a copy.
+    let mut command = |line: &String| -> io::Result<String> {
+        if !python::runs_python(&home, line) {
+            return Ok(line.clone());
+        }
+        if options.record {
+            return Err(io::Error::other(
+                "Repro can only record the API answers of Node.js commands. For Python, replace \
+                 the request with a saved answer, for example in a test.",
+            ));
+        }
+        python = Some(Arc::new(Python::find(&home)?));
+        python::command_line(&home, line)
+    };
     let kind = match &options.target {
         Target::Diagnostic(_) => {
             let required = [
@@ -302,22 +376,42 @@ pub(super) fn open_project(options: &ReduceOptions) -> io::Result<Oracle> {
             }
             Kind::TypeScript
         }
-        Target::Run(line) => Kind::Run(line.clone()),
+        Target::Run(line) => Kind::Run(command(line)?),
         Target::Output { line, wrong } => Kind::Output {
-            line: line.clone(),
+            line: command(line)?,
             wrong: wrong.clone(),
         },
         Target::Request { line, request } => Kind::Request {
-            line: line.clone(),
+            line: command(line)?,
             request: request.clone(),
         },
-        Target::Build(line) => Kind::Build(line.clone()),
-        Target::Test(_) => Kind::Test {
-            runner: TestRunner::find(&root)?,
-            only: None,
-        },
+        Target::Build(line) => Kind::Build(command(line)?),
+        Target::Test(_) => {
+            let node = match options.runner.is_some_and(Runner::is_python) {
+                true => None,
+                false => Some(TestRunner::find(&root)),
+            };
+            let runner = match node {
+                Some(Ok(runner)) => runner,
+                Some(Err(err)) if !python::is_project(&home) => return Err(err),
+                _ => {
+                    let found = Arc::new(Python::find(&home)?);
+                    let files = Project::scan(&root)?.sources;
+                    let runner = TestRunner::find_python(&found, &files);
+                    python = Some(found);
+                    runner.ok_or_else(|| {
+                        io::Error::other(
+                            "Cannot find a Python test. Files with tests need a name such as \
+                             test_cart.py.",
+                        )
+                    })?
+                }
+            };
+            Kind::Test { runner, only: None }
+        }
     };
-    Ok(Oracle::new(compiler, kind, options.settings.env.clone()))
+    let env = options.settings.env.clone();
+    Ok(Oracle::new(compiler, kind, python, env))
 }
 
 /// Run the command once with the real API, and put its answers into every
@@ -533,7 +627,10 @@ fn title(oracle: &Oracle, target: &Failure) -> String {
         Kind::Test { .. } => "a failing test".to_owned(),
         Kind::Output { .. } => "wrong output".to_owned(),
         Kind::Request { .. } => "a wrong API answer".to_owned(),
-        Kind::Build(_) => "a build error".to_owned(),
+        Kind::Build(_) => match (&oracle.python, oracle.tool_packages().first()) {
+            (Some(_), Some(tool)) => format!("a {tool} error"),
+            _ => "a build error".to_owned(),
+        },
     }
 }
 
@@ -608,6 +705,67 @@ fn dependency_plan(
     }
 }
 
+/// The same for Python. A project without manifests has nothing to remove.
+fn python_dependency_plan(
+    options: &ReduceOptions,
+    project: &Project,
+    locked: Option<manifest::Manager>,
+) -> Result<(), Option<String>> {
+    if options.settings.keep_dependencies || manifest::manifests(&project.fixed).is_empty() {
+        return Err(None);
+    }
+    match locked {
+        Some(_) => Err(Some(
+            "Kept every dependency: Repro cannot update the lockfile.".to_owned(),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// The words after `pip install` for what is left of a Python project, with
+/// the tool that shows the failure.
+fn python_installs(oracle: &Oracle, files: &Files) -> Vec<String> {
+    let Some(python) = &oracle.python else {
+        return Vec::new();
+    };
+    let package = python.installed && manifest::has_package(files);
+    let mut words = manifest::installs(files, package);
+    let manifests = Manifests::Python(manifest::manifests(files));
+    let declared = manifests.declared(files).unwrap_or_default();
+    for tool in oracle.tool_packages() {
+        if let Some(installed) = python.packages.get(tool)
+            && !declared.iter().any(|d| d.name == tool)
+        {
+            words.push(format!("{tool}=={}", installed.version));
+        }
+    }
+    words
+}
+
+fn python_commands(
+    oracle: &Oracle,
+    python: &Python,
+    locked: Option<manifest::Manager>,
+    files: &Files,
+    installs: &[String],
+) -> Vec<String> {
+    let line = oracle.command_line();
+    match locked {
+        Some(manager) => {
+            let package = python.installed && manifest::has_package(files);
+            vec![
+                manager.install_command(package).to_owned(),
+                format!("{}{line}", manager.prefix()),
+            ]
+        }
+        None if installs.is_empty() => vec![line],
+        None => vec![
+            format!("python -m pip install {}", manifest::quoted(installs)),
+            line,
+        ],
+    }
+}
+
 /// The commands a maintainer runs: install, then show the failure.
 fn commands(
     oracle: &Oracle,
@@ -640,6 +798,8 @@ fn tool_version(oracle: &Oracle) -> io::Result<Option<String>> {
             "TypeScript {}",
             oracle.compiler.version(&oracle.compiler.root)?
         )),
+        // Part of Python, with the same version.
+        Kind::Test { runner, .. } if runner.runner == Runner::Unittest => None,
         Kind::Test { runner, .. } => {
             Some(format!("{} {}", runner.runner.display(), runner.version))
         }
@@ -647,7 +807,7 @@ fn tool_version(oracle: &Oracle) -> io::Result<Option<String>> {
     })
 }
 
-fn report(ui: &Ui, trials: &Trials) {
+fn report(ui: &Ui, trials: &Trials, sources: &Files) {
     if trials.stopped_early {
         ui.warn("Time ran out, so a smaller result may exist. Raise --time-limit to continue.");
     }
@@ -657,8 +817,13 @@ fn report(ui: &Ui, trials: &Trials) {
             trials.inconclusive
         ));
     }
-    let reasons = &trials.line_by_line;
-    if !reasons.is_empty() && reasons.values().all(|r| r == NO_PARSER) {
+    // How a file that is gone was read no longer matters.
+    let reasons: Vec<_> = trials
+        .line_by_line
+        .iter()
+        .filter(|(name, _)| sources.contains_key(*name))
+        .collect();
+    if !reasons.is_empty() && reasons.iter().all(|(_, reason)| *reason == NO_PARSER) {
         ui.info("Reduced the code line by line, because the project has no TypeScript installed.");
         return;
     }
@@ -668,19 +833,18 @@ fn report(ui: &Ui, trials: &Trials) {
 }
 
 /// A short form of `verified_status` for the terminal.
-fn checked_with(installed: bool, linked: bool) -> &'static str {
-    if installed {
-        "clean folder · fresh npm ci"
-    } else if !linked {
-        "clean folder · no packages needed"
-    } else {
-        "clean folder · packages linked from your project · fresh install not tested"
+fn checked_with(installer: Option<&str>, linked: bool) -> &'static str {
+    match installer {
+        Some("npm ci") => "clean folder · fresh npm ci",
+        Some(_) => "clean folder · fresh virtual environment",
+        None if !linked => "clean folder · no packages needed",
+        None => "clean folder · packages linked from your project · fresh install not tested",
     }
 }
 
-fn verified_status(installed: bool, linked: bool) -> String {
-    if installed {
-        "Verified twice in a clean directory after a fresh npm ci.".to_owned()
+fn verified_status(installer: Option<&str>, linked: bool) -> String {
+    if let Some(installer) = installer {
+        format!("Verified twice in a clean directory after a fresh {installer}.")
     } else if !linked {
         "Verified twice in a clean directory.".to_owned()
     } else {
