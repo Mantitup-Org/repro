@@ -20,13 +20,16 @@ pub struct Readme<'a> {
     /// Install the dependencies, then show the failure.
     pub commands: &'a [String],
     /// What else people need to know about the failure or the folder.
-    pub notes: &'a [&'a str],
+    pub notes: &'a [String],
     pub removed_dependencies: &'a [String],
     /// The files they were removed from, such as `package.json`.
     pub manifests: &'a str,
     pub versions: &'a Versions,
     /// How the clean replay went, as one or more sentences.
     pub status: &'a str,
+    /// The name and the text of the smallest test that works in the original
+    /// project, if the one in this folder holds code of the project.
+    pub alone: Option<(&'a str, &'a str)>,
 }
 
 impl fmt::Display for Readme<'_> {
@@ -78,7 +81,18 @@ Expected failure:
             f,
             "Found with {found_with}.\n\n**Status** · {}",
             self.status
-        )
+        )?;
+        if let Some((name, text)) = self.alone {
+            writeln!(
+                f,
+                "\n## For the original project\n\n\
+                 The test in this folder holds a copy of the project's code, so it can't notice a \
+                 fix there. This one fails in the same way in the project itself, as `{name}`:\n\n\
+                 ````python\n{}\n````",
+                text.trim_end()
+            )?;
+        }
+        Ok(())
     }
 }
 
@@ -103,11 +117,12 @@ mod tests {
             target: &target,
             other_failures: 0,
             commands: &commands,
-            notes: &["It prints the line above."],
+            notes: &["It prints the line above.".to_owned()],
             removed_dependencies: &[],
             manifests: "`package.json`",
             versions: &versions,
             status: "Verified.",
+            alone: None,
         };
         let text = readme.to_string();
         assert!(text.starts_with("# Reproduction of TS2322\n"));
@@ -121,8 +136,10 @@ mod tests {
         let removed = ["left-pad".to_owned()];
         readme.removed_dependencies = &removed;
         readme.other_failures = 1;
+        readme.alone = Some(("tests/test_a.py", "assert False\n"));
         let text = readme.to_string();
         assert!(text.contains("1 other failure(s)"));
+        assert!(text.ends_with("`tests/test_a.py`:\n\n````python\nassert False\n````\n"));
         assert!(text.contains("does not need them: left-pad."));
     }
 }

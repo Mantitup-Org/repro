@@ -19,7 +19,7 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
-use api::{Expected, Recording, Request, Traffic};
+use api::{Expected, Recording, Request, Script, Traffic};
 pub(crate) use command::tool;
 pub use detect::{Plan, detect};
 pub use failure::{Check, Failure, Verdict};
@@ -95,7 +95,7 @@ impl Oracle {
     pub fn record(&mut self, dir: &Path) -> io::Result<Arc<Recording>> {
         let line = self.command_line();
         let mut shell = command::shell(&line, dir, &self.env);
-        api::attach(&mut shell, dir, true);
+        api::attach(&mut shell, dir, self.script(), true);
         match runner::run(&mut shell, self.compiler.limits)? {
             Outcome::Finished { .. } => {}
             stopped => return Err(io::Error::other(stopped.describe())),
@@ -108,6 +108,14 @@ impl Oracle {
     /// Use answers that were saved earlier instead of recording them now.
     pub fn use_recording(&mut self, recording: Recording) {
         self.recording = Some(Arc::new(recording));
+    }
+
+    /// Gives saved answers to the language of the command.
+    pub fn script(&self) -> &'static Script {
+        match self.python {
+            Some(_) => &api::PYTHON,
+            None => &api::NODE,
+        }
     }
 
     pub fn has_recording(&self) -> bool {
@@ -136,7 +144,10 @@ impl Oracle {
             Kind::Run(_) | Kind::Test { .. } => {
                 self.python.is_some() && target.is_some_and(|target| target.text.contains("None"))
             }
-            Kind::Request { request, .. } => matches!(request.expected, Expected::Empty(_)),
+            Kind::Request { request, .. } if matches!(request.expected, Expected::Empty(_)) => true,
+            Kind::Request { .. } => {
+                self.python.is_some() && target.is_some_and(|target| target.text.contains("None"))
+            }
             _ => false,
         }
     }
@@ -187,7 +198,7 @@ impl Oracle {
             python.prepare(&mut shell, dir, &self.env);
         }
         if self.recording.is_some() {
-            api::attach(&mut shell, dir, false);
+            api::attach(&mut shell, dir, self.script(), false);
         }
         let (code, stdout, stderr) = match runner::run(&mut shell, self.compiler.limits)? {
             Outcome::Finished {
@@ -285,6 +296,20 @@ impl Oracle {
                 {
                     roots.extend(python::module_file(module, sources));
                 }
+                // `uvicorn shop.main:app` and `flask --app shop run`
+                if self.python.is_some() {
+                    let app = words.iter().enumerate().filter_map(|(i, word)| {
+                        let named = i > 0 && ["--app", "-A"].contains(&words[i - 1].as_str());
+                        let module = word.trim_start_matches("--app=");
+                        let (module, _) = match module.split_once(':') {
+                            Some(parts) => parts,
+                            None if named || module != word => (module, ""),
+                            None => return None,
+                        };
+                        python::module_file(module, sources)
+                    });
+                    roots.extend(app);
+                }
                 Focus {
                     merge_into: roots.first().cloned(),
                     roots,
@@ -344,7 +369,7 @@ impl Oracle {
                 }
                 None => format!("npx {}", runner.runner.package()),
             },
-            _ if self.has_recording() => format!("node {}", api::SCRIPT_NAME),
+            _ if self.has_recording() => self.script().command.to_owned(),
             Kind::Run(line)
             | Kind::Build(line)
             | Kind::Output { line, .. }

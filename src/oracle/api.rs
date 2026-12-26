@@ -1,7 +1,8 @@
 //! Record the answers a command gets from APIs and databases, and give it the same ones in every
 //! check, so that a bug shows without a network and the same way every time.
 //!
-//! `api.cjs` does the work inside Node.js. It writes what happened to a log.
+//! `api.cjs` does the work inside Node.js, and `python/api.py` inside Python. They write what
+//! happened to a log.
 
 use std::fmt;
 use std::fs;
@@ -14,10 +15,26 @@ use super::failure::Failure;
 use super::output::without_numbers;
 use crate::json::Value;
 
-/// These two travel with the reproduction.
-pub const SCRIPT_NAME: &str = "repro-api.cjs";
+/// A script and the recording travel with the reproduction.
+pub struct Script {
+    pub name: &'static str,
+    pub text: &'static str,
+    /// Runs the command with the saved answers.
+    pub command: &'static str,
+}
+
+pub const NODE: Script = Script {
+    name: "repro-api.cjs",
+    text: include_str!("api.cjs"),
+    command: "node repro-api.cjs",
+};
+pub const PYTHON: Script = Script {
+    // A dash can't be part of a module's name.
+    name: "repro_api.py",
+    text: include_str!("../python/api.py"),
+    command: "python repro_api.py",
+};
 pub const RECORDING_NAME: &str = "repro-api.json";
-pub const SCRIPT: &str = include_str!("api.cjs");
 
 const LOG: &str = ".repro-api.log";
 
@@ -354,15 +371,20 @@ impl Traffic {
     }
 }
 
-/// Load `api.cjs` into every Node.js process `command` starts. The script is
-/// already in `dir`.
-pub fn attach(command: &mut Command, dir: &Path, recording: bool) {
+/// Load `script` into every process of its language that `command` starts. It
+/// is already in `dir`.
+pub fn attach(command: &mut Command, dir: &Path, script: &Script, recording: bool) {
     let _ = fs::remove_file(dir.join(LOG));
-    // Backslashes would escape the next character here.
-    let script = dir.join(SCRIPT_NAME).to_string_lossy().replace('\\', "/");
-    command
-        .env("NODE_OPTIONS", format!("--require \"{script}\""))
-        .env("REPRO_API_LOG", dir.join(LOG));
+    command.env("REPRO_API_LOG", dir.join(LOG));
+    let path = dir.join(script.name);
+    if script.name == PYTHON.name {
+        // `python/hook.py` loads it.
+        command.env("REPRO_API_SCRIPT", path);
+    } else {
+        // Backslashes would escape the next character here.
+        let path = path.to_string_lossy().replace('\\', "/");
+        command.env("NODE_OPTIONS", format!("--require \"{path}\""));
+    }
     if recording {
         command.env("REPRO_API_RECORD", "1");
     }

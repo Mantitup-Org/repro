@@ -47,7 +47,9 @@ npx @mantitup/repro crash .                         # list what was caught
 npx @mantitup/repro crash . <id> --out ../my-repro  # show it again and reduce it
 ```
 
-Each error is saved in `.repro/crashes` with its request and the answers of APIs and PostgreSQL behind it. Passwords, tokens and cookies are replaced first. [How it works](https://repro.mantitup.tech/docs/crash).
+For a Python app, save [repro_catch.py](https://repro.mantitup.tech/pro-static/repro_catch.py) in the project and add `import repro_catch` where the app starts.
+
+Each error is saved in `.repro/crashes` with its request and the answers of APIs behind it, and for Node.js those of PostgreSQL. Passwords, tokens and cookies are replaced first. [How it works](https://repro.mantitup.tech/docs/crash).
 
 For errors in your visitors' browsers, there is `@mantitup/repro/browser`. [How to use it](https://repro.mantitup.tech/docs/browser-errors).
 

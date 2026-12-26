@@ -1,5 +1,6 @@
 //! Reduce a project to a small folder that shows the same failure.
 
+mod alone;
 mod summary;
 
 use std::fs;
@@ -9,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use repro::export::{self, Packages, Readme, Replay, Versions};
-use repro::oracle::api::{Expected, MISSED, RECORDING_NAME, Recording, SCRIPT, SCRIPT_NAME};
+use repro::oracle::api::{Expected, MISSED, RECORDING_NAME, Recording};
 use repro::oracle::{Check, Failure, Kind, Oracle, Runner, TestRunner};
 use repro::project::{
     Files, Manifests, PackageGraph, PackageManager, Project, Workspace, canonical, count_lines,
@@ -187,6 +188,18 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         super::ui::duration(elapsed)
     ));
 
+    let alone = alone::smallest_alone(
+        &oracle,
+        &project,
+        &sources,
+        (&target, &known),
+        options.settings.jobs,
+        ui,
+    )?;
+    if alone.is_some() {
+        ui.ok("Reduced the test for your project too, where the code stays in its files");
+    }
+
     let mut files = project.fixed.clone();
     files.extend(sources.clone());
     let mut removed_dependencies: Vec<String> = Vec::new();
@@ -278,6 +291,7 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
             .join(" and "),
         versions: &versions,
         status: &status,
+        alone: alone.as_ref().map(|(name, text)| (&**name, &**text)),
     };
     fs::write(out.join("README.md"), readme.to_string())?;
 
@@ -418,12 +432,13 @@ pub(super) fn open_project(options: &ReduceOptions, home: &Path) -> io::Result<O
 /// copy of the project.
 fn record(oracle: &mut Oracle, project: &mut Project, ui: &Ui) -> io::Result<()> {
     // Left from an earlier recording, if the project has them.
-    for name in [SCRIPT_NAME, RECORDING_NAME] {
+    let script = oracle.script();
+    for name in [script.name, RECORDING_NAME] {
         project.sources.remove(name);
     }
     project
         .fixed
-        .insert(SCRIPT_NAME.to_owned(), SCRIPT.as_bytes().into());
+        .insert(script.name.to_owned(), script.text.as_bytes().into());
     let mut workspace = Workspace::new(&project.fixed)?;
     workspace.link_packages(&oracle.compiler, &project.package_dirs)?;
     workspace.set_sources(&project.sources)?;
@@ -463,8 +478,11 @@ fn record(oracle: &mut Oracle, project: &mut Project, ui: &Ui) -> io::Result<()>
 /// Put the answers and the request of a crash into every copy of the project.
 fn replay_crash(oracle: &mut Oracle, project: &mut Project, crash: &Crash) -> io::Result<()> {
     let recording = Recording::caught(&crash.requests, &crash.command, crash.send.clone())?;
+    let script = oracle.script();
+    // The script stands in for it.
+    project.sources.remove("repro_catch.py");
     for (name, content) in [
-        (SCRIPT_NAME, SCRIPT.as_bytes()),
+        (script.name, script.text.as_bytes()),
         (RECORDING_NAME, recording.file.as_bytes()),
     ] {
         project.sources.remove(name);
@@ -637,6 +655,8 @@ fn title(oracle: &Oracle, target: &Failure) -> String {
 /// The name of the error, if the app printed one.
 fn crash_title(crash: &Crash) -> String {
     let name = crash.error.split([':', ' ']).next().unwrap_or_default();
+    // Python names the module too.
+    let name = name.rsplit('.').next().unwrap_or(name);
     match name.ends_with("Error") {
         true => name.to_owned(),
         false => "a failed request".to_owned(),
@@ -644,29 +664,34 @@ fn crash_title(crash: &Crash) -> String {
 }
 
 /// What the README says about a failure that is not an error message.
-fn notes(oracle: &Oracle, crash: Option<&Crash>) -> Vec<&'static str> {
+fn notes(oracle: &Oracle, crash: Option<&Crash>) -> Vec<String> {
     let mut notes = Vec::new();
+    let script = oracle.script().name;
     let sends = crash.is_some_and(|crash| crash.send.is_some());
     if sends {
-        notes.push(
-            "This happened in a running app. `repro-api.cjs` starts the app and sends it the \
-             request from `repro-api.json`.",
-        );
+        notes.push(format!(
+            "This happened in a running app. `{script}` starts the app and sends it the \
+             request from `repro-api.json`."
+        ));
     }
     if matches!(oracle.kind, Kind::Output { .. }) {
-        notes.push("The bug is wrong output: the command prints the line above.");
+        notes.push("The bug is wrong output: the command prints the line above.".to_owned());
     }
     if oracle.has_recording() && !oracle.has_answers() && !sends {
-        notes.push(
-            "`repro-api.cjs` runs the command and lists the requests it sends to its own server.",
-        );
+        notes.push(format!(
+            "`{script}` runs the command and lists the requests it sends to its own server."
+        ));
     }
     if oracle.has_answers() {
-        notes.push(
-            "The answers of APIs and databases were recorded in `repro-api.json`, and \
-             `repro-api.cjs` gives them to the command. It works offline and never calls the \
-             real ones. Passwords and tokens were replaced with `REDACTED`.",
-        );
+        let of = match oracle.python {
+            Some(_) => "APIs",
+            None => "APIs and databases",
+        };
+        notes.push(format!(
+            "The answers of {of} were recorded in `repro-api.json`, and `{script}` gives them to \
+             the command. It works offline and never calls the real ones. Passwords and tokens \
+             were replaced with `REDACTED`."
+        ));
     }
     notes
 }

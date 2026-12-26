@@ -68,6 +68,15 @@ def repro():
         return False
 
     sys.repro_left_copy = left_copy
+    script = os.environ.get("REPRO_API_SCRIPT")
+    if script:
+        # Gives the program saved answers instead of a network (`api.py`).
+        from importlib.util import module_from_spec, spec_from_file_location
+
+        spec = spec_from_file_location("repro_api", script)
+        module = sys.modules["repro_api"] = module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.install()
 
 
 def hide(modules, packages, in_site):

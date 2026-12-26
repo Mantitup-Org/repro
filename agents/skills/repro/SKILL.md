@@ -64,19 +64,19 @@ repro reduce <project> --build "mypy ." --out <folder>
 
 ## Reduce an error of a running server
 
-Only for Node.js.
-
 ```sh
 npm install @mantitup/repro
-node --require @mantitup/repro/catch src/server.js
+node --require @mantitup/repro/catch src/server.js   # Node.js
+curl -o repro_catch.py https://repro.mantitup.tech/pro-static/repro_catch.py   # Python
 npx @mantitup/repro crash <project>
 npx @mantitup/repro crash <project> <id> --out <folder>
 ```
 
-- With the catcher loaded, send the request that fails. The error, the request and the answers of APIs and PostgreSQL are saved in `.repro/crashes`. Then `crash` without an id lists the errors, and `crash` with one shows it again and reduces it.
-- Ask the user before installing the package or restarting their server with the catcher.
-- `crash` starts the app many times. PostgreSQL is replaced by the saved answers. If it uses another database, ask which one it may use, and pass its variables with `--env`.
-- If the app runs from a build folder, add `--run "node src/server.js"`. If the route needs a sign-in, add `--header "cookie: <value>"`.
+- For Python, `import repro_catch` has to be the first line of the file that starts the app. Then start the app as usual.
+- With the catcher loaded, send the request that fails. The error, the request and the answers of APIs (and PostgreSQL, for Node.js) are saved in `.repro/crashes`. Then `crash` without an id lists the errors, and `crash` with one shows it again and reduces it.
+- Ask the user before installing the package, adding the file or restarting their server with the catcher.
+- `crash` starts the app many times. For Node.js, PostgreSQL is replaced by the saved answers. If the app uses another database, or is a Python app with any database, ask which one it may use, and pass its variables with `--env`.
+- If the app runs from a build folder, add `--run "node src/server.js"` or `--run "python -m uvicorn main:app"`. If the route needs a sign-in, add `--header "cookie: <value>"`.
 
 ## Read the result
 
@@ -95,6 +95,7 @@ Give the command a timeout of at least 10 minutes, or run it in the background. 
 
 - Read the README and the remaining files. They are small, so use them to explain or fix the bug in the original project.
 - Do not edit the reproduction to tidy it: any change can change the failure. If you must, run the commands in its README again to confirm the failure is still there.
+- If a Python test holds code that was moved into it, the README has a second test under "For the original project". Use that one as the regression test: it calls the project's real code and has already failed there in the same way.
 - Before the folder is shared, check it for private code, names and URLs, and check `repro-api.json`, which holds real API answers without passwords and tokens, and ask the user before posting it anywhere.
 
 ## When not to use Repro

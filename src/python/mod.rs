@@ -411,10 +411,12 @@ fn program_in(environment: &Path) -> PathBuf {
     })
 }
 
-/// The file `python -m <module>` runs, if the project has it.
+/// The file `python -m <module>` runs or a server loads, if the project has it.
 pub fn module_file(module: &str, files: &Files) -> Option<String> {
     let path = module.replace('.', "/");
-    [format!("{path}/__main__.py"), format!("{path}.py")]
+    let names = ["/__main__.py", ".py", "/__init__.py"];
+    names
+        .map(|end| format!("{path}{end}"))
         .into_iter()
         .flat_map(|name| [name.clone(), format!("src/{name}")])
         .find(|name| files.contains_key(name))
