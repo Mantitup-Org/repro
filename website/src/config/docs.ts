@@ -54,6 +54,11 @@ export const docs: ContentGroup[] = [
         description: "Catch an error in a running Python or Node.js app and reduce it.",
       },
       {
+        slug: "api-requests",
+        title: "repro api",
+        description: "Save requests to your app and see which answers are wrong.",
+      },
+      {
         slug: "browser-errors",
         title: "Browser errors",
         description: "Report the errors in your visitors' browsers.",

@@ -6,6 +6,7 @@
 //! [`reduce`] is the search itself and knows nothing about languages.
 
 pub mod export;
+pub mod http;
 pub mod json;
 pub mod oracle;
 pub mod outline;

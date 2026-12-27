@@ -53,6 +53,15 @@ Each error is saved in `.repro/crashes` with its request and the answers of APIs
 
 For errors in your visitors' browsers, there is `@mantitup/repro/browser`. [How to use it](https://repro.mantitup.tech/docs/browser-errors).
 
+## Check the answers of your app
+
+```sh
+npx @mantitup/repro api add "GET /orders/5" --expect total=number
+npx @mantitup/repro api run
+```
+
+`api run` starts your app, sends the saved requests and lists what is wrong. [How it works](https://repro.mantitup.tech/docs/api-requests).
+
 ## What you need
 
 - Node.js 18 or later

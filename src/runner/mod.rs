@@ -8,11 +8,13 @@ use std::time::{Duration, Instant};
 
 // Killing a process leaves its children running. TypeScript 7 is a Node
 // launcher around a native compiler, so the whole tree has to be stopped.
+mod app;
 mod session;
 #[cfg_attr(windows, path = "tree_windows.rs")]
 #[cfg_attr(unix, path = "tree_unix.rs")]
 mod tree;
 
+pub use app::App;
 pub use session::{Reply, Session};
 
 /// Everything a child may inherit. Tokens and `NODE_OPTIONS` stay behind.

@@ -1,0 +1,83 @@
+```sh
+cd my-app
+npx @mantitup/repro api add "GET /products"
+npx @mantitup/repro api add "GET /orders/5" --expect total=number
+npx @mantitup/repro api run
+```
+
+Save the requests your app should answer, together with what is correct. `repro api run` starts the app, sends them all and lists what is wrong:
+
+```text
+✓  1  GET    /products  200  12 ms
+✗  2  GET    /orders/5  500  expected 200
+                             TypeError: Cannot read properties of null (reading 'trim')
+✗  3  POST   /cart      200  total is null, expected a number
+```
+
+The third one is easy to miss: the status is 200, but the answer is wrong. The command exits with code `1` if a request fails, so a script or CI can use it. It works with any server that speaks HTTP, such as Node.js and Python apps.
+
+## Add a request
+
+```sh
+repro api add "POST /cart" --body '{"product": 5}' --status 201 --expect total=number
+```
+
+| Option | What it does |
+| --- | --- |
+| `--status <code>` | The status it should have. Without it, 200 to 299 is correct. |
+| `--expect <field>` | This field of the JSON answer is there and not empty, such as `customer.email` or `items.0.price`. Repeat it for more. |
+| `--expect <field>=<type>` | The field is a `number`, `text`, `boolean`, `list` or `object`. |
+| `--expect <field>=<value>` | The field has exactly this value, such as `status=paid`. |
+| `--within <seconds>` | The longest the answer may take, such as `0.5`. |
+| `--header "<name: value>"` | A header to send. Repeat it for more. |
+| `--body "<text>"` | The body to send. JSON gets its `Content-Type`. Use `--body @cart.json` to read a file. |
+
+`repro api list` shows the saved requests with their numbers. `repro api run 2,3` sends only those, and `repro api remove 2` deletes one. To change what is expected, add the same request again.
+
+These commands work in the current folder. For another one, add `--dir <folder>`.
+
+## Passwords and tokens
+
+Repro does not save them. Write a name in double braces and set that environment variable before you run:
+
+```sh
+repro api add "GET /me" --header "Authorization: Bearer {{TOKEN}}"
+```
+
+This also works in the address and the body. A value that looks like a password or token is refused, so you can commit the requests with your code. They are in `.repro/requests.json`.
+
+## How the app starts
+
+Repro uses the `dev` or `start` script of `package.json`. For Python it finds Django's `manage.py`, or a Flask or FastAPI app in a file such as `app.py` or `main.py`. Name another command once, and Repro uses it from then on:
+
+```sh
+repro api run --run "node src/server.js"
+repro api run --run "python -m uvicorn shop.main:app --port {port}"
+```
+
+The app gets a free port in `PORT`, and in the command wherever you write `{port}`. An app that always uses its own port works too, if it prints its address.
+
+Commands get a short list of environment variables. Pass others by name, such as `--env DATABASE_URL`. An `.env` file that the app reads itself works as usual.
+
+If the app is running already, use that one:
+
+```sh
+repro api run --url http://localhost:3000
+```
+
+<Callout type="warning" title="Requests do what they say">
+  Unlike other Repro commands, this one runs your app in its own folder, with its own database. A `POST` or `DELETE` really changes data. Requests only go to your own computer, never to another address.
+</Callout>
+
+## Next
+
+If a request fails with an error in the app, [`repro crash`](/docs/crash) can shrink the code behind it. Run the request once with the catcher, then reduce the error it saved:
+
+```sh
+npm install @mantitup/repro
+repro api run 2 --run "node --require @mantitup/repro/catch src/server.js"
+repro crash .
+repro crash . <id> --out ../my-repro
+```
+
+For Python, [add the catcher to the app](/docs/crash#python-apps) and run the request as usual.
