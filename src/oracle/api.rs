@@ -81,22 +81,29 @@ impl Exchange {
         if let Some(caught) = self.answer.get("caught") {
             return caught.as_str();
         }
-        if let Some(json) = self.answer.get("json") {
-            return ["message", "error", "detail", "title"]
-                .iter()
-                .filter_map(|name| json.get(name))
-                .find_map(|value| {
-                    value
-                        .as_str()
-                        .or_else(|| value.get("message").and_then(Value::as_str))
-                });
+        match self.answer.get("json") {
+            Some(json) => message_in(json),
+            // Express puts the error in `<pre>` and writes lines as `<br>`.
+            None => {
+                let body = self.answer.get("text")?.as_str()?;
+                let start = body.find("<pre>").map_or(body, |at| &body[at + 5..]);
+                let line = start.split(['\n', '<']).next()?.trim();
+                (!line.is_empty()).then_some(line)
+            }
         }
-        // Express puts the error in `<pre>` and writes lines as `<br>`.
-        let body = self.answer.get("text")?.as_str()?;
-        let start = body.find("<pre>").map_or(body, |at| &body[at + 5..]);
-        let line = start.split(['\n', '<']).next()?.trim();
-        (!line.is_empty()).then_some(line)
     }
+}
+
+/// The error message in a JSON answer.
+pub fn message_in(json: &Value) -> Option<&str> {
+    ["message", "error", "detail", "title"]
+        .iter()
+        .filter_map(|name| json.get(name))
+        .find_map(|value| {
+            value
+                .as_str()
+                .or_else(|| value.get("message").and_then(Value::as_str))
+        })
 }
 
 /// `GET https://api.example.com/orders/5 returned 500`
@@ -224,13 +231,14 @@ impl fmt::Display for Request {
     }
 }
 
-/// Why the field at `path`, such as `items.0.email`, counts as empty.
-fn empty(json: &Value, path: &str) -> Option<String> {
+/// The field at `path`, such as `items.0.email`, with its full name. `Err`
+/// says where it stops.
+pub fn field<'a>(json: &'a Value, path: &str) -> Result<(String, &'a Value), String> {
     let mut value = json;
     let mut name = String::new();
     for part in path.split(['.', '[', ']']).filter(|part| !part.is_empty()) {
         if *value == Value::Null {
-            return Some(format!("{name} is null"));
+            return Err(format!("{name} is null"));
         }
         if !name.is_empty() {
             name.push('.');
@@ -242,9 +250,18 @@ fn empty(json: &Value, path: &str) -> Option<String> {
         };
         match next {
             Some(next) => value = next,
-            None => return Some(format!("{name} is missing")),
+            None => return Err(format!("{name} is missing")),
         }
     }
+    Ok((name, value))
+}
+
+/// Why the field at `path` counts as empty.
+pub fn empty(json: &Value, path: &str) -> Option<String> {
+    let (name, value) = match field(json, path) {
+        Ok(found) => found,
+        Err(problem) => return Some(problem),
+    };
     let what = match value {
         Value::Null => "null",
         Value::String(text) if text.trim().is_empty() => "an empty text",

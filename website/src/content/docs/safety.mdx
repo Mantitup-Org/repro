@@ -8,6 +8,8 @@
 
 Repro works on a temporary copy. Installed packages are linked into it one by one, so caches and build output cannot reach your project. The result is written to a new folder outside the project.
 
+The exception is [`repro api run`](/docs/api-requests). It starts your app in its own folder, and the requests can change the app's data. They only go to your own computer.
+
 ## What is copied
 
 | Mode | Copied |

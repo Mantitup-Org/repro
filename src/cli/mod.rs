@@ -1,5 +1,6 @@
 //! The command line. Each command has its own file.
 
+mod api;
 mod args;
 mod cloud;
 mod crash;
@@ -41,6 +42,7 @@ pub fn run(args: impl Iterator<Item = String>) -> ExitCode {
         Ok(Command::Whoami) => cloud::whoami(&ui).map_err(io::Error::other),
         Ok(Command::Investigate(options)) => investigate::run(&options, &ui),
         Ok(Command::Crash(options)) => crash::run(&options, &ui),
+        Ok(Command::Api(options)) => api::run(&options, &ui),
         Ok(Command::Issue(dir)) => issue::run(&dir),
         Ok(Command::Mcp(dir)) => mcp::run(&dir),
         Ok(Command::Scan(options)) => scan::run(&options, &ui),

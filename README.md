@@ -216,6 +216,23 @@ import repro_catch
 
 Repro starts the app, sends the same request with the same answers and keeps only the code that still fails. The [delivery example](examples/delivery/src) went from **86 lines to 37**. Nothing leaves your computer. [More about running apps](https://repro.mantitup.tech/docs/crash).
 
+### Check the answers of your app
+
+Save requests with what their answer should be, and send them all at once:
+
+```sh
+repro api add "GET /products"
+repro api add "POST /cart" --body '{"product": 5}' --expect total=number
+repro api run
+```
+
+```text
+✓  1  GET    /products  200  12 ms
+✗  2  POST   /cart      200  total is null, expected a number
+```
+
+Repro starts the app, sends the requests to your own computer only, and exits with code `1` if one fails. Passwords and tokens are never saved. [More about saved requests](https://repro.mantitup.tech/docs/api-requests).
+
 ## Use it on your project
 
 Install the project's dependencies first. Repro uses the tools in the project's own `node_modules`.

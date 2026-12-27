@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use api::{Expected, Recording, Request, Script, Traffic};
 pub(crate) use command::tool;
+pub use command::{clean, shell};
 pub use detect::{Plan, detect};
 pub use failure::{Check, Failure, Verdict};
 pub use output::LOGGED;

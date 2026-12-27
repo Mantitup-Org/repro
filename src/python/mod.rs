@@ -224,17 +224,7 @@ impl Python {
     /// only the copy's files. `env` names more variables people let through.
     pub fn prepare(&self, command: &mut Command, dir: &Path, env: &[String]) {
         if let Some(environment) = &self.environment {
-            let programs = program_in(environment);
-            let old = std::env::var_os("PATH").unwrap_or_default();
-            let paths = programs
-                .parent()
-                .map(Path::to_owned)
-                .into_iter()
-                .chain(std::env::split_paths(&old));
-            if let Ok(paths) = std::env::join_paths(paths) {
-                command.env("PATH", paths);
-            }
-            command.env("VIRTUAL_ENV", environment);
+            put_on_path(command, environment);
         }
         let hook = self.support.path().join("hook");
         let more = env
@@ -299,6 +289,32 @@ impl Python {
             limits,
         ))
     }
+}
+
+/// Make `command` use the virtual environment of the project in `root`, if it
+/// has one.
+pub fn activate(command: &mut Command, root: &Path) {
+    if let Some(environment) = environment(root) {
+        put_on_path(command, &environment);
+    }
+}
+
+pub fn has_environment(root: &Path) -> bool {
+    environment(root).is_some()
+}
+
+fn put_on_path(command: &mut Command, environment: &Path) {
+    let programs = program_in(environment);
+    let old = std::env::var_os("PATH").unwrap_or_default();
+    let paths = programs
+        .parent()
+        .map(Path::to_owned)
+        .into_iter()
+        .chain(std::env::split_paths(&old));
+    if let Ok(paths) = std::env::join_paths(paths) {
+        command.env("PATH", paths);
+    }
+    command.env("VIRTUAL_ENV", environment);
 }
 
 /// Whether the project in `root` is a Python project.

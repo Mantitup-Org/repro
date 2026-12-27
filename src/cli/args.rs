@@ -13,6 +13,7 @@ Usage:
   repro bisect <project> --good <commit> [--bad <commit>] <failure>
   repro dependencies <project> --from <commit|lockfile> <failure>
   repro crash <project> [<id>] --out <folder> [options]
+  repro api add <request> | list | run [<numbers>] | remove <number>
   repro issue <reproduction>     Print a GitHub issue draft as Markdown
   repro mcp <project>            Serve local scans and reductions over stdio
   repro login | logout | whoami  Connect this computer to your Repro account
@@ -32,6 +33,9 @@ with: node --require @mantitup/repro/catch server.js
 For Python, save https://repro.mantitup.tech/pro-static/repro_catch.py in the
 project and add `import repro_catch` where the app starts.
 Without an id, it lists what was caught.
+
+api saves requests to your app, such as \"GET /orders/5\", with what their answer
+should be. `repro api run` starts the app, sends them and lists what is wrong.
 
 The failure to keep, one of:
   --diagnostic <code>     A TypeScript error, such as TS2322
@@ -66,7 +70,23 @@ Options for crash:
   --header <name: value>  Replace a header of the request, such as a test sign-in
                           (repeatable)
 
-Options for all of them:
+Options for api, which works in the current folder:
+  --dir <folder>          The project, if it is another folder
+  add --status <code>     The status it should have [200 to 299]
+  add --expect <field>    This field of the JSON answer is not empty (repeatable)
+  add --expect <field>=<value>
+                          It has this value, or this type: number, text, boolean,
+                          list or object, such as --expect total=number
+  add --within <seconds>  The longest it may take, such as 0.5
+  add --header <name: value>, --body <text | @file>
+                          Write a password or token as {{NAME}}. It is read from
+                          the environment variable NAME and never saved
+  run --run <command>     Start the app this way, now and next time. {port} stands
+                          for a free port, which PORT holds too
+  run --url <address>     Use an app that already runs, such as http://localhost:3000
+  run --env <name>, --timeout <seconds>
+
+Options for the other commands:
   --install               Verify with a fresh `npm ci`, or `pip install` into a new
                           virtual environment (uses the network)
   --keep-dependencies     Do not remove dependencies from package.json or from
@@ -95,6 +115,7 @@ pub enum Command {
     Scan(ScanOptions),
     Reduce(ReduceOptions),
     Crash(super::crash::CrashOptions),
+    Api(super::api::ApiOptions),
     Help,
     Version,
 }
@@ -247,6 +268,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> 
         }
         Some("scan") => return parse_scan(args),
         Some("crash") => return parse_crash(args),
+        Some("api") => return super::api::parse(args),
         Some("help" | "--help" | "-h") => Command::Help,
         Some("--version" | "-V") => Command::Version,
         Some(other) => return Err(format!("Unknown command: {other}")),
@@ -377,7 +399,15 @@ impl Wrong {
     }
 }
 
-fn parse_status(text: &str) -> Result<u16, String> {
+pub fn parse_header(text: &str) -> Result<(String, String), String> {
+    let (name, value) = text
+        .split_once(':')
+        .filter(|(name, _)| !name.trim().is_empty())
+        .ok_or("--header needs a name and a value, such as \"cookie: a=1\"")?;
+    Ok((name.trim().to_owned(), value.trim().to_owned()))
+}
+
+pub fn parse_status(text: &str) -> Result<u16, String> {
     match text.parse() {
         Ok(status @ 100..=599) => Ok(status),
         _ => Err(format!("{text} is not an HTTP status, such as 500")),
@@ -432,14 +462,7 @@ fn parse_crash(mut args: impl Iterator<Item = String>) -> Result<Command, String
             "--help" | "-h" => return Ok(Command::Help),
             "--out" => out = Some(PathBuf::from(value()?)),
             "--run" => run = Some(non_empty(&arg, value()?)?),
-            "--header" => {
-                let text = value()?;
-                let (name, value) = text
-                    .split_once(':')
-                    .filter(|(name, _)| !name.trim().is_empty())
-                    .ok_or("--header needs a name and a value, such as \"cookie: a=1\"")?;
-                headers.push((name.trim().to_owned(), value.trim().to_owned()));
-            }
+            "--header" => headers.push(parse_header(&value()?)?),
             _ if settings.read(&arg, &mut value)? => {}
             option if option.starts_with('-') => return Err(format!("Unknown option: {option}")),
             path if project.is_none() => project = Some(PathBuf::from(path)),
@@ -513,7 +536,7 @@ fn set(target: &mut Option<Target>, value: Target) -> Result<(), String> {
     }
 }
 
-fn non_empty(option: &str, value: String) -> Result<String, String> {
+pub fn non_empty(option: &str, value: String) -> Result<String, String> {
     match value.trim().is_empty() {
         true => Err(format!("{option} needs a value")),
         false => Ok(value),
@@ -534,7 +557,7 @@ fn parse_code(text: &str) -> Result<String, String> {
 }
 
 /// Up to a day, which also keeps deadlines within range.
-fn parse_number(option: &str, text: &str) -> Result<u64, String> {
+pub fn parse_number(option: &str, text: &str) -> Result<u64, String> {
     match text.parse() {
         Ok(number @ 1..=86_400) => Ok(number),
         _ => Err(format!("{option} needs a whole number from 1 to 86400")),

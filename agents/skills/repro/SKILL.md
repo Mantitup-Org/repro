@@ -78,6 +78,19 @@ npx @mantitup/repro crash <project> <id> --out <folder>
 - `crash` starts the app many times. Those databases are replaced by the saved answers. If the app uses another one, such as MongoDB or Redis, ask which one it may use, and pass its variables with `--env`.
 - If the app runs from a build folder, add `--run "node src/server.js"` or `--run "python -m uvicorn main:app"`. If the route needs a sign-in, add `--header "cookie: <value>"`.
 
+## Check the answers of an app
+
+```sh
+npx @mantitup/repro api add "POST /cart" --body @cart.json --status 201 --expect total=number --dir <project>
+npx @mantitup/repro api run --dir <project>
+```
+
+- `api run` starts the app, sends every saved request and prints one line for each. Exit code `1` means that at least one answer is wrong.
+- It runs the app in the project itself, so a `POST` or `DELETE` changes real data of the app. Ask the user before you run or add those.
+- `--expect <field>` wants a value, `--expect <field>=number` a type (`number`, `text`, `boolean`, `list`, `object`) and `--expect <field>=paid` exactly that value.
+- Write passwords and tokens as `{{NAME}}`, and ask the user to set that environment variable.
+- If Repro cannot start the app, add `--run "<command>"`, or `--url http://localhost:<port>` for one that is running.
+
 ## Read the result
 
 - When standard output is not a terminal, it holds only the path of each reproduction folder, one per line. Progress and summaries go to standard error.
