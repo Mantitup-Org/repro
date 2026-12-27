@@ -56,7 +56,7 @@ export const docs: ContentGroup[] = [
       {
         slug: "api-requests",
         title: "repro api",
-        description: "Save requests to your app and see which answers are wrong.",
+        description: "Save requests to your app, see which answers are wrong and shrink the code behind them.",
       },
       {
         slug: "browser-errors",

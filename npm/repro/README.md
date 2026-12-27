@@ -58,9 +58,10 @@ For errors in your visitors' browsers, there is `@mantitup/repro/browser`. [How 
 ```sh
 npx @mantitup/repro api add "GET /orders/5" --expect total=number
 npx @mantitup/repro api run
+npx @mantitup/repro api reduce 1 --out ../my-repro
 ```
 
-`api run` starts your app, sends the saved requests and lists what is wrong. [How it works](https://repro.mantitup.tech/docs/api-requests).
+`api run` starts your app, sends the saved requests and lists what is wrong. `api reduce` shrinks the code behind a wrong answer, for Node.js and Python apps. [How it works](https://repro.mantitup.tech/docs/api-requests).
 
 ## What you need
 

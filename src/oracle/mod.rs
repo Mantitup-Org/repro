@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use api::{Expected, Recording, Request, Script, Traffic};
 pub(crate) use command::tool;
-pub use command::{clean, shell};
+pub use command::{clean, shell, use_packages};
 pub use detect::{Plan, detect};
 pub use failure::{Check, Failure, Verdict};
 pub use output::LOGGED;
@@ -145,11 +145,27 @@ impl Oracle {
             Kind::Run(_) | Kind::Test { .. } => {
                 self.python.is_some() && target.is_some_and(|target| target.text.contains("None"))
             }
-            Kind::Request { request, .. } if matches!(request.expected, Expected::Empty(_)) => true,
+            // Only an error of the app comes with a cause.
+            Kind::Request { request, .. }
+                if !matches!(request.expected, Expected::Status(500..)) =>
+            {
+                true
+            }
             Kind::Request { .. } => {
                 self.python.is_some() && target.is_some_and(|target| target.text.contains("None"))
             }
             _ => false,
+        }
+    }
+
+    /// The field of an answer that has a wrong value.
+    pub fn wrong_field(&self) -> Option<&str> {
+        match &self.kind {
+            Kind::Request { request, .. } => match &request.expected {
+                Expected::Empty(path) | Expected::Field { path, .. } => Some(path),
+                Expected::Status(_) | Expected::NotJson => None,
+            },
+            _ => None,
         }
     }
 
@@ -195,6 +211,9 @@ impl Oracle {
             | Kind::Request { line, .. } => line,
         };
         let mut shell = command::shell(line, dir, &self.env);
+        if self.recording.is_some() {
+            command::use_packages(&mut shell, dir);
+        }
         if let Some(python) = python {
             python.prepare(&mut shell, dir, &self.env);
         }

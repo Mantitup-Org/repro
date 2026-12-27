@@ -69,15 +69,42 @@ repro api run --url http://localhost:3000
   Unlike other Repro commands, this one runs your app in its own folder, with its own database. A `POST` or `DELETE` really changes data. Requests only go to your own computer, never to another address.
 </Callout>
 
-## Next
-
-If a request fails with an error in the app, [`repro crash`](/docs/crash) can shrink the code behind it. Run the request once with the catcher, then reduce the error it saved:
+## Shrink the code behind a wrong answer
 
 ```sh
-npm install @mantitup/repro
-repro api run 2 --run "node --require @mantitup/repro/catch src/server.js"
-repro crash .
-repro crash . <id> --out ../my-repro
+repro api reduce 3 --out ../my-repro
 ```
 
-For Python, [add the catcher to the app](/docs/crash#python-apps) and run the request as usual.
+This starts the app once more, sends request 3 and saves what the app gets from APIs and databases on the way. Then it works like [`repro crash`](/docs/crash): copies of the app get the same request and the same saved answers, and Repro keeps only the code that still gives the same wrong answer. The real database gets the request once, and never again.
+
+It works for each of these:
+
+- an error, such as a 500 or a crash of the app
+- another status than expected, such as a 404
+- a wrong field, such as `total is null, expected a number`
+- an answer that should be JSON and is not
+
+An answer that is only too slow cannot be shrunk.
+
+The folder has the code that is left, a `README.md`, and a script that shows the wrong answer again without a network. A `{{TOKEN}}` stays a name there. Set that variable to run it.
+
+### What it can save
+
+| App | HTTP | Databases |
+| --- | --- | --- |
+| Node.js | `fetch`, `node:http`, `node:https` and what is built on them | PostgreSQL |
+| Python | `requests`, `urllib`, `urllib3`, `httpx`, `aiohttp` | PostgreSQL, MySQL and SQLite |
+
+If the app asks another program on the way, such as Redis or MongoDB, Repro stops and names the connection.
+
+### The app has to end after its answer
+
+Repro starts many copies, and each one has to end. It leaves out what restarts an app when a file changes: `nodemon`, `node --watch`, `tsx watch` and `--reload`. A development server such as `next dev` or `vite` cannot end this way. Start the code behind the request directly, or reduce a test of it with [`repro reduce`](/docs/reduce).
+
+```sh
+repro api reduce 3 --run "node src/server.js" --out ../my-repro
+```
+
+The copies do not get your `.env` file, because it can hold passwords. If the app needs one of its variables, set it in the terminal and pass it with `--env <name>`. For the address of a database that Repro has saved, a made-up value is not enough here, because the app asks the real one once.
+
+The options of `repro reduce` for time work too, such as `--time-limit`, `--timeout` and `--jobs`.

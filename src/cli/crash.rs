@@ -42,6 +42,8 @@ pub struct Crash {
     pub command: String,
     pub send: Option<Value>,
     pub requests: Vec<Value>,
+    /// Whether these are all the answers the app needs.
+    pub alone: bool,
 }
 
 impl Crash {
@@ -200,6 +202,7 @@ fn read(saved: &Value, options: &CrashOptions, root: &Path) -> io::Result<Crash>
             .get("requests")
             .map(|requests| requests.items().to_vec())
             .unwrap_or_default(),
+        alone: false,
     })
 }
 
@@ -449,6 +452,7 @@ mod tests {
             command: String::new(),
             send: None,
             requests: Vec::new(),
+            alone: false,
         };
         let text = "POST http://localhost/a returned 500\nTypeError: no row 17 (in b)";
         assert!(crash("TypeError: no row 5 (in total)").is_same(text));

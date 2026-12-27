@@ -224,6 +224,7 @@ Save requests with what their answer should be, and send them all at once:
 repro api add "GET /products"
 repro api add "POST /cart" --body '{"product": 5}' --expect total=number
 repro api run
+repro api reduce 2 --out ../my-repro   # shrink the code behind request 2
 ```
 
 ```text
@@ -231,7 +232,7 @@ repro api run
 ✗  2  POST   /cart      200  total is null, expected a number
 ```
 
-Repro starts the app, sends the requests to your own computer only, and exits with code `1` if one fails. Passwords and tokens are never saved. [More about saved requests](https://repro.mantitup.tech/docs/api-requests).
+Repro starts the app, sends the requests to your own computer only, and exits with code `1` if one fails. Passwords and tokens are never saved. `api reduce` sends one of them again, saves what the app gets from APIs and databases, and keeps only the code that still gives the same wrong answer. It works for Node.js and Python apps. [More about saved requests](https://repro.mantitup.tech/docs/api-requests).
 
 ## Use it on your project
 

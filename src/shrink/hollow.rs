@@ -27,6 +27,8 @@ pub struct Values {
     fields: BTreeSet<String>,
     assigned: BTreeSet<String>,
     calls: BTreeMap<String, usize>,
+    /// A field of an answer that is wrong. The code must still set it.
+    answered: Option<String>,
 }
 
 impl Values {
@@ -38,7 +40,17 @@ impl Values {
             fields: facts.fields,
             assigned: facts.assigned,
             calls: facts.calls,
+            answered: None,
         }
+    }
+
+    /// The same for the field at `path`, such as `items.0.total`. It is read
+    /// by whoever sent the request, which the code does not show.
+    pub fn with_answer(mut self, path: &str, facts: &Facts) -> Self {
+        let mut parts = path.rsplit(['.', '[', ']']);
+        let name = parts.find(|part| !part.is_empty() && part.parse::<usize>().is_err());
+        self.answered = name.filter(|name| sets(facts, name)).map(ToOwned::to_owned);
+        self
     }
 
     pub fn missing_in(&self, facts: &Facts) -> bool {
@@ -50,7 +62,9 @@ impl Values {
                 passed < before && passed < *facts.parameters.get(name).unwrap_or(&before)
             })
         };
-        !self.returning.is_disjoint(&facts.silent)
+        let unanswered = |name: &String| !sets(facts, name);
+        self.answered.as_ref().is_some_and(unanswered)
+            || !self.returning.is_disjoint(&facts.silent)
             || facts.read.iter().any(|name| lost(&name))
             || facts.declared.iter().any(|name| unset(&name))
             || facts
@@ -58,6 +72,11 @@ impl Values {
                 .iter()
                 .any(|(name, &passed)| short(name, passed))
     }
+}
+
+/// Whether an object gets this field. `{ total }` counts as reading it.
+fn sets(facts: &Facts, name: &str) -> bool {
+    facts.fields.contains(name) || facts.read.contains(name)
 }
 
 /// The facts of every TypeScript and JavaScript file together.
@@ -312,6 +331,22 @@ mod tests {
         let values = Values::of(facts(&files(original)));
         assert!(!values.missing_in(&facts(&files(original))), "{original}");
         values.missing_in(&facts(&files(candidate)))
+    }
+
+    #[test]
+    fn the_wrong_field_of_an_answer_is_still_set() {
+        let missing = |original: &str, candidate: &str| {
+            let original = facts(&files(original));
+            let values = Values::of(original.clone()).with_answer("items.0.total", &original);
+            assert!(!values.missing_in(&original));
+            values.missing_in(&facts(&files(candidate)))
+        };
+        let code = "send({ name, total: price });";
+        assert!(missing(code, "send({ name });"));
+        assert!(!missing(code, "send({ total: price });"));
+        assert!(missing("send({ name, total });", "send({ name });"));
+        // Nothing ever set it here.
+        assert!(!missing("send(rows[0]);", "send(rows);"));
     }
 
     #[test]

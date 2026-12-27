@@ -636,3 +636,175 @@ fn a_python_app_gets_the_answers_of_its_database_again() {
         }
     }
 }
+
+// ---- Requests saved with `repro api` -----------------------------------------
+
+/// Counts the items of an order, whose prices are in SQLite and whose
+/// customer another API knows.
+const ORDERS: &[(&str, &str)] = &[
+    (
+        "app.py",
+        r#"import json
+import os
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from shop.orders import contact, total
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        print("asked for", self.path)
+        if self.path == "/total":
+            answer = {"total": total([1, 5]), "currency": "EUR"}
+        else:
+            answer = {"contact": contact(7)}
+        body = json.dumps(answer).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+if __name__ == "__main__":
+    HTTPServer(("127.0.0.1", int(os.environ.get("PORT", 8000))), Handler).serve_forever()
+"#,
+    ),
+    ("shop/__init__.py", ""),
+    (
+        "shop/orders.py",
+        r#"import json
+import os
+import sqlite3
+import urllib.request
+
+
+def total(items):
+    shop = sqlite3.connect("shop.db")
+    prices = [shop.execute("SELECT price FROM items WHERE id = ?", (item,)).fetchone()[0] for item in items]
+    print("prices", prices)
+    if None in prices:
+        return None
+    return sum(prices)
+
+
+def contact(customer):
+    with urllib.request.urlopen(os.environ["CUSTOMERS_URL"] + "/customers/{}".format(customer)) as answer:
+        found = json.load(answer)
+    print("found", found["name"])
+    return found["email"].strip()
+"#,
+    ),
+];
+
+/// Saves a request in the project and reduces it.
+fn reduce_request(app: &Workspace, request: &[&str], env: Option<(&str, &str)>) -> Reduced {
+    let api = |args: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_repro"));
+        command.arg("api").args(args).current_dir(app.path());
+        command
+    };
+    let saved = api(&[&["add"], request].concat()).output().unwrap();
+    assert!(saved.status.success(), "{}", stderr(&saved));
+    let temporary = project(&[]);
+    let out = temporary.path().join("small");
+    let mut command = api(&["reduce", "1", "--jobs", "2", "--timeout", "20"]);
+    command.args(["--run", "python app.py", "--out"]).arg(&out);
+    if let Some((name, value)) = env {
+        command.env(name, value).args(["--env", name]);
+    }
+    Reduced {
+        output: command.output().unwrap(),
+        _temporary: temporary,
+        out,
+    }
+}
+
+#[test]
+fn a_wrong_value_from_a_database_becomes_a_small_reproduction() {
+    let app = isolated(ORDERS);
+    let made = Command::new(*PYTHON)
+        .args([
+            "-c",
+            "import sqlite3; shop = sqlite3.connect('shop.db'); shop.executescript(\
+             'create table items(id, price); insert into items values (1, 3.5), (5, null)')",
+        ])
+        .current_dir(app.path())
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", stderr(&made));
+    let reduced = reduce_request(&app, &["/total", "--expect", "total=number"], None);
+    let readme = reduced.read("README.md");
+    let wrong = "GET http://localhost/total returned 200, but total is null, expected a number";
+    assert!(readme.contains(wrong), "{readme}");
+    let code = reduced.read("app.py");
+    assert!(
+        code.contains("SELECT price") && code.contains("return None"),
+        "{code}"
+    );
+    assert!(
+        !code.contains("urlopen") && !code.contains("print("),
+        "{code}"
+    );
+    assert!(!app.path().join("repro_api.py").exists());
+
+    // People run it without Repro, and without the database.
+    let run = Command::new(*PYTHON)
+        .arg("repro_api.py")
+        .current_dir(&reduced.out)
+        .output()
+        .unwrap();
+    let text = stderr(&run);
+    assert!(run.status.success(), "{text}");
+    assert!(
+        text.contains("SELECT price FROM items WHERE id = ? -> 1 row"),
+        "{text}"
+    );
+}
+
+#[test]
+fn an_error_of_a_python_app_gets_the_answers_of_the_api_again() {
+    let api = r#"
+import http.server, sys
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b'{"name": "Ada", "email": null, "api_token": "secret-of-ada"}'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+print(server.server_port, flush=True)
+server.handle_request()
+"#;
+    let mut upstream = Command::new(*PYTHON)
+        .args(["-c", api])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut port = String::new();
+    let mut printed = std::io::BufReader::new(upstream.stdout.take().unwrap());
+    std::io::BufRead::read_line(&mut printed, &mut port).unwrap();
+    let address = format!("http://127.0.0.1:{}", port.trim());
+    let app = isolated(ORDERS);
+    let env = Some(("CUSTOMERS_URL", address.as_str()));
+    let reduced = reduce_request(&app, &["/contact"], env);
+    let _ = upstream.kill();
+    upstream.wait().unwrap();
+    let readme = reduced.read("README.md");
+    assert!(
+        readme.contains("AttributeError: 'NoneType' object has no attribute 'strip'"),
+        "{readme}"
+    );
+    let code = reduced.read("app.py");
+    assert!(
+        code.contains(".strip()") && !code.contains("sqlite3"),
+        "{code}"
+    );
+    let saved = reduced.read("repro-api.json");
+    assert!(
+        saved.contains("Ada") && !saved.contains("secret-of-ada"),
+        "{saved}"
+    );
+}

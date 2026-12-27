@@ -2,7 +2,7 @@
 
 use repro::http::{Answer, Local};
 use repro::json::Value;
-use repro::oracle::api;
+use repro::oracle::api::{ANY, Expected, problem};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {
@@ -202,6 +202,41 @@ impl Request {
         Ok(request)
     }
 
+    /// The request as [`Request::filled`], with each `{{NAME}}` still in place.
+    pub fn named(&self) -> Self {
+        let keep = |name: &str| Some(format!("{{{{{name}}}}}"));
+        let mut request = self.filled(keep).unwrap_or_else(|_| self.clone());
+        for name in self.variables() {
+            let encoded = format!("%7B%7B{name}%7D%7D");
+            request.path = request.path.replace(&encoded, &format!("{{{{{name}}}}}"));
+        }
+        request
+    }
+
+    /// For the script that sends it to a copy of the app.
+    pub fn packed(&self) -> Value {
+        let named = self.named();
+        let text = |text: &str| Value::String(text.to_owned());
+        let headers = named.headers.iter();
+        let headers = headers.map(|(name, value)| Value::Array(vec![text(name), text(value)]));
+        let mut members = vec![
+            ("method".to_owned(), text(&named.method)),
+            ("url".to_owned(), text(&named.path)),
+            ("headers".to_owned(), Value::Array(headers.collect())),
+        ];
+        if let Some(body) = &named.body {
+            members.push(("body".to_owned(), Value::String(body.text())));
+        }
+        let mut names = self.variables();
+        names.sort();
+        names.dedup();
+        if !names.is_empty() {
+            let names = names.into_iter().map(Value::String).collect();
+            members.push(("variables".to_owned(), Value::Array(names)));
+        }
+        Value::Object(members)
+    }
+
     /// Where a password or token is written out, if one is.
     pub fn secret(&self) -> Option<String> {
         for (name, value) in &self.headers {
@@ -361,9 +396,6 @@ fn secret_in_json(json: &Value, name: &str) -> Option<String> {
 
 // ---- Checking an answer ----------------------------------------------------
 
-/// The value for a field that only has to be there and not empty.
-pub const ANY: &str = "any";
-
 impl Expect {
     /// Read `total=number`, or `total` for any value.
     pub fn field(text: &str) -> Result<(String, String), String> {
@@ -402,6 +434,31 @@ impl Expect {
         problems
     }
 
+    /// The first thing that is wrong with an answer, apart from its time.
+    pub fn wrong(&self, answer: &Answer) -> Option<Expected> {
+        let is_right = match self.status {
+            Some(status) => status == answer.status,
+            None => (200..300).contains(&answer.status),
+        };
+        if !is_right {
+            return Some(Expected::Status(answer.status));
+        }
+        if self.fields.is_empty() {
+            return None;
+        }
+        let Some(json) = json(answer) else {
+            return Some(Expected::NotJson);
+        };
+        let (path, wanted) = self
+            .fields
+            .iter()
+            .find(|(path, wanted)| problem(&json, path, wanted).is_some())?;
+        Some(Expected::Field {
+            path: path.clone(),
+            wanted: wanted.clone(),
+        })
+    }
+
     /// Set if the answer took too long.
     pub fn slow(&self, answer: &Answer) -> Option<String> {
         let most = self.milliseconds?;
@@ -427,80 +484,6 @@ impl Expect {
 
 pub fn json(answer: &Answer) -> Option<Value> {
     Value::parse(&String::from_utf8_lossy(&answer.body)).ok()
-}
-
-/// Why the field at `path` is not what `wanted` says.
-fn problem(json: &Value, path: &str, wanted: &str) -> Option<String> {
-    if wanted == ANY {
-        return api::empty(json, path).map(|problem| format!("{problem}, expected a value"));
-    }
-    let (expected, is_right): (String, fn(&Value) -> bool) = match wanted {
-        "number" => ("a number".into(), |v| matches!(v, Value::Number(_))),
-        "text" => ("a text".into(), |v| matches!(v, Value::String(_))),
-        "boolean" => ("true or false".into(), |v| matches!(v, Value::Bool(_))),
-        "list" => ("a list".into(), |v| matches!(v, Value::Array(_))),
-        "object" => ("an object".into(), |v| matches!(v, Value::Object(_))),
-        exact => {
-            let exact = Value::parse(exact).unwrap_or_else(|_| Value::String(exact.to_owned()));
-            return match api::field(json, path) {
-                Ok((_, value)) if equal(value, &exact) => None,
-                Ok((name, value)) => Some(format!(
-                    "{} is {}, expected {}",
-                    or_answer(&name),
-                    short(value),
-                    short(&exact)
-                )),
-                Err(problem) => Some(format!("{problem}, expected {}", short(&exact))),
-            };
-        }
-    };
-    match api::field(json, path) {
-        Ok((_, value)) if is_right(value) => None,
-        Ok((name, value)) => Some(format!(
-            "{} is {}, expected {expected}",
-            or_answer(&name),
-            short(value)
-        )),
-        Err(problem) => Some(format!("{problem}, expected {expected}")),
-    }
-}
-
-/// The field `.` is the whole answer.
-fn or_answer(name: &str) -> &str {
-    match name {
-        "" => "the answer",
-        name => name,
-    }
-}
-
-/// `2` and `2.0` are the same number.
-fn equal(a: &Value, b: &Value) -> bool {
-    match (a, b) {
-        (Value::Number(a), Value::Number(b)) => {
-            a == b || a.parse::<f64>().is_ok_and(|a| b.parse() == Ok(a))
-        }
-        (Value::Array(a), Value::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| equal(a, b))
-        }
-        (Value::Object(a), Value::Object(m)) => {
-            a.len() == m.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| equal(v, w)))
-        }
-        _ => a == b,
-    }
-}
-
-fn short(value: &Value) -> String {
-    match value {
-        Value::Array(items) if !items.is_empty() => "a list".to_owned(),
-        Value::Object(members) if !members.is_empty() => "an object".to_owned(),
-        value => {
-            let text = value.write("");
-            match text.chars().count() > 60 {
-                true => text.chars().take(60).chain("…\"".chars()).collect(),
-                false => text,
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -574,6 +557,13 @@ mod tests {
             filled.headers,
             [("Content-Type".into(), "application/json".into())]
         );
+        // A copy of the app gets the names, and never the values.
+        let packed = request.packed();
+        let text = |name: &str| packed.get(name).and_then(Value::as_str);
+        assert_eq!(text("url"), Some("/a/{{ID}}/%C3%BC%20%7B%7Bx-y%7D%7D"));
+        assert!(text("body").unwrap().contains(r#""{{NAME}}""#));
+        let names = packed.get("variables").unwrap().items();
+        assert_eq!(names, ["ID", "NAME"].map(|n| Value::String(n.to_owned())));
         request.path = "/{{NO}}".to_owned();
         assert_eq!(request.filled(value), Err("NO is not set".to_owned()));
         request.path = "/{{LINE}}".to_owned();

@@ -180,6 +180,27 @@ def describe(method, url, headers, body):
     }
 
 
+def fill(send):
+    """The request with the value of each `{{TOKEN}}`, which is only in the environment.
+    Without it, the app gets the name itself."""
+    body = send.get("body") or ""
+    is_json = read_json(body) is not None
+
+    def quote(value):
+        # What is encoded already stays.
+        return re.sub(r'[^!-~]|["<>\\^`{|}]', lambda found: "".join("%{:02X}".format(byte) for byte in found.group().encode("utf-8")), value)
+
+    def change(text, how):
+        for name in send.get("variables", []):
+            if name in os.environ:
+                text = text.replace("{{" + name + "}}", how(os.environ[name]))
+        return text
+
+    return dict(
+        send, url=change(send["url"], quote), headers=[[name, change(value, str)] for name, value in send.get("headers", [])],
+        body=change(body, (lambda value: json.dumps(value)[1:-1]) if is_json else str), name=send["url"])
+
+
 def dechunk(data):
     """The content of a body that came in chunks."""
     parts, at = [], 0
@@ -570,6 +591,103 @@ def error_from(saved):
     return kind(saved["code"], message) if isinstance(saved.get("code"), int) else kind(message)
 
 
+def describe_error(error):
+    """The error as people read it, and the function of the app it came from."""
+    import sysconfig
+
+    libraries = tuple(
+        os.path.normcase(os.path.realpath(path)) + os.sep
+        for name, path in sysconfig.get_paths().items() if name in ("stdlib", "platstdlib", "purelib", "platlib") and path
+    )
+
+    def is_own_code(file):
+        path = os.path.normcase(os.path.realpath(file))
+        return not (
+            file.startswith("<") or file == __file__ or os.path.basename(file) == "sitecustomize.py" or "site-packages" in path
+            or "dist-packages" in path or path.startswith(libraries))
+
+    while len(getattr(error, "exceptions", None) or ()) == 1:
+        error = error.exceptions[0]
+    trace, function = error.__traceback__, None
+    while trace:
+        if is_own_code(trace.tb_frame.f_code.co_filename):
+            function = trace.tb_frame.f_code.co_name
+        trace = trace.tb_next
+    try:
+        message = str(error)
+    except Exception:
+        message = "<no readable message>"
+    # Without the module of the class, which changes when the class moves.
+    text = type(error).__qualname__ + (": " + message if message else "")
+    return text + (" (in {})".format(function) if function and function != "<module>" else "")
+
+
+def watch_errors(noted):
+    """Call `noted` with each error the app handles. Returns a function for more
+    errors, and what to do with modules once they are loaded."""
+    import logging
+
+    def note(error):
+        if not isinstance(error, BaseException) or getattr(error, "_repro_seen", False):
+            return
+        try:
+            error._repro_seen = True
+        except Exception:
+            pass
+        noted(describe_error(error))
+
+    handle = logging.Logger.handle
+
+    def watched(self, record):
+        if record.levelno >= logging.ERROR and record.exc_info:
+            note(record.exc_info[1] if isinstance(record.exc_info, tuple) else record.exc_info)
+        return handle(self, record)
+
+    logging.Logger.handle = watched
+
+    def patch_socketserver(module):
+        print_error = module.BaseServer.handle_error
+
+        def handle_error(self, request, client_address):
+            note(sys.exc_info()[1])
+            return print_error(self, request, client_address)
+
+        module.BaseServer.handle_error = handle_error
+
+    def patch_wsgiref(module):
+        log_exception = module.BaseHandler.log_exception
+
+        def log_failure(self, exc_info):
+            note(exc_info[1])
+            return log_exception(self, exc_info)
+
+        module.BaseHandler.log_exception = log_failure
+
+    def patch_flask(module):
+        # With its debugger on, Flask doesn't log the error.
+        handle_exception = module.Flask.handle_exception
+
+        def handle_error(self, error):
+            note(error)
+            return handle_exception(self, error)
+
+        module.Flask.handle_exception = handle_error
+
+    def patch_bottle(module):
+        # It prints the error and answers with this one.
+        start = module.HTTPError.__init__
+
+        def init(self, status=None, body=None, exception=None, *args, **options):
+            note(exception)
+            start(self, status, body, exception, *args, **options)
+
+        module.HTTPError.__init__ = init
+
+    return note, {
+        "wsgiref.handlers": patch_wsgiref, "flask.app": patch_flask, "bottle": patch_bottle, "socketserver": patch_socketserver,
+    }
+
+
 def install(here=False):
     """Take over the app's requests, and send it the saved one once it listens.
     `here` is for a browser: see below."""
@@ -577,10 +695,8 @@ def install(here=False):
     import functools
     import http.client
     import io
-    import logging
     import socket
     import socketserver
-    import sysconfig
     import threading
     import time
     import types
@@ -593,6 +709,10 @@ def install(here=False):
         saved = json.load(file)
     # Programs the app starts must not get the request again.
     send = None if os.environ.get("REPRO_API_SENT") else saved.get("send")
+    if send:
+        send = fill(send)
+    # Set if every answer is saved, so that nothing real on this computer may be reached either.
+    alone = bool(send) and saved.get("alone", False)
     lock = threading.RLock()
 
     def log(entry):
@@ -1068,9 +1188,12 @@ def install(here=False):
         say("The connection to {}:{} was refused".format(host, port))
         return "Repro has no saved answers of {}:{}".format(host, port)
 
+    # What this process listens on, with the stand-ins.
+    here_ports = set()
+
     def connect_socket(real):
         def connect(self, address):
-            if isinstance(address, tuple) and not is_local(address[0]):
+            if isinstance(address, tuple) and not (is_local(address[0]) and (not alone or address[1] in here_ports)):
                 raise ConnectionRefusedError(refuse(*address[:2]))
             return real(self, address)
 
@@ -1101,7 +1224,7 @@ def install(here=False):
         found = notes()
         if found:
             own["caught"] = found[0]
-        address = "http://localhost" + hide_url(request["url"])
+        address = "http://localhost" + hide_url(request["name"])
         log({"own": {"request": {"method": request["method"], "url": address}, "answer": own}})
         # A page about the error says nothing new.
         text = "" if text.lstrip().startswith("<") else " ".join(text.split())[:200]
@@ -1120,87 +1243,13 @@ def install(here=False):
     # ---- Errors that the app handles ----------------------------------------
 
     caught = []
-    libraries = tuple(
-        os.path.normcase(os.path.realpath(path)) + os.sep
-        for name, path in sysconfig.get_paths().items() if name in ("stdlib", "platstdlib", "purelib", "platlib") and path
-    )
 
-    def is_own_code(file):
-        path = os.path.normcase(os.path.realpath(file))
-        return not (
-            file.startswith("<") or file == __file__ or "site-packages" in path or "dist-packages" in path or path.startswith(libraries))
-
-    def note(error):
-        if not isinstance(error, BaseException) or getattr(error, "_repro_seen", False):
-            return
-        try:
-            error._repro_seen = True
-        except Exception:
-            pass
-        while len(getattr(error, "exceptions", None) or ()) == 1:
-            error = error.exceptions[0]
-        trace, function = error.__traceback__, None
-        while trace:
-            if is_own_code(trace.tb_frame.f_code.co_filename):
-                function = trace.tb_frame.f_code.co_name
-            trace = trace.tb_next
-        try:
-            message = str(error)
-        except Exception:
-            message = "<no readable message>"
-        # Without the module of the class, which changes when the class moves.
-        text = type(error).__qualname__ + (": " + message if message else "")
-        text += " (in {})".format(function) if function and function != "<module>" else ""
+    def add_error(text):
         caught.append(text)
         # The request may be answered by another process.
         log({"caught": text})
 
-    handle = logging.Logger.handle
-
-    def watched(self, record):
-        if record.levelno >= logging.ERROR and record.exc_info:
-            note(record.exc_info[1] if isinstance(record.exc_info, tuple) else record.exc_info)
-        return handle(self, record)
-
-    logging.Logger.handle = watched
-
-    def patch_socketserver(module):
-        print_error = module.BaseServer.handle_error
-
-        def handle_error(self, request, client_address):
-            note(sys.exc_info()[1])
-            return print_error(self, request, client_address)
-
-        module.BaseServer.handle_error = handle_error
-
-    def patch_wsgiref(module):
-        log_exception = module.BaseHandler.log_exception
-
-        def log_failure(self, exc_info):
-            note(exc_info[1])
-            return log_exception(self, exc_info)
-
-        module.BaseHandler.log_exception = log_failure
-
-    def patch_flask(module):
-        # With its debugger on, Flask doesn't log the error.
-        handle_exception = module.Flask.handle_exception
-
-        def handle_error(self, error):
-            note(error)
-            return handle_exception(self, error)
-
-        module.Flask.handle_exception = handle_error
-
-    def patch_bottle(module):
-        # It prints the error and answers with this one.
-        start = module.HTTPError.__init__
-
-        def init(self, status=None, body=None, exception=None, *args, **options):
-            note(exception)
-            start(self, status, body, exception, *args, **options)
-
-        module.HTTPError.__init__ = init
+    note, error_patches = watch_errors(add_error)
 
     # ---- Without sockets, threads and other processes ------------------------
     #
@@ -1930,8 +1979,7 @@ def install(here=False):
         # Pyodide's own build has them here.
         "httpx._transports": lambda module: "httpx._transports.default" in sys.modules or patch_httpx(module),
         "aiohttp.connector": patch_aiohttp,
-        "wsgiref.handlers": patch_wsgiref, "flask.app": patch_flask,
-        "bottle": patch_bottle, "socketserver": patch_socketserver,
+        **error_patches,
         "psycopg2": patch_psycopg2, "psycopg.connection": patch_psycopg("Connection"), "psycopg.connection_async": patch_psycopg("AsyncConnection"),
         "asyncpg.connect_utils": wrap_method("_connect_addr", redirect("postgres", asyncpg_address)),
         "pg8000.core": wrap_method("CoreConnection.__init__", redirect("postgres", at_keywords(unix_sock=None, sock=None, ssl_context=None))),
@@ -1968,6 +2016,8 @@ def install(here=False):
 
     def listen(self, *args):
         real_listen(self, *args)
+        if is_tcp(self):
+            here_ports.add(self.getsockname()[1])
         if not is_tcp(self) or "socketpair" in sys._getframe(1).f_code.co_name or sys._getframe(1).f_globals.get("__name__") == "socketserver" and (
                 isinstance(sys._getframe(1).f_locals.get("self"), Server)):
             return

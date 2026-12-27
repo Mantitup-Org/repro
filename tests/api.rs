@@ -122,8 +122,9 @@ fn lists_what_is_wrong_with_each_answer() {
     assert_eq!(output.status.code(), Some(1));
     assert!(
         stderr(&output).contains("3 of 6 requests failed"),
-        "{}",
-        stderr(&output)
+        "{}{:#?}",
+        stderr(&output),
+        lines(&output)
     );
     let lines = lines(&output);
     let good = |at: usize, start: &str| {
@@ -160,6 +161,25 @@ fn lists_what_is_wrong_with_each_answer() {
     );
     let output = shop.api(&["run", "1,4"]);
     assert!(output.status.success(), "{}", stderr(&output));
+}
+
+/// npm needs a moment to end after the app, and nodemon stays.
+#[test]
+fn starts_a_crashed_app_again_when_its_starter_stays() {
+    let shop = Shop::new("process.env.PORT");
+    let starter = "require('node:child_process').spawn(process.execPath, ['server.cjs'], \
+                   { stdio: 'inherit' });\nsetInterval(() => {}, 1000);\n";
+    fs::write(shop.0.path().join("starter.cjs"), starter).unwrap();
+    shop.add(&["/crash"]);
+    shop.add(&["/products"]);
+    let output = shop.api(&["run", "--run", "node starter.cjs"]);
+    let lines = lines(&output);
+    assert!(
+        stderr(&output).contains("1 of 2 requests failed"),
+        "{}{lines:#?}",
+        stderr(&output)
+    );
+    assert!(lines[2].starts_with("✓ 2 GET /products 200 "), "{lines:?}");
 }
 
 #[test]
@@ -269,4 +289,230 @@ fn explains_an_app_that_does_not_start() {
     assert!(message.contains("did not listen within 2 s"), "{message}");
     // Neither command worked, so neither is remembered.
     assert!(!fs::read_to_string(shop.file()).unwrap().contains("\"run\""));
+}
+
+// ---- Shrinking the code behind a request --------------------------------------
+
+/// Asks another API for the customer. The prices hold the bug of `/cart`.
+const STORE: &[(&str, &str)] = &[
+    (
+        "package.json",
+        r#"{"scripts": {"dev": "node --watch server.cjs"}}"#,
+    ),
+    (
+        "server.cjs",
+        "\
+const { createServer } = require('node:http');
+const { total } = require('./cart.cjs');
+const { contact } = require('./orders.cjs');
+const { stock } = require('./stock.cjs');
+
+const routes = {
+  '/cart': async (body) => ({ total: total(JSON.parse(body)), currency: 'EUR' }),
+  '/orders/5': async () => ({ contact: await contact(5) }),
+  '/stock': async () => stock(),
+};
+const server = createServer(async (request, response) => {
+  let body = '';
+  for await (const chunk of request) body += chunk;
+  const path = request.url.split('?')[0];
+  if (path === '/crash') setTimeout(() => stock().missing.count);
+  if (path === '/me' && request.headers.authorization !== 'Bearer open-tea-1234') {
+    response.writeHead(401).end('{}');
+    return;
+  }
+  if (path === '/me') return response.writeHead(503).end(JSON.stringify({ error: 'closed for tea' }));
+  if (path === '/crash') return;
+  try {
+    const answer = await routes[path](body);
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(answer));
+  } catch (error) {
+    console.error(error);
+    response.writeHead(500).end(JSON.stringify({ error: 'Something went wrong' }));
+  }
+});
+server.listen(process.env.PORT || 3000, () => console.log('ready'));
+",
+    ),
+    (
+        "cart.cjs",
+        "\
+const prices = { 1: 3.5, 5: undefined };
+exports.total = (items) => {
+  console.log('counting', items.length);
+  let sum = 0;
+  for (const { id, count } of items) sum += prices[id] * count;
+  return sum;
+};
+",
+    ),
+    (
+        "orders.cjs",
+        "\
+const API = process.env.CUSTOMERS_URL;
+exports.contact = async (id) => {
+  const answer = await fetch(API + '/customers/' + id);
+  const customer = await answer.json();
+  console.log('found', customer.name);
+  return customer.email.trim();
+};
+",
+    ),
+    ("stock.cjs", "exports.stock = () => ({ cups: 4 });\n"),
+];
+
+fn store() -> Shop {
+    let files = STORE
+        .iter()
+        .map(|(name, text)| ((*name).to_owned(), text.as_bytes().into()));
+    Shop(Workspace::new(&files.collect::<Files>()).unwrap())
+}
+
+/// The folder has the reproduction once this ends.
+fn reduce(shop: &Shop, number: &str, env: &[(&str, &str)]) -> (Workspace, PathBuf, Output) {
+    let temporary = Workspace::new(&Files::new()).unwrap();
+    let out = temporary.path().join("small");
+    let mut command = shop.command(&["reduce", number, "--jobs", "2", "--timeout", "20", "--out"]);
+    command.arg(&out);
+    for (name, value) in env {
+        command.env(name, value).args(["--env", name]);
+    }
+    let output = command.output().unwrap();
+    (temporary, out, output)
+}
+
+fn read(out: &std::path::Path, name: &str, output: &Output) -> String {
+    assert!(output.status.success(), "{}", stderr(output));
+    fs::read_to_string(out.join(name)).unwrap_or_default()
+}
+
+#[test]
+fn shrinks_the_code_behind_a_wrong_value() {
+    let shop = store();
+    let body = r#"[{"id": 1, "count": 2}, {"id": 5, "count": 1}]"#;
+    shop.add(&["POST /cart", "--body", body, "--expect", "total=number"]);
+    shop.add(&["/stock", "--expect", "cups=4"]);
+    let (_folder, out, output) = reduce(&shop, "1", &[]);
+    let text = stderr(&output);
+    assert!(
+        text.contains("Starting the app with: node server.cjs"),
+        "{text}"
+    );
+    let readme = read(&out, "README.md", &output);
+    let wrong = "POST http://localhost/cart returned 200, but total is null, expected a number";
+    assert!(readme.contains(wrong), "{readme}");
+    let code: String = ["server.cjs", "cart.cjs"]
+        .map(|name| read(&out, name, &output))
+        .concat();
+    assert!(code.contains("prices["), "{code}");
+    assert!(
+        !code.contains("counting") && !code.contains("/orders/5"),
+        "{code}"
+    );
+    // Nothing of it stays in the project.
+    assert!(!shop.0.path().join("repro-api.cjs").exists());
+
+    let (_folder, _, output) = reduce(&shop, "2", &[]);
+    assert!(
+        stderr(&output).contains("as expected (200)"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn shrinks_an_error_with_the_answers_of_another_api() {
+    let api = "\
+        let asked = 0;\
+        require('node:http').createServer((q, a) => {\
+          if (q.url === '/asked') return a.end(String(asked));\
+          asked++;\
+          a.setHeader('content-type', 'application/json');\
+          a.end(JSON.stringify({ name: 'Ada', email: null, apiToken: 'secret-of-ada' }));\
+        }).listen(0, '127.0.0.1', function () { console.log(this.address().port); });";
+    let mut upstream = Command::new("node")
+        .args(["-e", api])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut port = String::new();
+    BufReader::new(upstream.stdout.take().unwrap())
+        .read_line(&mut port)
+        .unwrap();
+    let address = format!("http://127.0.0.1:{}", port.trim());
+    let shop = store();
+    shop.add(&["/orders/5"]);
+    let (_folder, out, output) = reduce(&shop, "1", &[("CUSTOMERS_URL", &address)]);
+    let mut stream = TcpStream::connect(&address[7..]).unwrap();
+    let mut asked = String::new();
+    std::io::Write::write_all(&mut stream, b"GET /asked HTTP/1.0\r\n\r\n").unwrap();
+    std::io::Read::read_to_string(&mut stream, &mut asked).unwrap();
+    upstream.kill().unwrap();
+    upstream.wait().unwrap();
+    // The candidates only get the saved answer.
+    assert!(asked.ends_with("\r\n1"), "{asked}\n{}", stderr(&output));
+    let readme = read(&out, "README.md", &output);
+    assert!(readme.contains("TypeError: Cannot read"), "{readme}");
+    let code = read(&out, "orders.cjs", &output) + &read(&out, "server.cjs", &output);
+    assert!(
+        code.contains(".trim") && !code.contains("'found'"),
+        "{code}"
+    );
+    let saved = read(&out, "repro-api.json", &output);
+    assert!(
+        saved.contains("Ada") && !saved.contains("secret-of-ada"),
+        "{saved}"
+    );
+}
+
+#[test]
+fn shrinks_a_crash_and_never_saves_a_token() {
+    let shop = store();
+    shop.add(&["/crash"]);
+    shop.add(&[
+        "/me?full=1",
+        "--header",
+        "Authorization: Bearer {{SHOP_TOKEN}}",
+    ]);
+    let (_folder, out, output) = reduce(&shop, "1", &[]);
+    let readme = read(&out, "README.md", &output);
+    assert!(readme.contains("TypeError: Cannot read"), "{readme}");
+    assert!(!read(&out, "server.cjs", &output).contains("/cart"));
+
+    let (_folder, _, output) = reduce(&shop, "2", &[]);
+    assert!(
+        stderr(&output).contains("needs the environment variable SHOP_TOKEN"),
+        "{}",
+        stderr(&output)
+    );
+    let (_folder, out, output) = reduce(&shop, "2", &[("SHOP_TOKEN", "open-tea-1234")]);
+    let readme = read(&out, "README.md", &output);
+    assert!(readme.contains("returned 503\nclosed for tea"), "{readme}");
+    assert!(
+        readme.contains("The request holds `SHOP_TOKEN`"),
+        "{readme}"
+    );
+    let saved = read(&out, "repro-api.json", &output);
+    assert!(
+        saved.contains("Bearer {{SHOP_TOKEN}}") && !saved.contains("open-tea-1234"),
+        "{saved}"
+    );
+}
+
+#[test]
+fn says_what_it_cannot_shrink() {
+    let shop = store();
+    shop.add(&["/stock", "--within", "0.001"]);
+    let manifest = shop.0.path().join("package.json");
+    let refused = |text: &str| {
+        let (_folder, _, output) = reduce(&shop, "1", &[]);
+        assert!(stderr(&output).contains(text), "{}", stderr(&output));
+        assert_eq!(output.status.code(), Some(1));
+    };
+    refused("not slow code");
+    fs::write(manifest, r#"{"scripts": {"dev": "next dev"}}"#).unwrap();
+    refused("`next dev` keeps running after it answered");
+    let output = shop.api(&["reduce", "1"]);
+    assert!(stderr(&output).contains("Choose a new folder with --out"));
 }

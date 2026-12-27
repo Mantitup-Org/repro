@@ -14,6 +14,7 @@ Usage:
   repro dependencies <project> --from <commit|lockfile> <failure>
   repro crash <project> [<id>] --out <folder> [options]
   repro api add <request> | list | run [<numbers>] | remove <number>
+  repro api reduce <number> --out <folder> [options]
   repro issue <reproduction>     Print a GitHub issue draft as Markdown
   repro mcp <project>            Serve local scans and reductions over stdio
   repro login | logout | whoami  Connect this computer to your Repro account
@@ -36,6 +37,7 @@ Without an id, it lists what was caught.
 
 api saves requests to your app, such as \"GET /orders/5\", with what their answer
 should be. `repro api run` starts the app, sends them and lists what is wrong.
+`repro api reduce 2` shrinks the code behind the wrong answer to request 2.
 
 The failure to keep, one of:
   --diagnostic <code>     A TypeScript error, such as TS2322
@@ -85,6 +87,9 @@ Options for api, which works in the current folder:
                           for a free port, which PORT holds too
   run --url <address>     Use an app that already runs, such as http://localhost:3000
   run --env <name>, --timeout <seconds>
+  reduce --out <folder>   A new folder for the reproduction, outside the project
+  reduce --run <command>  Start the app this way. It needs a command that starts the
+                          server directly, such as \"node src/server.js\"
 
 Options for the other commands:
   --install               Verify with a fresh `npm ci`, or `pip install` into a new
@@ -164,7 +169,7 @@ impl Default for Settings {
 
 impl Settings {
     /// Read `arg` if it is a shared setting. Returns whether it was one.
-    fn read(
+    pub fn read(
         &mut self,
         arg: &str,
         value: &mut dyn FnMut() -> Result<String, String>,

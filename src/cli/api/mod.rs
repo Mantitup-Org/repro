@@ -1,9 +1,10 @@
 //! Save requests to an app with what their answer should be, send them and
-//! list what is wrong.
+//! list what is wrong. `reduce` shrinks the code behind one of them.
 //!
 //! They are in one file of the project that a team can commit, so passwords
 //! and tokens are never written there. Requests only go to this computer.
 
+mod reduce;
 mod request;
 mod server;
 
@@ -17,7 +18,7 @@ use repro::json::Value;
 use repro::oracle::api::message_in;
 use repro::project::canonical;
 
-use super::args::{Command, non_empty, parse_header, parse_number, parse_status};
+use super::args::{Command, Settings, non_empty, parse_header, parse_number, parse_status};
 use super::ui::{Color, Style, Ui, count};
 use request::{Body, Expect, Request};
 use server::Server;
@@ -38,6 +39,7 @@ enum Action {
     /// Counted from one, as printed.
     Remove(usize),
     Run(RunOptions),
+    Reduce(Box<reduce::Options>),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -58,9 +60,9 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> 
     if matches!(action.as_str(), "help" | "--help" | "-h") {
         return Ok(Command::Help);
     }
-    if !["add", "list", "run", "remove"].contains(&action.as_str()) {
+    if !["add", "list", "run", "reduce", "remove"].contains(&action.as_str()) {
         return Err(format!(
-            "Choose add, list, run or remove instead of {action}."
+            "Choose add, list, run, reduce or remove instead of {action}."
         ));
     }
     let mut dir = PathBuf::from(".");
@@ -73,6 +75,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> 
         env: Vec::new(),
         timeout: 60,
     };
+    let (mut out, mut settings) = (None, Settings::default());
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
         match (arg.as_str(), action.as_str()) {
@@ -83,10 +86,12 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> 
             ("--status", "add") => expect.status = Some(parse_status(&value()?)?),
             ("--expect", "add") => expect.fields.push(Expect::field(&value()?)?),
             ("--within", "add") => expect.milliseconds = Some(parse_seconds(&value()?)?),
-            ("--run", "run") => run.line = Some(non_empty(&arg, value()?)?),
+            ("--out", "reduce") => out = Some(PathBuf::from(value()?)),
+            ("--run", "run" | "reduce") => run.line = Some(non_empty(&arg, value()?)?),
             ("--url", "run") => run.url = Some(Local::parse(&value()?)?),
             ("--env", "run") => run.env.push(value()?),
             ("--timeout", "run") => run.timeout = parse_number(&arg, &value()?)?,
+            (_, "reduce") if settings.read(&arg, &mut value)? => {}
             (option, _) if option.starts_with('-') => {
                 return Err(format!("Unknown option for api {action}: {option}"));
             }
@@ -123,6 +128,19 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> 
         "remove" => match numbers()?[..] {
             [number] => Action::Remove(number),
             _ => return Err("Choose the number of one request.".to_owned()),
+        },
+        "reduce" => match numbers()?[..] {
+            [number] => Action::Reduce(Box::new(reduce::Options {
+                number,
+                out: out.ok_or("Choose a new folder with --out.")?,
+                line: run.line,
+                settings,
+            })),
+            _ => {
+                return Err(
+                    "Choose the number of one request, such as `repro api reduce 2`.".to_owned(),
+                );
+            }
         },
         "run" => {
             if run.url.is_some() && run.line.is_some() {
@@ -253,6 +271,7 @@ pub fn run(options: &ApiOptions, ui: &Ui) -> io::Result<()> {
             Ok(())
         }
         Action::Run(options) => send_all(&root, saved, options, ui),
+        Action::Reduce(options) => reduce::run(&root, &saved, options, ui),
     }
 }
 
@@ -295,7 +314,8 @@ fn check_numbers(numbers: &[usize], saved: &Saved) -> io::Result<()> {
 enum App<'a> {
     /// Started here, and started again if it crashes.
     Own {
-        server: Server,
+        /// `None` only while it starts again.
+        server: Option<Server>,
         start: Box<dyn Fn() -> io::Result<Server> + 'a>,
     },
     Running(Local),
@@ -316,18 +336,7 @@ fn send_all(root: &Path, mut saved: Saved, options: &RunOptions, ui: &Ui) -> io:
     // Before anything starts, because the first requests can change data.
     let mut filled = Vec::new();
     for (number, request) in &chosen {
-        if let Some(name) = request
-            .variables()
-            .iter()
-            .find(|n| std::env::var(n).is_err())
-        {
-            return Err(io::Error::other(format!(
-                "Request {number} needs the environment variable {name}. Set it in this terminal \
-                 first."
-            )));
-        }
-        let request = request.filled(|name| std::env::var(name).ok());
-        filled.push(request.map_err(|err| io::Error::other(format!("Request {number}: {err}")))?);
+        filled.push(fill(*number, request)?);
     }
 
     let limit = Duration::from_secs(options.timeout);
@@ -346,10 +355,10 @@ fn send_all(root: &Path, mut saved: Saved, options: &RunOptions, ui: &Ui) -> io:
         Some(url) => App::Running(url.clone()),
         None => {
             let line = line.or_else(|| server::command(root)).ok_or_else(|| {
-                io::Error::other(
-                    "Say how to start the app, such as --run \"node src/server.js\". If it is \
-                     running already, use it with --url http://localhost:3000.",
-                )
+                io::Error::other(format!(
+                    "{} If it is running already, use it with --url http://localhost:3000.",
+                    server::NO_COMMAND
+                ))
             })?;
             ui.info(format!("Starting the app with: {line}"));
             let start = {
@@ -366,7 +375,10 @@ fn send_all(root: &Path, mut saved: Saved, options: &RunOptions, ui: &Ui) -> io:
                 saved.env = env;
                 saved.write(root)?;
             }
-            App::Own { server, start }
+            App::Own {
+                server: Some(server),
+                start,
+            }
         }
     };
 
@@ -407,8 +419,29 @@ fn send_all(root: &Path, mut saved: Saved, options: &RunOptions, ui: &Ui) -> io:
             });
             Ok(())
         }
-        failed => Err(io::Error::other(format!("{failed} of {all} failed"))),
+        failed => {
+            // Another program's code can't be read.
+            if options.url.is_none() {
+                ui.info(
+                    "Shrink the code behind one with: repro api reduce <number> --out <folder>",
+                );
+            }
+            Err(io::Error::other(format!("{failed} of {all} failed")))
+        }
     }
+}
+
+/// The request with the values of its `{{NAME}}`s.
+fn fill(number: usize, request: &Request) -> io::Result<Request> {
+    let names = request.variables();
+    if let Some(name) = names.iter().find(|name| std::env::var(name).is_err()) {
+        return Err(io::Error::other(format!(
+            "Request {number} needs the environment variable {name}. Set it in this terminal first."
+        )));
+    }
+    request
+        .filled(|name| std::env::var(name).ok())
+        .map_err(|err| io::Error::other(format!("Request {number}: {err}")))
 }
 
 struct Outcome {
@@ -422,9 +455,14 @@ struct Outcome {
 fn ask(app: &mut App, request: &Request, limit: Duration) -> io::Result<Outcome> {
     let address = match app {
         App::Own { server, start } => {
-            if !server.is_running() {
-                *server = start()?;
+            if !server.as_mut().is_some_and(Server::is_up) {
+                // What is left of it can still have a port the app needs.
+                drop(server.take());
             }
+            let server = match server {
+                Some(server) => server,
+                None => server.insert(start()?),
+            };
             server.forget();
             server.address.clone()
         }
@@ -455,7 +493,10 @@ fn ask(app: &mut App, request: &Request, limit: Duration) -> io::Result<Outcome>
         Err(problem) => vec![problem.clone()],
     };
     let printed = match app {
-        App::Own { server, .. } if !problems.is_empty() => server.error(),
+        App::Own {
+            server: Some(server),
+            ..
+        } if !problems.is_empty() => server.error(),
         _ => None,
     };
     let answer = answer.ok();
@@ -545,7 +586,7 @@ mod tests {
     #[test]
     fn explains_incorrect_arguments() {
         for (args, expected) in [
-            (&["send"][..], "add, list, run or remove"),
+            (&["send"][..], "add, list, run, reduce or remove"),
             (&["add"], "Say which request"),
             (
                 &["add", "/a", "--url", "http://localhost"],
@@ -567,6 +608,12 @@ mod tests {
                 "not both",
             ),
             (&["remove"], "one request"),
+            (&["reduce", "--out", "x"], "repro api reduce 2"),
+            (&["reduce", "1"], "--out"),
+            (
+                &["reduce", "1", "--url", "x"],
+                "Unknown option for api reduce",
+            ),
             (&["list", "x"], "Unexpected argument: x"),
         ] {
             let message = read(args).unwrap_err();

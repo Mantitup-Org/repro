@@ -4,6 +4,7 @@ use std::fs;
 use std::io;
 use std::net::TcpListener;
 use std::path::Path;
+use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -15,7 +16,9 @@ use repro::python;
 use repro::runner::App;
 
 /// Stands for a free port in a command.
-const PORT: &str = "{port}";
+pub const PORT: &str = "{port}";
+
+pub const NO_COMMAND: &str = "Say how to start the app, such as --run \"node src/server.js\".";
 
 /// Ports of databases. An app that prints one of these is not listening on it.
 const DATABASES: &[u16] = &[1433, 1521, 3306, 5432, 6379, 9200, 11211, 27017];
@@ -28,9 +31,21 @@ pub struct Server {
 impl Server {
     /// Start `line` in the project itself, where its settings and data are.
     pub fn start(root: &Path, line: &str, env: &[String], limit: Duration) -> io::Result<Self> {
+        Self::start_with(root, line, env, limit, |_| {})
+    }
+
+    /// `start` with a last change to the command.
+    pub fn start_with(
+        root: &Path,
+        line: &str,
+        env: &[String],
+        limit: Duration,
+        prepare: impl FnOnce(&mut Command),
+    ) -> io::Result<Self> {
         let port = free_port()?;
         let command = line.replace(PORT, &port.to_string());
         let mut command = oracle::shell(&command, root, env);
+        oracle::use_packages(&mut command, root);
         python::activate(&mut command, root);
         // The names Node.js servers, Flask and Uvicorn read.
         for name in ["PORT", "FLASK_RUN_PORT", "UVICORN_PORT"] {
@@ -41,6 +56,7 @@ impl Server {
         command
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONIOENCODING", "utf-8");
+        prepare(&mut command);
         let mut server = Self {
             app: App::start(&mut command)?,
             address: Local::new(port),
@@ -98,8 +114,10 @@ impl Server {
         }
     }
 
-    pub fn is_running(&mut self) -> bool {
-        self.app.is_running()
+    /// Whether the app can be asked. npm and nodemon keep running after the app
+    /// they started crashed.
+    pub fn is_up(&mut self) -> bool {
+        self.app.is_running() && self.address.is_open()
     }
 
     pub fn forget(&mut self) {
@@ -238,6 +256,125 @@ fn python_server(root: &Path) -> Option<String> {
     None
 }
 
+/// The command without what restarts the app when a file changes, because it
+/// would keep running after the answer. `Err` says why that is not possible.
+pub fn once(root: &Path, line: &str) -> Result<String, String> {
+    let line = script_line(root, line).unwrap_or_else(|| line.to_owned());
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let names = |word: &str, program: &str| {
+        let name = word.rsplit(['/', '\\']).next().unwrap_or(word);
+        name.trim_end_matches(".cmd") == program
+    };
+    let pair = |first: &str, second: &str| {
+        words
+            .windows(2)
+            .any(|w| names(w[0], first) && w[1] == second)
+    };
+    for (tool, commands) in [
+        ("next", &["dev", "start"][..]),
+        ("nuxt", &["dev", "start"]),
+        ("astro", &["dev", "preview"]),
+        ("vite", &["dev", "preview"]),
+        ("remix", &["dev"]),
+        ("wrangler", &["dev"]),
+    ] {
+        let alone = words.last().is_some_and(|word| names(word, tool)) && tool != "next";
+        if alone || commands.iter().any(|command| pair(tool, command)) {
+            return Err(format!(
+                "`{line}` keeps running after it answered, so Repro cannot check smaller copies of \
+                 this app. Start the code behind the request directly, such as --run \"node \
+                 server.js\", or reduce a test of it with `repro reduce`."
+            ));
+        }
+    }
+    let mut kept: Vec<String> = Vec::new();
+    let mut rest = words.iter().copied().peekable();
+    while let Some(word) = rest.next() {
+        if names(word, "nodemon") {
+            kept.extend(without_nodemon(&mut rest)?);
+        } else if names(word, "ts-node-dev") || names(word, "tsnd") {
+            kept.push("ts-node".to_owned());
+            while rest
+                .next_if(|word| ["--respawn", "--clear", "--exit-child"].contains(word))
+                .is_some()
+            {}
+        } else if names(word, "tsx") {
+            kept.push(word.to_owned());
+            rest.next_if_eq(&"watch");
+        } else if word == "--watch" || word == "--reload" || word.starts_with("--watch-path=") {
+        } else if word == "--watch-path" {
+            rest.next();
+        } else {
+            kept.push(word.to_owned());
+        }
+    }
+    // The spaces inside quotes stay as they are.
+    let same = kept.iter().map(String::as_str).eq(words);
+    Ok(if same { line } else { kept.join(" ") })
+}
+
+/// The program `nodemon` would start.
+fn without_nodemon<'a>(
+    rest: &mut std::iter::Peekable<impl Iterator<Item = &'a str>>,
+) -> Result<Vec<String>, String> {
+    let mut program = "node".to_owned();
+    while let Some(option) = rest.next_if(|word| word.starts_with('-')) {
+        match option {
+            "--exec" | "-x" => {
+                let first = rest.next().unwrap_or_default();
+                program = first.trim_start_matches(['"', '\'']).to_owned();
+                // `--exec "node --inspect"`
+                if let Some(quote) = first.chars().next().filter(|c| "\"'".contains(*c)) {
+                    while !program.ends_with(quote) {
+                        let next = rest.next().ok_or("a quote in the command has no end")?;
+                        program = format!("{program} {next}");
+                    }
+                    program.pop();
+                }
+            }
+            "--watch" | "-w" | "--ext" | "-e" | "--ignore" | "-i" | "--delay" | "-d"
+            | "--signal" | "-s" | "--config" => {
+                rest.next();
+            }
+            _ => {}
+        }
+    }
+    match rest.peek() {
+        Some(file) if !file.starts_with('&') => {
+            if program == "node" && file.ends_with(".ts") {
+                program = "ts-node".to_owned();
+            }
+        }
+        // It reads `main` in package.json, or the whole program is in `--exec`.
+        _ if program == "node" => program = "node .".to_owned(),
+        _ => {}
+    }
+    Ok(vec![program])
+}
+
+/// What `npm run dev` runs, if it is one plain script. This also saves the
+/// time npm needs to start.
+fn script_line(root: &Path, line: &str) -> Option<String> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let name = match words[..] {
+        ["npm" | "pnpm" | "yarn" | "bun", "run", name] => name,
+        ["npm" | "pnpm" | "yarn", name @ ("start" | "dev")] => name,
+        _ => return None,
+    };
+    let manifest = fs::read_to_string(root.join("package.json")).ok()?;
+    let manifest = Value::parse(&manifest).ok()?;
+    let scripts = manifest.get("scripts")?;
+    if scripts.get(&format!("pre{name}")).is_some() {
+        return None;
+    }
+    let script = scripts.get(name)?.as_str()?;
+    // One script can start another.
+    match script == line {
+        true => None,
+        false => Some(script_line(root, script).unwrap_or_else(|| script.to_owned())),
+    }
+}
+
 /// `app` from a line `app = Flask(__name__)`.
 fn made<'a>(code: &'a str, class: &str) -> Option<&'a str> {
     code.lines().find_map(|line| {
@@ -277,6 +414,44 @@ mod tests {
         );
         assert_eq!(port("Connected to Postgres on port 5432"), None);
         assert_eq!(port("import report, support 12"), None);
+    }
+
+    #[test]
+    fn starts_an_app_that_ends_after_its_answer() {
+        let manifest = r#"{"scripts": {
+            "dev": "nodemon --watch src --exec \"node --inspect\" src/a.js", "start": "npm run serve",
+            "serve": "tsx watch src/a.ts", "build": "x", "prebuild": "y", "web": "next dev -p 4000"
+        }}"#;
+        let files = Files::from([("package.json".to_owned(), manifest.as_bytes().into())]);
+        let project = Workspace::new(&files).unwrap();
+        for (line, expected) in [
+            ("npm run dev", "node --inspect src/a.js"),
+            ("npm start", "tsx src/a.ts"),
+            ("npm run build", "npm run build"),
+            ("node --watch src/a.js", "node src/a.js"),
+            (
+                "node --watch-path src --watch-path=lib a.js \"b  c\"",
+                "node a.js \"b c\"",
+            ),
+            ("node a.js \"b  c\"", "node a.js \"b  c\""),
+            ("nodemon", "node ."),
+            ("npx nodemon src/a.ts", "npx ts-node src/a.ts"),
+            ("ts-node-dev --respawn src/a.ts", "ts-node src/a.ts"),
+            (
+                "python -m uvicorn main:app --reload --port {port}",
+                "python -m uvicorn main:app --port {port}",
+            ),
+        ] {
+            assert_eq!(
+                once(project.path(), line).as_deref(),
+                Ok(expected),
+                "{line}"
+            );
+        }
+        for line in ["npm run web", "npx vite", "npx next dev"] {
+            let message = once(project.path(), line).unwrap_err();
+            assert!(message.contains("keeps running"), "{line}: {message}");
+        }
     }
 
     #[test]

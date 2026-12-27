@@ -14,6 +14,7 @@ use super::command::without_positions;
 use super::failure::Failure;
 use super::output::without_numbers;
 use crate::json::Value;
+use crate::project::Files;
 
 /// A script and the recording travel with the reproduction.
 pub struct Script {
@@ -57,6 +58,14 @@ impl Exchange {
             request: entry.get("request")?.clone(),
             answer: entry.get("answer")?.clone(),
         })
+    }
+
+    /// As it is saved in the recording.
+    pub fn write(&self) -> Value {
+        Value::Object(vec![
+            ("request".to_owned(), self.request.clone()),
+            ("answer".to_owned(), self.answer.clone()),
+        ])
     }
 
     fn method(&self) -> &str {
@@ -142,6 +151,10 @@ pub enum Expected {
     Status(u16),
     /// This field is empty or missing, such as `customer.email`.
     Empty(String),
+    /// This field is not what a saved request says, such as `total=number`.
+    Field { path: String, wanted: String },
+    /// It is a page or another text.
+    NotJson,
 }
 
 /// A request whose answer shows the bug.
@@ -199,6 +212,18 @@ impl Request {
             }
             Expected::Empty(path) => {
                 let problem = empty(exchange.answer.get("json")?, path)?;
+                (format!("{exchange}, but {problem}"), problem)
+            }
+            Expected::Field { path, wanted } => {
+                let problem = problem(exchange.answer.get("json")?, path, wanted)?;
+                (format!("{exchange}, but {problem}"), problem)
+            }
+            Expected::NotJson => {
+                let body = exchange.answer.get("text")?.as_str()?;
+                if Value::parse(body).is_ok() {
+                    return None;
+                }
+                let problem = "the answer is not JSON".to_owned();
                 (format!("{exchange}, but {problem}"), problem)
             }
         };
@@ -272,6 +297,83 @@ pub fn empty(json: &Value, path: &str) -> Option<String> {
     Some(format!("{name} is {what}"))
 }
 
+/// The value for a field that only has to be there and not empty.
+pub const ANY: &str = "any";
+
+/// Why the field at `path` is not what `wanted` says.
+pub fn problem(json: &Value, path: &str, wanted: &str) -> Option<String> {
+    if wanted == ANY {
+        return empty(json, path).map(|problem| format!("{problem}, expected a value"));
+    }
+    let (expected, is_right): (String, fn(&Value) -> bool) = match wanted {
+        "number" => ("a number".into(), |v| matches!(v, Value::Number(_))),
+        "text" => ("a text".into(), |v| matches!(v, Value::String(_))),
+        "boolean" => ("true or false".into(), |v| matches!(v, Value::Bool(_))),
+        "list" => ("a list".into(), |v| matches!(v, Value::Array(_))),
+        "object" => ("an object".into(), |v| matches!(v, Value::Object(_))),
+        exact => {
+            let exact = Value::parse(exact).unwrap_or_else(|_| Value::String(exact.to_owned()));
+            return match field(json, path) {
+                Ok((_, value)) if equal(value, &exact) => None,
+                Ok((name, value)) => Some(format!(
+                    "{} is {}, expected {}",
+                    or_answer(&name),
+                    short(value),
+                    short(&exact)
+                )),
+                Err(problem) => Some(format!("{problem}, expected {}", short(&exact))),
+            };
+        }
+    };
+    match field(json, path) {
+        Ok((_, value)) if is_right(value) => None,
+        Ok((name, value)) => Some(format!(
+            "{} is {}, expected {expected}",
+            or_answer(&name),
+            short(value)
+        )),
+        Err(problem) => Some(format!("{problem}, expected {expected}")),
+    }
+}
+
+/// The field `.` is the whole answer.
+fn or_answer(name: &str) -> &str {
+    match name {
+        "" => "the answer",
+        name => name,
+    }
+}
+
+/// `2` and `2.0` are the same number.
+fn equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(a), Value::Number(b)) => {
+            a == b || a.parse::<f64>().is_ok_and(|a| b.parse() == Ok(a))
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| equal(a, b))
+        }
+        (Value::Object(a), Value::Object(m)) => {
+            a.len() == m.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| equal(v, w)))
+        }
+        _ => a == b,
+    }
+}
+
+fn short(value: &Value) -> String {
+    match value {
+        Value::Array(items) if !items.is_empty() => "a list".to_owned(),
+        Value::Object(members) if !members.is_empty() => "an object".to_owned(),
+        value => {
+            let text = value.write("");
+            match text.chars().count() > 60 {
+                true => text.chars().take(60).chain("…\"".chars()).collect(),
+                false => text,
+            }
+        }
+    }
+}
+
 /// The answers of one run, given to every check after it.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Recording {
@@ -297,10 +399,19 @@ impl Recording {
     }
 
     /// The answers and the request that `npm/repro/catch.cjs` saved when an
-    /// app failed.
-    pub fn caught(requests: &[Value], command: &str, send: Option<Value>) -> io::Result<Self> {
+    /// app failed. `alone` says that they are all it needs, so it may not reach
+    /// other programs on this computer either.
+    pub fn caught(
+        requests: &[Value],
+        command: &str,
+        send: Option<Value>,
+        alone: bool,
+    ) -> io::Result<Self> {
         let exchanges = requests.iter().filter_map(Exchange::read).collect();
         let mut more = vec![("caught".to_owned(), Value::Bool(true))];
+        if alone {
+            more.push(("alone".to_owned(), Value::Bool(true)));
+        }
         more.extend(send.map(|send| ("send".to_owned(), send)));
         Self::new(exchanges, command, more)
     }
@@ -310,15 +421,7 @@ impl Recording {
         command: &str,
         more: Vec<(String, Value)>,
     ) -> io::Result<Self> {
-        let requests = exchanges
-            .iter()
-            .map(|exchange| {
-                Value::Object(vec![
-                    ("request".to_owned(), exchange.request.clone()),
-                    ("answer".to_owned(), exchange.answer.clone()),
-                ])
-            })
-            .collect();
+        let requests = exchanges.iter().map(Exchange::write).collect();
         let mut members = vec![("command".to_owned(), Value::String(command.to_owned()))];
         members.extend(more);
         members.push(("requests".to_owned(), Value::Array(requests)));
@@ -385,6 +488,59 @@ impl Traffic {
             }
         }
         found
+    }
+}
+
+/// What an app that keeps running did so far.
+pub struct Notes {
+    /// The errors it handled and printed.
+    pub caught: Vec<String>,
+    /// The error that ended it.
+    pub crashed: Option<String>,
+    /// What it asked whose answer could not be saved.
+    pub unsaved: Vec<String>,
+}
+
+impl Notes {
+    pub fn read(dir: &Path) -> io::Result<Self> {
+        let log = read_log(dir)?;
+        let all = |name: &str| -> Vec<String> {
+            let texts = log.iter().filter_map(|entry| entry.get(name)?.as_str());
+            texts.map(str::to_owned).collect()
+        };
+        Ok(Self {
+            caught: all("caught"),
+            crashed: all("crashed").pop(),
+            unsaved: all("unsaved"),
+        })
+    }
+}
+
+/// The files [`attach_app`] needs in a folder outside the project.
+pub fn app_files(script: &Script) -> Files {
+    let mut files = Files::from([(script.name.to_owned(), script.text.as_bytes().into())]);
+    if script.name == PYTHON.name {
+        let recorder = include_str!("../python/record.py");
+        files.insert("sitecustomize.py".to_owned(), recorder.as_bytes().into());
+    }
+    files
+}
+
+/// Save what the app that `command` starts asks other programs. `dir` holds
+/// [`app_files`], and gets the log.
+pub fn attach_app(command: &mut Command, dir: &Path, script: &Script) {
+    attach(command, dir, script, true);
+    command.env("REPRO_API_RECORD", "app");
+    if script.name == PYTHON.name {
+        // Python runs `sitecustomize.py` from the first of these folders.
+        let given = command.get_envs().find(|(name, _)| *name == "PYTHONPATH");
+        let given = given.and_then(|(_, value)| value.map(ToOwned::to_owned));
+        let mut paths = vec![dir.to_owned()];
+        paths.extend(given.iter().flat_map(std::env::split_paths));
+        if let Ok(paths) = std::env::join_paths(paths) {
+            command.env("PYTHONPATH", paths);
+        }
+        command.env("PYTHONDONTWRITEBYTECODE", "1");
     }
 }
 
@@ -494,5 +650,27 @@ mod tests {
             found.unwrap().text,
             format!("GET {URL} returned 200, but email is missing")
         );
+    }
+
+    #[test]
+    fn finds_an_answer_that_is_not_as_expected() {
+        let failure = |expected: Expected, answer: &str| {
+            let request = Request::parse("/orders/5", expected).unwrap();
+            request.failure(&exchange(URL, answer)).map(|f| f.text)
+        };
+        let total = |answer: &str| {
+            let (path, wanted) = ("total".to_owned(), "number".to_owned());
+            failure(Expected::Field { path, wanted }, answer)
+        };
+        assert_eq!(
+            total(r#"{"status": 200, "json": {"total": "5"}}"#).unwrap(),
+            format!("GET {URL} returned 200, but total is \"5\", expected a number")
+        );
+        assert_eq!(total(r#"{"status": 200, "json": {"total": 5}}"#), None);
+        assert_eq!(total(r#"{"status": 200, "text": "<p>"}"#), None);
+        let page = |answer: &str| failure(Expected::NotJson, answer);
+        assert!(page(r#"{"status": 200, "text": "<p>"}"#).is_some());
+        assert_eq!(page(r#"{"status": 200, "text": "5"}"#), None);
+        assert_eq!(page(r#"{"status": 200, "json": {}}"#), None);
     }
 }
