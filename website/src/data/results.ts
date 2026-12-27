@@ -48,7 +48,7 @@ export const resultsSection = {
   eyebrow: "Results",
   title: "Measured on real projects.",
   intro:
-    `We ran all ${exampleResults.length} examples on Windows with Node.js 24 and Python 3.12 for bookings. Each reduced project still reproduces its original bug.`,
+    `We ran all ${exampleResults.length} examples on Windows with Node.js 24 and Python 3.11 for bookings. Each reduced project still reproduces its original bug.`,
   panelTitle: "Lines of code",
   tableTitle: "Run details",
   viewsLabel: "Show results as",

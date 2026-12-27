@@ -22,7 +22,7 @@ export const exampleResults: ExampleResult[] = [
     command: '--run "python main.py"',
     before: { files: 11, lines: 172 },
     after: { files: 1, lines: 54 },
-    seconds: 46,
+    seconds: 58,
     removed: ["pytest", "requests"],
   },
   {
