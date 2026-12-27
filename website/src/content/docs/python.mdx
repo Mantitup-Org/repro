@@ -66,6 +66,12 @@ repro reduce examples/bookings --run "python main.py" --out ../bookings-repro
 
 Repro reduced it from **11 files and 172 lines to 1 file and 54 lines** in about 75 seconds. The other is a failing pytest test, which went to **1 file and 37 lines**.
 
+## Python in Repro Pro
+
+Share the reduced folder privately and open **Python playground** to edit a copy in your browser. Choose **Run** to check whether the original failure still appears. The browser includes the Python standard library, pytest and mypy, and gets the other packages of the reproduction before it runs. The code itself cannot access the network. A failed request of a Flask, Django or FastAPI app runs there too, with the saved answers of its APIs and database.
+
+Use **Environment matrix** to compare local runs, or check Python 3.11 and 3.14 on Linux, Windows and macOS with GitHub Actions. For a regression test, review the pytest or unittest draft before adding it to your project.
+
 ## Limits
 
 - [`--record`, `--request`](/docs/api-errors) and [`repro dependencies`](/docs/dependency-detective) work with Node.js only.

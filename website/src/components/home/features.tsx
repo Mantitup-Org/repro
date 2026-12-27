@@ -115,7 +115,7 @@ export function Features() {
         </ul>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-label">
-          <a href="#scan" className="hidden min-h-11 items-center gap-2 hover:text-accent-ink md:inline-flex">
+          <a href="#scan" className="inline-flex min-h-11 items-center gap-2 hover:text-accent-ink">
             {featuresSection.demo}
             <ArrowUpIcon size={16} aria-hidden />
           </a>

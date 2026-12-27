@@ -39,10 +39,19 @@ function Playground() {
         <rect x="43" y="22" width="126" height="78" rx="7" className="fill-accent" />
         <rect x="38" y="17" width="126" height="78" rx="7" className="fill-panel" />
         <path d="M38 35h126M50 26h.1m8 0h.1m8 0h.1" />
-        <rect x="50" y="44" width="40" height="40" rx="4" className="fill-accent" />
-        <path d="M56 57h13m-6.5 0v17m21-15c-3-4-11-3-11 2 0 6 11 3 11 9 0 5-8 6-12 2" strokeWidth="3" className="stroke-on-accent" />
-        <path d="M101 51h40m-34 11h18m-24 11h30" />
-        <path d="m101 80 4-2 4 2 4-2 4 2 4-2 4 2" className="stroke-accent" />
+        <g transform="translate(11 10) scale(.8)">
+          <rect x="50" y="44" width="40" height="40" rx="4" className="fill-accent" />
+          <path d="M56 57h13m-6.5 0v17m21-15c-3-4-11-3-11 2 0 6 11 3 11 9 0 5-8 6-12 2" strokeWidth="3" className="stroke-on-accent" />
+        </g>
+        <g transform="translate(111 61)" strokeWidth="1.7">
+          <path d="M8-8h4q5 0 5 8t-5 8H8v4q0 5-8 5t-8-5V5q0-5 5-5H3q5 0 5-5Z" className="fill-panel" />
+          <path d="M-8 8h-4q-5 0-5-8t5-8h4v-4q0-5 8-5t8 5v7q0 5-5 5H-3q-5 0-5 5Z" className="fill-accent" />
+          <path d="M-8-8h8M8 8H0" />
+          <path d="M-4-12.5h.1" strokeWidth="2.6" className="stroke-on-accent" />
+          <path d="M4 12.5h.1" strokeWidth="2.6" />
+        </g>
+        <path d="M51 85h31m34 0h15" />
+        <path d="m88 85 4-2 4 2 4-2 4 2 4-2 4 2" className="stroke-accent" />
       </g>
       <g className="transition-transform duration-300 motion-safe:group-hover:-translate-x-2 motion-safe:group-hover:translate-y-1">
         <g transform="rotate(38 170 61)">

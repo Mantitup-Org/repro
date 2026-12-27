@@ -1,10 +1,10 @@
 export const workspaceTools = [
   {
     slug: "playground",
-    title: "TypeScript playground",
-    summary: "Edit a shared example and check types in your browser.",
+    title: "TypeScript and Python playground",
+    summary: "Run Python or check TypeScript in your browser.",
     headline: "Try a fix in the browser.",
-    description: "Open a shared type error and edit a temporary copy. Check whether the original diagnostic disappears, then reset the files to try another approach.",
+    description: "Edit a copy of a shared project. Run the failing Python command or check the TypeScript diagnostic, then reset the files to try another fix.",
   },
   {
     slug: "time-machine",
@@ -16,22 +16,22 @@ export const workspaceTools = [
   {
     slug: "environment-matrix",
     title: "Environment matrix",
-    summary: "Compare the same type check across machines and Node.js versions.",
+    summary: "Compare Python failures or TypeScript diagnostics across machines.",
     headline: "Does it fail elsewhere?",
-    description: "Run the same TypeScript check on your machines. Import the reports to compare operating systems, architectures and Node.js versions.",
+    description: "Run the same Python command or TypeScript check on each machine. Import the reports to see which operating systems and runtime versions reproduce the bug.",
   },
   {
     slug: "github-actions",
     title: "GitHub Actions",
-    summary: "Run six checks on Linux, Windows and macOS from one workflow.",
+    summary: "Check two Python or Node.js versions on three operating systems.",
     headline: "One workflow, six checks.",
-    description: "Use a trusted private repository to check Linux, Windows and macOS with Node.js 24 and 26. Run on demand or schedule weekly checks, then import the combined report.",
+    description: "Use a trusted private repository to check Linux, Windows and macOS with Python 3.11 and 3.14 or Node.js 24 and 26. Run on demand or schedule weekly checks, then import the combined report.",
   },
   {
     slug: "production-errors",
     title: "Production errors",
-    summary: "Trace a Node.js crash to a matching reproduction.",
+    summary: "Trace a Python or Node.js crash to a matching reproduction.",
     headline: "Have you seen this crash?",
-    description: "Track failed requests and crashes in your Node.js app. Open a matching reproduction or use a recorded request to recreate the failure locally.",
+    description: "Match Python and Node.js errors to shared reproductions by message. For Node.js reports with replay data, rerun the failed request locally.",
   },
 ] as const;

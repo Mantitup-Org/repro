@@ -8,6 +8,8 @@ import {
   LockIcon,
 } from "@solar-icons/react/linear";
 import Link from "next/link";
+import { useState } from "react";
+import { ExamplePicker } from "./example-picker";
 
 import { AutoplayControl, useFeatureTabs } from "@/components/home/feature-tabs";
 import { proArt } from "@/components/illustrations/pro";
@@ -19,6 +21,7 @@ import { cn } from "@/lib/cn";
 const previews = { share: Share, review: Review, test: RegressionTest, ci: History };
 
 export function ProFeatures() {
+  const [python, setPython] = useState(true);
   const { selected, getTabProps, tabListProps, panelProps, autoplay } = useFeatureTabs(proFeatures.length);
   return (
     <section id="pro" aria-labelledby="pro-title" className="py-section short:pt-14">
@@ -34,7 +37,10 @@ export function ProFeatures() {
           <span className="hidden md:inline"> {proSection.previewIntro}</span>
         </SectionIntro>
 
-        <div className="mx-auto mt-10 max-w-5xl lg:mt-14 short:mt-9">
+        <div className="mt-6 flex justify-center">
+          <ExamplePicker python={python} onChange={setPython} />
+        </div>
+        <div className="mx-auto mt-8 max-w-5xl">
           <div
             {...tabListProps}
             aria-label={proSection.tabsLabel}
@@ -98,7 +104,7 @@ export function ProFeatures() {
                   selected === index ? "opacity-100 transition-opacity duration-300" : "invisible opacity-0",
                 )}
               >
-                <Example feature={feature} />
+                <Example feature={feature} python={python} />
               </div>
             ))}
           </div>
@@ -116,7 +122,7 @@ export function ProFeatures() {
   );
 }
 
-function Example({ feature }: { feature: ProFeature }) {
+function Example({ feature, python }: { feature: ProFeature; python: boolean }) {
   const Preview = previews[feature.id];
   return (
     <>
@@ -124,23 +130,23 @@ function Example({ feature }: { feature: ProFeature }) {
         <h3 className="text-balance text-headline-mobile lg:text-[32px] lg:leading-tight">{feature.headline}</h3>
         <p className="mt-3 text-pretty text-muted">{feature.description}</p>
       </div>
-      <figure className="hidden min-w-0 text-body-sm text-ink-soft md:block">
+      <figure className="min-w-0 text-body-sm text-ink-soft max-md:mt-5">
         <figcaption className="mb-4 flex items-center gap-3 font-mono text-code text-muted">
           <span className="uppercase text-accent-ink">{proSection.preview}</span>
           <span className="h-px flex-1 bg-border-strong" />
-          {feature.caption}
+          {python && feature.id === "test" ? "test_discounts.py" : feature.caption}
         </figcaption>
-        <Preview />
+        <Preview python={python} />
       </figure>
     </>
   );
 }
 
-function Share() {
+function Share({ python }: { python: boolean }) {
   return (
     <>
       <div className="mb-2 flex items-center gap-2 font-mono text-label">
-        <FolderCodeIcon size={18} aria-hidden /> tests/cart.test.ts
+        <FolderCodeIcon size={18} aria-hidden /> {python ? "tests/test_cart.py" : "tests/cart.test.ts"}
       </div>
       <p className="font-mono text-[13px] text-danger">Expected 240 · Received 239</p>
       <div className="mt-5 grid gap-2">
@@ -151,7 +157,7 @@ function Share() {
   );
 }
 
-function Review() {
+function Review({ python }: { python: boolean }) {
   return (
     <div className="grid gap-3">
       <p>
@@ -160,13 +166,22 @@ function Review() {
       </p>
       <p>
         <span className="mr-2 font-mono text-accent-ink">@sam</span>
-        Found it. <code>Math.floor</code> drops the fraction of a cent. We need to round to the nearest cent.
+        Found it. <code>{python ? "//" : "Math.floor"}</code> drops the fraction of a cent. We need to round to the nearest cent.
       </p>
     </div>
   );
 }
 
-function RegressionTest() {
+function RegressionTest({ python }: { python: boolean }) {
+  if (python) return (
+    <pre className="whitespace-pre-wrap font-mono text-[13px] leading-6 [overflow-wrap:anywhere]">
+      <code>
+        <span className="text-accent-ink">def</span>{' test_rounds_to_cents():\n'}
+        {'    cents = discount_for("TEN", 2399)\n'}
+        {'    '}<span className="text-accent-ink">assert</span>{' cents == '}<span className="text-success">240</span>
+      </code>
+    </pre>
+  );
   return (
     <pre className="whitespace-pre-wrap font-mono text-[13px] leading-6 [overflow-wrap:anywhere]">
       <code>

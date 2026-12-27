@@ -5,12 +5,23 @@ This page reduces the bugs in the example projects that come with Repro. You nee
 ```sh
 git clone https://github.com/Mantitup-Org/repro.git
 cd repro
-npm ci --ignore-scripts --prefix examples/gallery
 ```
 
-## 2. Scan the project
+## Try Python (optional)
+
+With Python 3.8 or later, run the bookings example from the repository root. It uses only the standard library.
 
 ```sh
+repro reduce examples/bookings --run "python main.py" --out ../bookings-repro
+python ../bookings-repro/main.py
+```
+
+The voucher lookup returns `None`. The reduced script should raise the same `AttributeError` when `total()` reads `.percent`. See [Python](/docs/python) for tests and server errors.
+
+## 2. Scan the TypeScript project
+
+```sh
+npm ci --ignore-scripts --prefix examples/gallery
 repro scan examples/gallery
 ```
 

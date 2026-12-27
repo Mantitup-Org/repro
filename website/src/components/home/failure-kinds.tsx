@@ -31,6 +31,7 @@ import { count, fill, reduction } from "@/lib/format";
 const icons: Record<FailureKind["id"], typeof BugIcon> = {
   diagnostic: CodeFileIcon,
   run: BugIcon,
+  python: CodeFileIcon,
   test: TestTubeIcon,
   build: LayersIcon,
 };
@@ -81,6 +82,10 @@ function FailureCards() {
             </summary>
             <div className="pr-4 pb-1.5 pl-[38px] min-[360px]:pl-[46px]">
               <p className="text-pretty text-body-sm leading-relaxed text-muted">{kind.description}</p>
+              <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-terminal p-3 font-mono text-xs leading-relaxed text-terminal-text [overflow-wrap:anywhere]">
+                {kind.command}{"\n\n"}
+                <span className="text-terminal-error">{kind.output}</span>
+              </pre>
               <Link href={kind.href} className="inline-flex min-h-11 items-center gap-1.5 text-label text-ink hover:text-accent-ink">
                 {failuresSection.docs}
                 <span className="sr-only"> {kind.title}</span>

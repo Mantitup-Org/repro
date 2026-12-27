@@ -51,7 +51,7 @@ export const docs: ContentGroup[] = [
       {
         slug: "crash",
         title: "repro crash",
-        description: "Catch an error in a running Node.js app and reduce it.",
+        description: "Catch an error in a running Python or Node.js app and reduce it.",
       },
       {
         slug: "browser-errors",
@@ -126,7 +126,7 @@ export const docs: ContentGroup[] = [
       {
         slug: "python",
         title: "Python",
-        description: "Reduce Python crashes, pytest and unittest tests, and mypy errors.",
+        description: "Reduce Python crashes, failing pytest or unittest tests and mypy errors. Try fixes in the Pro playground.",
       },
     ],
   },
