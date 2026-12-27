@@ -2,7 +2,9 @@
 
 import { motion } from "framer-motion";
 
-import { scanCaption, scanOutput } from "@/data/terminal";
+import { useState } from "react";
+import { ExamplePicker } from "./example-picker";
+import { bookingOutput, scanCaption, scanOutput } from "@/data/terminal";
 import type { TerminalTone } from "@/types/terminal";
 import { Container } from "@/components/ui/container";
 import { ease } from "@/lib/motion";
@@ -16,11 +18,15 @@ const tones: Record<TerminalTone, string> = {
   strong: "font-semibold text-white",
 };
 
-/** The hero terminal types out a gallery scan as it comes into view. */
+/** The hero terminal types out the selected example as it comes into view. */
 export function TerminalPreview() {
+  const [python, setPython] = useState(true);
   return (
-    <section id="scan" className="hidden scroll-mt-5 md:block">
+    <section id="scan" className="scroll-mt-5">
       <Container>
+        <div className="mb-5 flex justify-center">
+          <ExamplePicker python={python} onChange={setPython} />
+        </div>
         <motion.figure
           initial={{ opacity: 0, y: 40, scale: 0.98 }}
           whileInView={{ opacity: 1, y: 0, scale: 1 }}
@@ -33,17 +39,18 @@ export function TerminalPreview() {
             <span className="size-3 rounded-full bg-terminal-line" />
             <span className="size-3 rounded-full bg-terminal-line" />
             <figcaption className="font-mono text-[10px] uppercase text-terminal-muted sm:ml-3 sm:text-code">
-              {scanCaption}
+              {python ? "repro reduce · examples/bookings" : scanCaption}
             </figcaption>
           </div>
           <motion.pre
+            key={String(python)}
             initial="hidden"
             whileInView="shown"
             viewport={{ once: true, margin: "-120px" }}
             variants={{ hidden: {}, shown: { transition: { staggerChildren: 0.11, delayChildren: 0.4 } } }}
-            className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-[clamp(1rem,2.6cqw,2.25rem)] font-mono text-[clamp(0.75rem,1.36cqw,1.0625rem)] leading-[1.55] [overflow-wrap:anywhere]"
+            className="min-h-0 max-md:max-h-96 flex-1 overflow-auto whitespace-pre-wrap p-[clamp(1rem,2.6cqw,2.25rem)] font-mono text-[clamp(0.75rem,1.36cqw,1.0625rem)] leading-[1.55] [overflow-wrap:anywhere]"
           >
-            {scanOutput.map(({ tone, text }, index) => (
+            {(python ? bookingOutput : scanOutput).map(({ tone, text }, index) => (
               <motion.div
                 key={index}
                 className={tones[tone]}

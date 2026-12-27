@@ -13,7 +13,9 @@ import {
 import { useReducedMotion } from "framer-motion";
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { outputFiles, outputFolder, outputPoints, outputSection } from "@/data/output";
+import { ExamplePicker } from "./example-picker";
+import { bookingFiles, bookingPoints } from "@/data/bookings";
+import { outputFiles as galleryFiles, outputFolder, outputPoints as galleryPoints, outputSection } from "@/data/output";
 import { RichText } from "@/components/ui/rich-text";
 import { units } from "@/data/ui";
 import { count, fill } from "@/lib/format";
@@ -25,13 +27,17 @@ import { ImportMismatch } from "@/components/illustrations/output";
 
 function iconFor(path: string) {
   if (path.endsWith(".md")) return DocumentTextIcon;
-  if (path.endsWith(".ts")) return CodeFileIcon;
+  if (path.endsWith(".ts") || path.endsWith(".py")) return CodeFileIcon;
   if (path.startsWith("package")) return BoxIcon;
   return SettingsIcon;
 }
 
 /** The folder Repro writes, as a small file browser with the real files. */
 export function OutputPreview() {
+  const [python, setPython] = useState(true);
+  const outputFiles = python ? bookingFiles : galleryFiles;
+  const outputPoints = python ? bookingPoints : galleryPoints;
+  const root = python ? "bookings-repro" : outputFolder.root;
   const [selection, setSelection] = useState<{ point: number | null; path: string }>({
     point: 0,
     path: outputPoints[0].file,
@@ -90,10 +96,17 @@ export function OutputPreview() {
           title={outputSection.title}
           underlineLast={2}
         >
-          {outputSection.intro}
+          {python ? "Explore the three files that reproduce a Python crash in the hotel booking app." : outputSection.intro}
         </SectionIntro>
 
-        <div className="card-scale mt-10 grid gap-6 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.25fr)] lg:items-center lg:gap-14">
+        <div className="mt-6 flex justify-center">
+          <ExamplePicker python={python} onChange={(next) => {
+            setPython(next);
+            select((next ? bookingPoints : galleryPoints)[0].file, 0);
+          }} />
+        </div>
+
+        <div className="card-scale mt-6 grid gap-6 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.25fr)] lg:items-center lg:gap-14">
           <div>
             <ol className="grid grid-cols-2 gap-x-4 lg:block">
               {outputPoints.map((item, index) => {
@@ -137,7 +150,7 @@ export function OutputPreview() {
               className="flex w-full items-center gap-2 py-3 text-label md:hidden"
             >
               <FolderOpenIcon size={18} aria-hidden className="text-accent-ink" />
-              {outputFolder.root}/
+              {root}/
               <span className="ml-auto text-muted">{showFiles ? outputSection.close : outputSection.files}</span>
               <AltArrowRightIcon size={14} aria-hidden className={showFiles ? "-rotate-90" : "rotate-90"} />
             </button>
@@ -147,21 +160,21 @@ export function OutputPreview() {
                 aria-label={outputSection.treeLabel}
                 className={cn("h-[378px] py-1 pr-3 font-mono text-code md:block md:h-auto", !showFiles && "hidden")}
               >
-                <TreeRow depth={0} icon={FolderOpenIcon} label={`${outputFolder.root}/`} />
-                <TreeRow depth={1} icon={FolderOpenIcon} label={`${outputFolder.name}/`} />
-                <TreeRow depth={2} icon={FolderOpenIcon} label={outputSection.sourceFolder} />
+                <TreeRow depth={0} icon={FolderOpenIcon} label={`${root}/`} />
+                {!python && <TreeRow depth={1} icon={FolderOpenIcon} label={`${outputFolder.name}/`} />}
+                {!python && <TreeRow depth={2} icon={FolderOpenIcon} label={outputSection.sourceFolder} />}
                 {sources.map((item) => (
                   <FileRow key={item.path} depth={3} path={item.path} active={item.path === path} onSelect={openFile} />
                 ))}
                 {rootFiles.map((item) => (
-                  <FileRow key={item.path} depth={2} path={item.path} active={item.path === path} onSelect={openFile} />
+                  <FileRow key={item.path} depth={python ? 1 : 2} path={item.path} active={item.path === path} onSelect={openFile} />
                 ))}
-                <TreeRow
+                {!python && <TreeRow
                   depth={1}
                   icon={FolderIcon}
                   label={`${outputFolder.other.name}/`}
                   meta={fill(outputSection.otherFiles, { files: outputFolder.other.files })}
-                />
+                />}
               </nav>
 
               <div
@@ -170,7 +183,7 @@ export function OutputPreview() {
               >
                 <div className="flex h-12 items-center justify-between gap-2 border-b border-border px-4">
                   <p className="flex min-w-0 items-center gap-1.5 truncate font-mono text-code text-muted">
-                    <span className="hidden sm:inline">{outputFolder.name}</span>
+                    <span className="hidden sm:inline">{python ? root : outputFolder.name}</span>
                     <AltArrowRightIcon size={12} className="hidden flex-none sm:block" aria-hidden />
                     <span className="truncate text-ink">{file.path}</span>
                   </p>
@@ -214,7 +227,7 @@ export function OutputPreview() {
             </div>
             <div className="flex items-center justify-end gap-2 pt-4 text-[13px] text-muted">
               <LockIcon size={15} className="shrink-0" aria-hidden />
-              <span><RichText text={outputSection.note} /></span>
+              <span><RichText text={python ? "Read-only preview of `bookings-repro`." : outputSection.note} /></span>
             </div>
           </div>
         </div>

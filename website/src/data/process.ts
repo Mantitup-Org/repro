@@ -14,7 +14,7 @@ export const processSteps: ProcessStep[] = [
   {
     title: "Trim the project",
     line: "Reduce",
-    body: "Repro tries removing files, statements and JSX. It also replaces function bodies with stubs and merges files.",
+    body: "Repro tries removing files and statements. It also replaces function bodies with stubs and merges files.",
   },
   {
     title: "Check every candidate",
@@ -90,3 +90,46 @@ export const processSection = {
     verified: "Verified twice in a clean folder",
   },
 } satisfies SectionCopy & Record<string, unknown>;
+
+export const storefront = { processFiles, processResult, processChecks, processError, processSection };
+
+export const bookings: typeof storefront = {
+  processFiles: [
+    { path: "tests/test_money.py", lines: 9 },
+    { path: "tests/test_prices.py", lines: 22 },
+    { path: "tests/conftest.py", lines: 15 },
+    { path: "bookings/__init__.py", lines: 1 },
+    { path: "bookings/data.py", lines: 13 },
+    { path: "bookings/money.py", lines: 13 },
+    { path: "bookings/models.py", lines: 31 },
+    { path: "bookings/report.py", lines: 13 },
+    { path: "bookings/vouchers.py", lines: 14 },
+    { path: "bookings/prices.py", lines: 26, failing: true },
+    { path: "main.py", lines: 15 },
+  ],
+  processResult: {
+    folder: "bookings-repro/",
+    file: "main.py",
+    lines: 54,
+    removed: ["pytest", "requests"],
+  },
+  processChecks: [
+    { change: "Remove the tests", result: "same error", kept: true },
+    { change: "Remove the voucher code", result: "error gone", kept: false },
+    { change: "Remove the call to total()", result: "error gone", kept: false },
+    { change: "Empty the voucher list", result: "same error", kept: true },
+    { change: "Merge the modules into main.py", result: "same error", kept: true },
+  ],
+  processError: "AttributeError: 'NoneType' object has no attribute 'percent'",
+  processSection: {
+    ...processSection,
+    intro: "Watch Repro shrink a Python booking app from 172 lines to 54 while keeping the same exception in total().",
+    project: "bookings/",
+    error: "AttributeError",
+    result: {
+      ...processSection.result,
+      file: "{lines} lines · the same AttributeError",
+      packages: "requirements.txt",
+    },
+  },
+};

@@ -14,14 +14,8 @@ import { useMotionValueEvent, useScroll } from "framer-motion";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import {
-  processChecks,
-  processError,
-  processFiles,
-  processResult,
-  processSteps,
-  processSection,
-} from "@/data/process";
+import { bookings, storefront, processSteps } from "@/data/process";
+import { ExamplePicker } from "./example-picker";
 import { processArt } from "@/components/illustrations/process";
 import { units } from "@/data/ui";
 import { count as formatCount, fill } from "@/lib/format";
@@ -31,17 +25,16 @@ import { cn } from "@/lib/cn";
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
-const totalFiles = processFiles.length;
-const totalLines = processFiles.reduce((total, file) => total + file.lines, 0);
+type Replay = typeof storefront;
 
-/** How much of the storefront is left at a point in the replay. */
-function remaining(step: number, within: number) {
+function remaining({ processFiles, processResult }: Replay, step: number, within: number) {
+  const totalFiles = processFiles.length;
   const removable = totalFiles - 1;
   const removed = step === 0 ? 0 : step === 1 ? Math.floor(within * removable) : removable;
-  // While files go, count what is left; the last line goes when money.ts is merged.
+  // Merged code still counts toward the final file.
   const lines =
     step < 2
-      ? processFiles.slice(removed).reduce((total, file) => total + file.lines, 0)
+      ? Math.max(processResult.lines, processFiles.slice(removed).reduce((total, file) => total + file.lines, 0))
       : processResult.lines;
   return { removed, files: totalFiles - removed, lines };
 }
@@ -52,6 +45,11 @@ function remaining(step: number, within: number) {
  * scrolls on.
  */
 export function Process() {
+  const [python, setPython] = useState(true);
+  const replay = python ? bookings : storefront;
+  const { processFiles, processSection, processResult } = replay;
+  const totalFiles = processFiles.length;
+  const totalLines = processFiles.reduce((total, file) => total + file.lines, 0);
   const track = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: track, offset: ["start start", "end end"] });
   const [progress, setProgress] = useState(0);
@@ -79,7 +77,7 @@ export function Process() {
   const position = manual === null ? progress * count : manual + 0.9;
   const active = Math.min(count - 1, Math.floor(position));
   const within = clamp(position - active);
-  const left = remaining(active, within);
+  const left = remaining(replay, active, within);
   const step = processSteps[active];
 
   function jump(index: number) {
@@ -101,6 +99,9 @@ export function Process() {
         <SectionIntro id="process-title" eyebrow={processSection.eyebrow} title={processSection.title}>
           {processSection.intro}
         </SectionIntro>
+        <div className="mt-6 flex justify-center">
+          <ExamplePicker python={python} onChange={setPython} />
+        </div>
         <div id="why-repro" className="mt-4 text-center">
           <Link href="/docs/why-repro" className="text-label text-ink-soft underline decoration-accent underline-offset-4 hover:text-accent-ink">
             {processSection.more}
@@ -181,9 +182,9 @@ export function Process() {
                     {formatCount(left.files, units.file)} · {formatCount(left.lines, units.line)}
                   </span>
                 </div>
-                {active < 2 && <FileView removed={left.removed} runs={active === 1 || within > 0.6 ? 2 : within > 0.2 ? 1 : 0} />}
-                {active === 2 && <CheckView within={within} />}
-                {active === 3 && <ResultView within={within} />}
+                {active < 2 && <FileView replay={replay} removed={left.removed} runs={active === 1 || within > 0.6 ? 2 : within > 0.2 ? 1 : 0} />}
+                {active === 2 && <CheckView replay={replay} within={within} />}
+                {active === 3 && <ResultView replay={replay} within={within} />}
               </div>
             </div>
             <p aria-hidden className={cn(
@@ -207,7 +208,7 @@ function Meter({ label, value, total }: { label: string; value: number; total: n
       <p className="mt-1.5 font-display text-[36px] font-semibold leading-none tracking-[-0.02em] text-ink tabular-nums">
         {value}
         <span className="ml-1.5 text-body font-medium tracking-normal text-subtle">
-          {fill(processSection.meters.total, { total })}
+          {fill(storefront.processSection.meters.total, { total })}
         </span>
       </p>
       <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-strong">
@@ -220,9 +221,9 @@ function Meter({ label, value, total }: { label: string; value: number; total: n
   );
 }
 
-const longestFile = Math.max(...processFiles.map((file) => file.lines));
-
-function FileView({ removed, runs }: { removed: number; runs: number }) {
+function FileView({ replay, removed, runs }: { replay: Replay; removed: number; runs: number }) {
+  const { processFiles, processSection } = replay;
+  const longestFile = Math.max(...processFiles.map((file) => file.lines));
   return (
     <>
       <div className="flex items-center gap-3 py-2 text-[12px] sm:gap-6 sm:py-3 sm:text-body-sm">
@@ -269,7 +270,8 @@ function FileView({ removed, runs }: { removed: number; runs: number }) {
   );
 }
 
-function CheckView({ within }: { within: number }) {
+function CheckView({ replay, within }: { replay: Replay; within: number }) {
+  const { processChecks, processError, processSection } = replay;
   const shown = Math.max(1, Math.ceil(within * processChecks.length));
   return (
     <>
@@ -294,7 +296,8 @@ function CheckView({ within }: { within: number }) {
   );
 }
 
-function ResultView({ within }: { within: number }) {
+function ResultView({ replay, within }: { replay: Replay; within: number }) {
+  const { processResult, processSection } = replay;
   const rows: { icon: ReactNode; title: string; detail: string }[] = [
     {
       icon: <CodeFileIcon size={21} />,

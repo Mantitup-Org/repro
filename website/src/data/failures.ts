@@ -19,10 +19,20 @@ export const failureKinds: FailureKind[] = [
     output: "src/cart.ts(22,11): error TS2322: Type 'string' is not assignable to type 'number'.",
   },
   {
+    id: "python",
+    title: "Python exceptions",
+    option: '--run "python main.py"',
+    description: "A missing voucher returns None. Repro keeps the same AttributeError in total() when the code reads .percent.",
+    href: "/docs/python",
+    example: "bookings",
+    command: 'repro reduce examples/bookings --run "python main.py" --out ../bookings-repro',
+    output: "  File \"bookings/prices.py\", line 23, in total\n    percent = vouchers.find(booking.voucher).percent\nAttributeError: 'NoneType' object has no attribute 'percent'",
+  },
+  {
     id: "run",
-    title: "Uncaught errors",
+    title: "Node.js errors",
     option: '--run "node src/index.js"',
-    description: "Node.js or Python reports the same error message from a function with the same name, even if the code moves.",
+    description: "Node.js reports the same error message from a function with the same name, even if the code moves.",
     href: "/docs/runtime-errors",
     example: "orders",
     command: 'repro reduce examples/orders --run "node src/index.js" --out ../orders-repro',
@@ -55,7 +65,7 @@ export const failureKinds: FailureKind[] = [
 /** The text around the tabs. */
 export const failuresSection = {
   eyebrow: "What it reduces",
-  title: "Four failures you can scan for.",
+  title: "Which failure do you want to keep?",
   intro: "Choose a failure or let `repro scan` find one.",
   previewIntro: "See how much code Repro removes while keeping the same error.",
   tabsLabel: "Kinds of failure",

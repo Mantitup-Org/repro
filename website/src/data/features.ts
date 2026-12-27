@@ -6,7 +6,7 @@ export const featuresSection = {
   title: "What Repro can do.",
   intro: "The free CLI runs on your machine without a Repro account.",
   explorePro: "Explore Pro features",
-  demo: "Watch a scan",
+  demo: "Watch a demo",
   results: "See benchmark results",
   pro: "Compare plans",
 };
@@ -15,7 +15,7 @@ export const coreFeatures = [
   {
     id: "failures",
     title: "Failure detection",
-    description: "Find TypeScript errors, runtime crashes, failing tests and broken builds.",
+    description: "Find TypeScript errors, Python and Node.js crashes, failing tests and broken builds.",
   },
   {
     id: "process",

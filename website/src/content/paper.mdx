@@ -12,7 +12,7 @@ To fix a bug, a developer first has to see it happen. In a survey of developers 
 
 A small example answers that need, but making one by hand is slow. You delete some code, run the project, check the error and undo the change if the error went away. You may do this hundreds of times. It is also easy to get wrong: a deletion can swap the original error for a new one, and the example then shows a different bug.
 
-Repro automates this loop for JavaScript and TypeScript projects. It never writes a new example. It starts from the real project and only removes code, or replaces a function body with a stub, and it checks after every change that the failure is still the same one.
+Repro automates this loop for JavaScript, TypeScript and Python projects. It never writes a new example. It starts from the real project and only removes code, or replaces a function body with a stub, and it checks after every change that the failure is still the same one.
 
 This report makes three contributions:
 

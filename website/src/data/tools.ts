@@ -12,8 +12,8 @@ export const tools: Tool[] = [
     id: "bisect",
     href: "/docs/bisect",
     title: "Regression Finder",
-    description: "If the discount test passed 20 commits ago, bisect that range to find the first bad commit. Your working tree stays in place.",
-    command: 'repro bisect . --good HEAD~20 --test "discount code"',
+    description: "If the Python test for weekly discounts passed 20 commits ago, find the commit that broke it. Your working tree stays in place.",
+    command: 'repro bisect . --good HEAD~20 --test "a_week_is_cheaper"',
   },
   {
     id: "dependencies",

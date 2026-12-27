@@ -33,6 +33,8 @@ export const codeLabels: Record<string, string> = {
   ts: "TypeScript",
   tsx: "TypeScript",
   js: "JavaScript",
+  py: "Python",
+  python: "Python",
 };
 
 export const codeFallbackLabel = "Code";

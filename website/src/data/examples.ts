@@ -17,6 +17,15 @@ export const exampleResults: ExampleResult[] = [
     note: "React, React DOM, Vite and two type packages removed",
   },
   {
+    name: "bookings",
+    kind: "Python AttributeError",
+    command: '--run "python main.py"',
+    before: { files: 11, lines: 172 },
+    after: { files: 1, lines: 54 },
+    seconds: 46,
+    removed: ["pytest", "requests"],
+  },
+  {
     name: "shop",
     kind: "TypeScript error",
     command: "--diagnostic TS2322",

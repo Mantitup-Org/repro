@@ -1,6 +1,6 @@
 /** A kind of failure Repro can keep while it shrinks a project. */
 export interface FailureKind {
-  id: "diagnostic" | "run" | "test" | "build";
+  id: "diagnostic" | "run" | "python" | "test" | "build";
   title: string;
   option: string;
   description: string;

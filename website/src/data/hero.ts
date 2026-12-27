@@ -3,7 +3,15 @@ import type { LinkCopy } from "@/types/copy";
 
 /** The top of the home page. */
 export const hero = {
-  eyebrow: { label: "Open source", detail: "for JavaScript, TypeScript and Python" },
+  eyebrow: "Open source",
+  languages: [
+    { name: "JavaScript", icon: "javascript", soon: false },
+    { name: "TypeScript", icon: "typescript", soon: false },
+    { name: "Python", icon: "python", soon: false },
+    { name: "Go", icon: "go", soon: true },
+    { name: "C++", icon: "cplusplus", soon: true },
+    { name: "Java", icon: "java", soon: true },
+  ],
   title: site.tagline,
   intro: site.description,
   command: "repro scan ./my-app",

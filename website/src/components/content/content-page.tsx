@@ -1,4 +1,5 @@
 import { PenIcon } from "@solar-icons/react/linear";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 
 import { site } from "@/config/site";
@@ -31,7 +32,10 @@ export async function ContentPage({ collection, slug }: { collection: Collection
     <article>
       <header className="max-w-reading border-b border-border pb-8">
         <Eyebrow>{groupOf(collection, slug)?.title}</Eyebrow>
-        <h1 className="mt-4 text-display-mobile sm:text-display">{item.title}</h1>
+        <h1 className="mt-4 text-display-mobile sm:text-display">
+          {slug === "python" && <Image src="/languages/python.svg" width={44} height={44} alt="" unoptimized className="mr-3 inline-block size-[0.9em] align-baseline" />}
+          {item.title}
+        </h1>
         <p className="mt-4 text-body-lg text-muted">{item.description}</p>
       </header>
       <div className={`${proseClasses} mt-8`}>

@@ -14,7 +14,7 @@ export const paper = {
   status: "Not peer reviewed",
   abstractTitle: "Abstract",
   abstract:
-    "A bug is easier to fix when it can be shown in a few lines, but cutting a real project down to those lines is slow work. Repro does it automatically for JavaScript and TypeScript. It removes code step by step and keeps a change only if the project still fails in the same way. We describe how it recognizes a failure, how it searches and how it checks the result. We then test it on a copy of a real website with 57 planted bugs. In five reductions it removed about 99% of the code or more, leaving between 2 and 67 lines. It traced 56 of the 57 bugs to the change that caused them and missed one. The main cost is time: each step runs the project’s own check, so slow builds make slow searches.",
+    "A bug is easier to fix when it can be shown in a few lines, but cutting a real project down to those lines is slow work. Repro does it automatically for JavaScript, TypeScript and Python. It removes code step by step and keeps a change only if the project still fails in the same way. We describe how it recognizes a failure, how it searches and how it checks the result. We then test it on a copy of a real website with 57 planted bugs. In five reductions it removed about 99% of the code or more, leaving between 2 and 67 lines. It traced 56 of the 57 bugs to the change that caused them and missed one. The main cost is time: each step runs the project’s own check, so slow builds make slow searches.",
   meta: {
     title: "Paper: reducing real project failures to small, verified copies",
     description:

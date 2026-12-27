@@ -1,5 +1,8 @@
+import Image from "next/image";
+
 import { HeroSketches } from "@/components/illustrations/background";
 import { hero } from "@/data/hero";
+import { cn } from "@/lib/cn";
 import { ButtonLink } from "@/components/ui/button";
 import { Command } from "@/components/ui/command";
 import { Container } from "@/components/ui/container";
@@ -7,7 +10,7 @@ import { UnderlinedTitle } from "@/components/ui/section-heading";
 
 function HeroEyebrow() {
   return (
-    <p className="text-[12px] leading-[16.8px] text-muted min-[380px]:text-[13px] sm:text-[15px]">
+    <div className="flex items-center text-[12px] min-[380px]:text-[13px] sm:text-[15px]">
       <span className="relative whitespace-nowrap pl-[22px] font-semibold text-ink-soft sm:pl-7">
         <svg
           aria-hidden
@@ -23,11 +26,42 @@ function HeroEyebrow() {
           <circle cx="18" cy="4.5" r="2.7" className="fill-accent" />
           <circle cx="6" cy="19.5" r="2.7" className="fill-accent" />
         </svg>
-        {hero.eyebrow.label}
+        {hero.eyebrow}
       </span>
-      <span className="mx-1 font-semibold text-accent sm:mx-1.5"> · </span>
-      <span className="whitespace-nowrap">{hero.eyebrow.detail}</span>
-    </p>
+      <span aria-hidden className="mx-1.5 font-bold text-accent sm:mx-3">·</span>
+      <HeroLanguages />
+    </div>
+  );
+}
+
+function HeroLanguages() {
+  return (
+    <ul aria-label="Languages" className="flex items-center">
+      {hero.languages.map(({ name, icon, soon }) => (
+        <li
+          key={icon}
+          tabIndex={soon ? 0 : undefined}
+          className="group relative grid h-10 w-7 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-accent min-[360px]:w-8 sm:w-10 nth-4:ml-2 nth-4:before:absolute nth-4:before:-left-1 nth-4:before:h-5 nth-4:before:w-px nth-4:before:bg-border"
+        >
+          <Image
+            src={`/languages/${icon}.svg`}
+            width={48}
+            height={48}
+            unoptimized
+            alt={name}
+            className={cn(
+              icon === "go" ? "size-7 min-[360px]:size-8 sm:size-10" : "size-5 min-[360px]:size-6 sm:size-7",
+              soon && "opacity-40 grayscale",
+            )}
+          />
+          {soon && (
+            <span className="pointer-events-none absolute bottom-full mb-1 whitespace-nowrap rounded-md bg-ink px-2.5 py-1 text-[12px] font-semibold text-panel opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100 group-active:opacity-100 max-sm:right-0">
+              Coming soon
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
