@@ -24,6 +24,15 @@ pub fn shell(line: &str, dir: &Path, env: &[String]) -> Command {
     command
 }
 
+/// Let a command that starts an app use the tools of its packages by name, as
+/// a script of `package.json` can.
+pub fn use_packages(command: &mut Command, dir: &Path) {
+    let programs = dir.join("node_modules").join(".bin");
+    if programs.is_dir() {
+        runner::put_on_path(command, &programs);
+    }
+}
+
 /// `program` with the tool environment, the names in `env`, and settings
 /// that keep tools from waiting for input or printing colors.
 pub fn tool(program: &str, env: &[String]) -> Command {

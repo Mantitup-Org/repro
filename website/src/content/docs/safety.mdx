@@ -8,7 +8,7 @@
 
 Repro works on a temporary copy. Installed packages are linked into it one by one, so caches and build output cannot reach your project. The result is written to a new folder outside the project.
 
-The exception is [`repro api run`](/docs/api-requests). It starts your app in its own folder, and the requests can change the app's data. They only go to your own computer.
+The exception is [`repro api`](/docs/api-requests). `api run` starts your app in its own folder, and the requests can change the app's data. `api reduce` does that once, with one request, and then only works on copies. The requests only go to your own computer.
 
 ## What is copied
 
@@ -25,7 +25,7 @@ Child processes receive a short list of environment variables. Add more with `--
 
 ## API recordings
 
-With [`--record`](/docs/api-errors) or `--request`, the exported folder holds the answers of the APIs and the PostgreSQL database your command called. Passwords, tokens and cookies are replaced. Other data in the answers is kept.
+With [`--record`](/docs/api-errors), `--request` or [`repro api reduce`](/docs/api-requests), the exported folder holds the answers of the APIs and databases your code called. Passwords, tokens and cookies are replaced. Other data in the answers is kept.
 
 ## Running apps
 

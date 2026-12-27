@@ -83,10 +83,13 @@ npx @mantitup/repro crash <project> <id> --out <folder>
 ```sh
 npx @mantitup/repro api add "POST /cart" --body @cart.json --status 201 --expect total=number --dir <project>
 npx @mantitup/repro api run --dir <project>
+npx @mantitup/repro api reduce <number> --dir <project> --out <folder>
 ```
 
 - `api run` starts the app, sends every saved request and prints one line for each. Exit code `1` means that at least one answer is wrong.
 - It runs the app in the project itself, so a `POST` or `DELETE` changes real data of the app. Ask the user before you run or add those.
+- `api reduce` sends one saved request once more to the app in the project itself, saves the answers of APIs and databases, and then reduces copies of the app offline. It works for a wrong status, a wrong field, an error and a crash, not for a slow answer.
+- `api reduce` cannot use development servers such as `next dev` or `vite`. Give it a command that starts the server directly, with `--run "node src/server.js"`. Variables from `.env` have to be set in the shell and passed with `--env NAME`.
 - `--expect <field>` wants a value, `--expect <field>=number` a type (`number`, `text`, `boolean`, `list`, `object`) and `--expect <field>=paid` exactly that value.
 - Write passwords and tokens as `{{NAME}}`, and ask the user to set that environment variable.
 - If Repro cannot start the app, add `--run "<command>"`, or `--url http://localhost:<port>` for one that is running.

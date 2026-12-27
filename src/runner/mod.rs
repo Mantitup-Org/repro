@@ -1,6 +1,7 @@
 //! Run one program with a time limit, an output limit and a small environment.
 
 use std::io::{self, Read};
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
@@ -104,6 +105,23 @@ pub fn command(program: &str, extra: &[&str]) -> Command {
         }
     }
     command
+}
+
+/// Let `command` find the programs in `folder` first.
+pub fn put_on_path(command: &mut Command, folder: &Path) {
+    let set = command
+        .get_envs()
+        .find(|(name, _)| name.eq_ignore_ascii_case("PATH"));
+    let old = set
+        .and_then(|(_, value)| value.map(ToOwned::to_owned))
+        .or_else(|| std::env::var_os("PATH"))
+        .unwrap_or_default();
+    let paths = [folder.to_owned()]
+        .into_iter()
+        .chain(std::env::split_paths(&old));
+    if let Ok(paths) = std::env::join_paths(paths) {
+        command.env("PATH", paths);
+    }
 }
 
 /// Run to completion or to a limit. Every process it started is then stopped.

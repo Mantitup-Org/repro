@@ -304,15 +304,8 @@ pub fn has_environment(root: &Path) -> bool {
 }
 
 fn put_on_path(command: &mut Command, environment: &Path) {
-    let programs = program_in(environment);
-    let old = std::env::var_os("PATH").unwrap_or_default();
-    let paths = programs
-        .parent()
-        .map(Path::to_owned)
-        .into_iter()
-        .chain(std::env::split_paths(&old));
-    if let Ok(paths) = std::env::join_paths(paths) {
-        command.env("PATH", paths);
+    if let Some(programs) = program_in(environment).parent() {
+        runner::put_on_path(command, programs);
     }
     command.env("VIRTUAL_ENV", environment);
 }

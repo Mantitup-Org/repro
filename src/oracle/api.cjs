@@ -28,9 +28,12 @@ function isPackageManager() {
 function launch() {
   const { command } = JSON.parse(fs.readFileSync(RECORDING, "utf8"));
   const load = `--require "${__filename.replaceAll("\\", "/")}"`;
+  // As in a script of package.json. On Windows the name can be `Path`.
+  const paths = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+  const programs = [path.join(__dirname, "node_modules", ".bin"), process.env[paths]].filter(Boolean).join(path.delimiter);
   const child = require("node:child_process").spawn(command, {
     cwd: __dirname,
-    env: { ...process.env, REPRO_API_SHOW: "1", NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} ${load}`.trim() },
+    env: { ...process.env, [paths]: programs, REPRO_API_SHOW: "1", NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} ${load}`.trim() },
     shell: true,
     stdio: "inherit",
   });
@@ -753,7 +756,8 @@ function install() {
   const net = require("node:net");
   const { Duplex } = require("node:stream");
 
-  const recording = process.env.REPRO_API_RECORD === "1";
+  /** `app` is a server that keeps running, whose errors are noted too. */
+  const recording = ["1", "app"].includes(process.env.REPRO_API_RECORD);
   const logFile = process.env.REPRO_API_LOG;
   const show = process.env.REPRO_API_SHOW === "1";
   // The program may replace these later.
@@ -777,6 +781,11 @@ function install() {
     if (caught) process.stderr.write(`[repro] ${caught}\n`);
   }
 
+  if (process.env.REPRO_API_RECORD === "app") {
+    noteErrors((caught) => log({ caught }));
+    process.on("uncaughtExceptionMonitor", (error) => log({ crashed: describeThrown(error).text }));
+  }
+
   // ---- Answers from the recording ----------------------------------------
 
   const answers = new Map();
@@ -787,9 +796,12 @@ function install() {
   const databasePorts = new Set([5432, 5433, 6432, 6543]);
   /** The request that made a server fail, if this is a crash that was caught. */
   let send;
+  /** Set if every answer is saved, so that nothing real on this computer may be reached either. */
+  let alone = false;
   if (!recording) {
     const saved = JSON.parse(fs.readFileSync(RECORDING, "utf8"));
     send = saved.send;
+    alone = saved.alone === true;
     replaced = Boolean(saved.caught) || saved.requests.some(({ request }) => request.sql);
     saved.requests.forEach((entry, index) => {
       if (entry.request.sql) {
@@ -877,8 +889,8 @@ function install() {
     this.once("listening", () => {
       const port = this.address()?.port;
       if (!port) return;
-      if (send && (this instanceof http.Server || this instanceof https.Server)) sendTo(this, port);
       ownPorts.set(port, this);
+      if (send && (this instanceof http.Server || this instanceof https.Server)) sendTo(this, port);
       this.once("close", () => ownPorts.delete(port));
     });
     return listen.apply(this, args);
@@ -892,17 +904,35 @@ function install() {
     return typeof first === "number" || /^\d+$/.test(first) ? [0, ...rest] : [first, ...rest];
   }
 
+  /**
+   * The request with the value of each `{{TOKEN}}`, which is only in the
+   * environment. Without it, the app gets the name itself.
+   */
+  function filled({ url, headers, body = "", variables = [] }) {
+    const fill = (text, change) => variables.reduce((filled, name) => {
+      const value = process.env[name];
+      return value === undefined ? filled : filled.replaceAll(`{{${name}}}`, () => change(value));
+    }, text);
+    const inJson = (value) => JSON.stringify(value).slice(1, -1);
+    return {
+      url: fill(url, (value) => value.replace(/[^!-~]+|["<>\\^`{|}]/g, encodeURIComponent)),
+      headers: headers.map(([name, value]) => [name, fill(value, String)]),
+      body: fill(body, parseJson(body) ? inJson : String),
+    };
+  }
+
   let caught;
   /** Send the saved request to the server once it listens, note its answer and end. */
   function sendTo(server, port) {
-    const { method, url, headers, body = "", encoding = "utf8" } = send;
+    const { method, url, encoding = "utf8" } = send;
+    const { url: path, headers, body } = filled(send);
     send = undefined;
     const protocol = server instanceof https.Server ? "https:" : "http:";
     noteErrors((text) => {
       caught ??= text;
     });
     const outgoing = real[protocol].call(protocol === "https:" ? https : http, {
-      protocol, port, method, path: url, host: "localhost", agent: false, rejectUnauthorized: false,
+      protocol, port, method, path, host: "localhost", agent: false, rejectUnauthorized: false,
     });
     for (const [name, value] of grouped(headers)) outgoing.setHeader(name, value);
     outgoing.on("response", (incoming) => {
@@ -946,7 +976,7 @@ function install() {
     const data = parseJson(text);
     const answer = data ? { status, json: hideData(data) } : { status, text: hideText(text.slice(0, 2000)) };
     if (caught) answer.caught = caught;
-    const request = { method, url: hideUrl(url.href) };
+    const request = { method, url: hideUrl(url.href).replace(/%7B%7B(\w+)%7D%7D/g, "{{$1}}") };
     log({ own: { request, answer } });
     print(request, answer);
   }
@@ -1273,9 +1303,10 @@ function install() {
         if (callback) this.once("connect", callback);
         return pretend(this);
       }
-      if (pipe || typeof host !== "string" || isLocal(host)) return connect.apply(this, args);
-      log({ missed: `a connection to ${host}:${port}` });
-      process.nextTick(() => this.destroy(new Error(`Repro has no recording of the connection to ${host}:${port}`)));
+      const isHere = typeof host !== "string" || isLocal(host);
+      if (pipe || (isHere && (!alone || ownPorts.has(Number(port))))) return connect.apply(this, args);
+      log({ missed: `a connection to ${host ?? "localhost"}:${port}` });
+      process.nextTick(() => this.destroy(new Error(`Repro has no recording of the connection to ${host ?? "localhost"}:${port}`)));
       return this;
     };
   }

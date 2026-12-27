@@ -112,7 +112,12 @@ impl<'a> Trials<'a> {
     pub fn start_servers(&mut self, original: &Files) -> io::Result<bool> {
         self.confirmed.insert(key(original));
         if self.oracle.is_quiet(Some(self.target)) {
-            self.values = Some(Values::of(self.facts(original)?));
+            let facts = self.facts(original)?;
+            let values = Values::of(facts.clone());
+            self.values = Some(match self.oracle.wrong_field() {
+                Some(path) => values.with_answer(path, &facts),
+                None => values,
+            });
         }
         let compiler = &self.oracle.compiler;
         for worker in &mut self.workers {

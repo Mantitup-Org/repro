@@ -14,13 +14,13 @@ Repro is young. These are the limits we know about.
 - `scan` only finds bugs that make something fail. For wrong output, name the text with [`--wrong`](/docs/wrong-output). A broken layout needs a failing test first.
 - [API answers](/docs/api-errors) are recorded from HTTP requests in Node.js that are the same on every run. The same goes for the answers of a PostgreSQL database. For a server that keeps running, use [`repro crash`](/docs/crash), which for Python also replays MySQL and SQLite. Other databases, WebSockets and HTTP/2 are not supported.
 
-- [`repro api`](/docs/api-requests) finds wrong answers, but cannot shrink the code behind them by itself yet. It has no import for cURL or Postman, and it does not use HTTPS or WebSockets.
+- [`repro api`](/docs/api-requests) can shrink the code behind a wrong answer, but not behind a slow one, and not for development servers such as `next dev`. It has no import for cURL or Postman, and it does not use HTTPS or WebSockets.
 
 ## Projects
 
 - Dependencies are only removed for projects with an npm lockfile or none. pnpm, Yarn and Bun projects keep theirs, and so do Python projects with a `uv.lock`, `poetry.lock`, `pdm.lock` or `Pipfile.lock`.
 - `--install` needs an npm lockfile, or for Python a requirements file or `pyproject.toml`.
-- For [Python](/docs/python), `--record`, `--request` and `repro dependencies` are not supported yet. Errors of a running app are.
+- For [Python](/docs/python), `--record`, `--request` and `repro dependencies` are not supported yet. Errors of a running app and wrong answers to saved requests are.
 
 ## Platforms
 

@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use repro::export::{self, Packages, Readme, Replay, Versions};
+use repro::json::Value;
 use repro::oracle::api::{Expected, MISSED, RECORDING_NAME, Recording};
 use repro::oracle::{Check, Failure, Kind, Oracle, Runner, TestRunner};
 use repro::project::{
@@ -277,12 +278,17 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         Some(crash) if crash.send.is_some() => crash_title(crash),
         _ => title(&oracle, shown),
     };
+    let mut notes = notes(&oracle, options.crash.as_ref());
+    if options.crash.as_ref().is_some_and(|crash| crash.alone) {
+        let script = oracle.script().name;
+        notes.extend(needed_variables(&options.settings.env, &files, script));
+    }
     let readme = Readme {
         title: &title,
         target: shown,
         other_failures: found.iter().filter(|f| !f.same(&target)).count(),
         commands: &commands,
-        notes: &notes(&oracle, options.crash.as_ref()),
+        notes: &notes,
         removed_dependencies: &removed_dependencies,
         manifests: &manifests
             .split(" and ")
@@ -477,7 +483,12 @@ fn record(oracle: &mut Oracle, project: &mut Project, ui: &Ui) -> io::Result<()>
 
 /// Put the answers and the request of a crash into every copy of the project.
 fn replay_crash(oracle: &mut Oracle, project: &mut Project, crash: &Crash) -> io::Result<()> {
-    let recording = Recording::caught(&crash.requests, &crash.command, crash.send.clone())?;
+    let recording = Recording::caught(
+        &crash.requests,
+        &crash.command,
+        crash.send.clone(),
+        crash.alone,
+    )?;
     let script = oracle.script();
     // The script stands in for it.
     project.sources.remove("repro_catch.py");
@@ -549,6 +560,13 @@ pub(super) fn choose<'a>(known: &'a [Failure], options: &ReduceOptions) -> io::R
                 Expected::Empty(field) => format!(
                     "The command got no JSON answer to {request} in which {field} is empty."
                 ),
+                Expected::Field { path, wanted } => format!(
+                    "In a copy of the project, the answer to {request} has the right {path} \
+                     ({wanted}), or it is not JSON."
+                ),
+                Expected::NotJson => {
+                    format!("In a copy of the project, the answer to {request} is JSON.")
+                }
             },
             Target::Test(_) => "No test fails.".to_owned(),
             Target::Build(_) => "The build succeeds.".to_owned(),
@@ -674,6 +692,21 @@ fn notes(oracle: &Oracle, crash: Option<&Crash>) -> Vec<String> {
              request from `repro-api.json`."
         ));
     }
+    let send = crash.and_then(|crash| crash.send.as_ref());
+    let variables: Vec<String> = send
+        .and_then(|send| send.get("variables"))
+        .map(Value::items)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|name| Some(format!("`{}`", name.as_str()?)))
+        .collect();
+    if !variables.is_empty() {
+        notes.push(format!(
+            "The request holds {}, which is not saved here. If the app checks it, set the \
+             environment variable of that name first.",
+            variables.join(" and ")
+        ));
+    }
     if matches!(oracle.kind, Kind::Output { .. }) {
         notes.push("The bug is wrong output: the command prints the line above.".to_owned());
     }
@@ -694,6 +727,27 @@ fn notes(oracle: &Oracle, crash: Option<&Crash>) -> Vec<String> {
         ));
     }
     notes
+}
+
+/// Which environment variables the code still reads. Nothing real is reached,
+/// so any value will do for an address.
+fn needed_variables(given: &[String], files: &Files, script: &str) -> Option<String> {
+    let names: Vec<String> = given
+        .iter()
+        .filter(|name| {
+            let own = |file: &str| file != RECORDING_NAME && file != script;
+            let mut files = files.iter().filter(|(file, _)| own(file));
+            files.any(|(_, text)| String::from_utf8_lossy(text).contains(name.as_str()))
+        })
+        .map(|name| format!("`{name}`"))
+        .collect();
+    (!names.is_empty()).then(|| {
+        format!(
+            "The app reads the environment variable {}. Set it first. Nothing connects to a real \
+             API or database, so a made-up address is enough.",
+            names.join(" and ")
+        )
+    })
 }
 
 /// Dependencies can be removed when the project has a `package.json` and
