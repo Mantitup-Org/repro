@@ -26,16 +26,16 @@ export const scanOutput: TerminalLine[] = [
   { tone: "muted", text: "  gallery-repro/1-ts2724" },
 ];
 
-// Shortened from the bookings reduction on Python 3.12.14.
+// Shortened from the bookings reduction with Repro 0.7.1 on Python 3.11.9.
 export const bookingOutput: TerminalLine[] = [
   { tone: "strong", text: '$ repro reduce examples/bookings --run "python main.py" --out ../bookings-repro' },
-  { tone: "ok", text: "✓ Python 3.12.14" },
+  { tone: "ok", text: "✓ Python 3.11.9" },
   { tone: "ok", text: "✓ 11 source files · 172 lines · 1 configuration file" },
   { tone: "ok", text: "✓ Two runs agree · 1 error" },
   { tone: "plain", text: "" },
   { tone: "accent", text: "◆ Keeping AttributeError: 'NoneType' object has no attribute 'percent'" },
   { tone: "ok", text: "✓ 4 jobs · every candidate checked by running it" },
-  { tone: "ok", text: "✓ Searched 404 candidates in 46.1 s" },
+  { tone: "ok", text: "✓ Searched 411 candidates in 57.6 s" },
   { tone: "ok", text: "✓ Removed 2 dependencies from requirements.txt" },
   { tone: "ok", text: "✓ Replayed twice in a clean folder" },
   { tone: "plain", text: "" },

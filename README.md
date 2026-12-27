@@ -297,7 +297,7 @@ repro reduce examples/bookings --run "python main.py" --out ../bookings-repro
 repro reduce examples/bookings --test "a_week_is_cheaper" --out ../bookings-test-repro
 ```
 
-Repro uses the project's own virtual environment, reads the code with that Python's parser, and keeps the same exception from the same function, or the same failing pytest or unittest test. [The bookings example](examples/bookings) crashes when it looks up a voucher. Repro reduced it from **11 files to 1** and from **172 lines to 54** in about 75 seconds. The failing test needs pytest and went to **37 lines** in about 45 seconds.
+Repro uses the project's own virtual environment, reads the code with that Python's parser, and keeps the same exception from the same function, or the same failing pytest or unittest test. [The bookings example](examples/bookings) crashes when it looks up a voucher. Repro reduced it from **11 files to 1** and from **172 lines to 54** in about 58 seconds. The failing test needs pytest and went to **37 lines** in about 45 seconds.
 
 Unused packages are removed from requirements files and `pyproject.toml`. When Repro moves your code into a test, the README of the reproduction also has the smallest test that works in the project itself. `repro crash` reduces [errors in a running app](#errors-in-a-running-app), and gives a Python app the saved answers of PostgreSQL, MySQL and SQLite. `--record`, `--request` and `repro dependencies` still need Node.js code. [More about Python](https://repro.mantitup.tech/docs/python).
 
