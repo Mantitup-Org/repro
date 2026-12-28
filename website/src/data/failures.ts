@@ -23,7 +23,7 @@ export const failureKinds: FailureKind[] = [
     title: "Python exceptions",
     option: '--run "python main.py"',
     description: "A missing voucher returns None. Repro keeps the same AttributeError in total() when the code reads .percent.",
-    href: "/docs/python",
+    href: "/docs/quick-start?lang=python",
     example: "bookings",
     command: 'repro reduce examples/bookings --run "python main.py" --out ../bookings-repro',
     output: "  File \"bookings/prices.py\", line 23, in total\n    percent = vouchers.find(booking.voucher).percent\nAttributeError: 'NoneType' object has no attribute 'percent'",

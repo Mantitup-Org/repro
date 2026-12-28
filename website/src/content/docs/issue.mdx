@@ -1,8 +1,9 @@
 Run this command on a folder that [repro reduce](/docs/reduce) exported. For a scan with several failures, choose the subfolder for a single failure.
 
-```sh
-repro issue ../orders-repro > issue.md
-```
+<Example
+  js={"repro issue ../orders-repro > issue.md"}
+  python={"repro issue ../bookings-repro > issue.md"}
+/>
 
 Use a new filename for the draft. Leave off `> issue.md` to preview the Markdown in your terminal.
 

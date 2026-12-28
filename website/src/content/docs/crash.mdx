@@ -1,13 +1,13 @@
-```sh
-npm install @mantitup/repro
-node --require @mantitup/repro/catch src/server.js
-```
+<Example
+  js={"npm install @mantitup/repro\nnode --require @mantitup/repro/catch src/server.js"}
+  python={"python -m uvicorn main:app"}
+/>
 
-For a Python app, save [repro_catch.py](https://repro.mantitup.tech/pro-static/repro_catch.py) in the project and import it on the first line of the file that starts the app. It needs no packages:
+<ForLanguage lang="python">
 
-```python
-import repro_catch
-```
+Before starting the app, save [repro_catch.py](https://repro.mantitup.tech/pro-static/repro_catch.py) in your project. Put `import repro_catch` on the first line of the entry file. The command above starts a FastAPI app. For other servers, use your usual start command.
+
+</ForLanguage>
 
 The catcher watches a running Node.js or Python app. When a request ends with a 5xx status, or the app crashes, it saves the error, the request and the answers the app got from APIs and its database. `repro crash` then starts your app, sends the same request with the same answers, checks that the same error comes back and reduces the code.
 
@@ -15,17 +15,21 @@ You don't write a failing test or a script first. The error itself is the recipe
 
 ## See what was caught
 
-```sh
-npx @mantitup/repro crash .
-```
+<Example
+  js={"npx @mantitup/repro crash ."}
+  python={"repro crash ."}
+/>
 
 Each error has an id. Errors with the same text, thrown by the same function, share one.
 
 ## Reduce one
 
-```sh
-npx @mantitup/repro crash . 4f1c09a2be --out ../label-repro
-```
+Replace `4f1c09a2be` with the ID from your list.
+
+<Example
+  js={"npx @mantitup/repro crash . 4f1c09a2be --out ../label-repro"}
+  python={"repro crash . 4f1c09a2be --out ../app-repro"}
+/>
 
 | Option | Purpose |
 | --- | --- |
@@ -34,6 +38,8 @@ npx @mantitup/repro crash . 4f1c09a2be --out ../label-repro
 | `--header "<name>: <value>"` | Replace a header of the request. Sign-ins are not saved, so a route that needs one gets it here. Repeat it for more. |
 
 The [shared options](/docs/options), such as `--env` and `--time-limit`, work too.
+
+<ForLanguage lang="js">
 
 ## Example
 
@@ -60,6 +66,10 @@ npx @mantitup/repro crash . <id> --out ../../../delivery-repro
 
 Repro reduced it from **86 lines to 37** in about a minute. The line that fails, `customer.email.trim()`, is still there.
 
+</ForLanguage>
+
+<ForLanguage lang="python">
+
 ## Python apps
 
 `repro crash` starts the app with the command it was running with, such as `python -m uvicorn main:app`, in the project's own virtual environment. It works with Flask, Django, FastAPI, aiohttp, Tornado and other servers.
@@ -75,21 +85,16 @@ Packages built on these work too, such as SQLAlchemy and the models of Django. T
 
 The reproduction starts with `python repro_api.py`. It needs no database and no network.
 
+</ForLanguage>
+
 ## Errors the app handles
 
-`repro/catch` notices errors that a request handler lets through and errors printed with `console.error`. For an error your code handles silently, report it yourself:
+The Node.js catcher observes `console.error` and uncaught request errors. The Python catcher observes exceptions that escape a request handler or are logged with their traceback. Report errors that your app handles silently.
 
-```js
-import { report } from "@mantitup/repro/catch";
-
-try {
-  await sync();
-} catch (error) {
-  report(error);
-}
-```
-
-In Python, `repro_catch` notices errors that a request handler lets through and errors that are logged with their traceback. Report others with `repro_catch.report(error)`.
+<Example source
+  js={"import { report } from \"@mantitup/repro/catch\";\n\ntry {\n  await sync();\n} catch (error) {\n  report(error);\n}"}
+  python={"import repro_catch\n\ntry:\n    sync()\nexcept Exception as error:\n    repro_catch.report(error)"}
+/>
 
 ## What is saved
 

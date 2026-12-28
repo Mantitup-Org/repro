@@ -17,9 +17,16 @@ Before it writes a folder, Repro runs the result twice in a clean directory. Wit
 
 Commands get a short list of environment variables, such as `PATH`. If your build needs another one, pass it by name. Its value comes from your shell.
 
-```sh
-repro scan ./my-app --env DATABASE_URL --env API_KEY
-```
+<Example
+  js={"repro scan ./my-app --env DATABASE_URL --env API_KEY"}
+  python={"repro scan ./my-app --run \"python main.py\" --env PYTHONHASHSEED"}
+/>
+
+<ForLanguage lang="python">
+
+If the failure depends on set ordering, set `PYTHONHASHSEED` to a fixed integer in your shell first. Passing it to each run keeps the order consistent.
+
+</ForLanguage>
 
 ## Output
 

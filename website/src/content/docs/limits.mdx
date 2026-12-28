@@ -20,7 +20,8 @@ Repro is young. These are the limits we know about.
 
 - Dependencies are only removed for projects with an npm lockfile or none. pnpm, Yarn and Bun projects keep theirs, and so do Python projects with a `uv.lock`, `poetry.lock`, `pdm.lock` or `Pipfile.lock`.
 - `--install` needs an npm lockfile, or for Python a requirements file or `pyproject.toml`.
-- For [Python](/docs/python), `--record`, `--request` and `repro dependencies` are not supported yet. Errors of a running app and wrong answers to saved requests are.
+- Python supports [capturing server errors](/docs/crash?lang=python) and [reducing saved requests](/docs/api-requests?lang=python). The `--record` and `--request` flags and `repro dependencies` require Node.js.
+- Repro can capture errors from a running Django app. The Django test runner and Python notebooks are unsupported.
 
 ## Platforms
 

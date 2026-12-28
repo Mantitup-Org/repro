@@ -1,16 +1,19 @@
-```sh
-cd my-app
-npx @mantitup/repro api add "GET /products"
-npx @mantitup/repro api add "GET /orders/5" --expect total=number
-npx @mantitup/repro api run
-```
+<Example
+  js={"cd my-app\nnpx @mantitup/repro api add \"GET /products\"\nnpx @mantitup/repro api add \"GET /orders/5\" --expect total=number\nnpx @mantitup/repro api run"}
+  python={"cd my-app\nrepro api add \"GET /products\"\nrepro api add \"GET /orders/5\" --expect total=number\nrepro api run --run \"python -m uvicorn shop.main:app --port {port}\""}
+/>
+
+<ForLanguage lang="python">
+
+The example starts a FastAPI app with Uvicorn. Replace `shop.main:app` with your app’s import path. For automatic detection, omit `--run`.
+
+</ForLanguage>
 
 Save the requests your app should answer, together with what is correct. `repro api run` starts the app, sends them all and lists what is wrong:
 
 ```text
 ✓  1  GET    /products  200  12 ms
 ✗  2  GET    /orders/5  500  expected 200
-                             TypeError: Cannot read properties of null (reading 'trim')
 ✗  3  POST   /cart      200  total is null, expected a number
 ```
 
@@ -50,10 +53,10 @@ This also works in the address and the body. A value that looks like a password 
 
 Repro uses the `dev` or `start` script of `package.json`. For Python it finds Django's `manage.py`, or a Flask or FastAPI app in a file such as `app.py` or `main.py`. Name another command once, and Repro uses it from then on:
 
-```sh
-repro api run --run "node src/server.js"
-repro api run --run "python -m uvicorn shop.main:app --port {port}"
-```
+<Example
+  js={"repro api run --run \"node src/server.js\""}
+  python={"repro api run --run \"python -m uvicorn shop.main:app --port {port}\""}
+/>
 
 The app gets a free port in `PORT`, and in the command wherever you write `{port}`. An app that always uses its own port works too, if it prints its address.
 
@@ -101,9 +104,10 @@ If the app asks another program on the way, such as Redis or MongoDB, Repro stop
 
 Repro starts many copies, and each one has to end. It leaves out what restarts an app when a file changes: `nodemon`, `node --watch`, `tsx watch` and `--reload`. A development server such as `next dev` or `vite` cannot end this way. Start the code behind the request directly, or reduce a test of it with [`repro reduce`](/docs/reduce).
 
-```sh
-repro api reduce 3 --run "node src/server.js" --out ../my-repro
-```
+<Example
+  js={"repro api reduce 3 --run \"node src/server.js\" --out ../my-repro"}
+  python={"repro api reduce 3 --run \"python -m uvicorn shop.main:app --port {port}\" --out ../my-repro"}
+/>
 
 The copies do not get your `.env` file, because it can hold passwords. If the app needs one of its variables, set it in the terminal and pass it with `--env <name>`. For the address of a database that Repro has saved, a made-up value is not enough here, because the app asks the real one once.
 

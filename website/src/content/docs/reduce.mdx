@@ -1,8 +1,13 @@
-```text
-repro reduce <project> <failure> --out <folder> [options]
-```
+<Example
+  js={"repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro"}
+  python={"repro reduce examples/bookings --run \"python main.py\" --out ../bookings-repro"}
+/>
 
-Use `reduce` when you know which failure you want to keep. Name exactly one:
+**Usage** `repro reduce <project> <failure> --out <folder> [options]`
+
+Choose one failure to keep.
+
+<ForLanguage lang="js">
 
 | Failure | What stays the same |
 | --- | --- |
@@ -10,12 +15,23 @@ Use `reduce` when you know which failure you want to keep. Name exactly one:
 | `--run "<command>"` | An uncaught error from a command: the same message, thrown by a function with the same name. |
 | `--run "<command>" --wrong "<text>"` | [Wrong output](/docs/wrong-output): the same line with the wrong text. |
 | `--run "<command>" --request "<request>"` | [A wrong API answer](/docs/api-errors): the same request with the same `--status` or `--empty` field. |
-| `--test "<name>"` | A failing Vitest, Jest, pytest or unittest test whose name contains the text: the same test and failure message. |
+| `--test "<name>"` | A failing Vitest or Jest test whose name contains the text: the same test and failure message. |
 | `--build "<command>"` | A failing build: the same error line. By default, the first error the build prints. |
 
-```sh
-repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro
-```
+</ForLanguage>
+
+<ForLanguage lang="python">
+
+| Failure | What stays the same |
+| --- | --- |
+| `--run "python main.py"` | An uncaught error: the same class and message, raised by a function with the same name. |
+| `--run "python main.py" --wrong "Total: None"` | Wrong output from a command that does not fail. |
+| `--test "<name>"` | One failing pytest or unittest test, with the same message. |
+| `--build "mypy ."` | An error of a type checker, linter or other tool: the same error line. |
+
+For a running Python server, use [`repro crash`](/docs/crash) or [`repro api`](/docs/api-requests).
+
+</ForLanguage>
 
 ## Options
 
@@ -24,17 +40,18 @@ repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro
 | `--out <folder>` | A new or empty folder outside the project. Required. |
 | `--pick <number>` | Choose one of several matching failures. Repro prints the numbered list. |
 | `--project <file>` | The TypeScript configuration file. The default is `tsconfig.json`. Vite projects usually need `tsconfig.app.json`. |
-| `--record` | With `--run`, [record the answers of APIs and PostgreSQL](/docs/api-errors) once and use them offline in every check. |
+| `--record` | Node.js only. With `--run`, [record the answers of APIs and PostgreSQL](/docs/api-errors) once and use them offline in every check. |
 
 `reduce` also accepts the [shared options](/docs/options).
 
 ## When several failures match
 
-If more than one failure matches, for example two `TS2322` errors in different files, Repro prints them with numbers and stops. Run it again with `--pick`:
+If more than one failure matches, for example two failing tests with similar names, Repro prints them with numbers and stops. Run it again with `--pick`:
 
-```sh
-repro reduce ./my-app --diagnostic TS2322 --pick 2 --out ../my-app-repro
-```
+<Example
+  js={"repro reduce ./my-app --diagnostic TS2322 --pick 2 --out ../my-app-repro"}
+  python={"repro reduce ./my-app --test \"test_parse\" --pick 2 --out ../my-app-repro"}
+/>
 
 ## How commands run
 

@@ -7,23 +7,14 @@ git clone https://github.com/Mantitup-Org/repro.git
 cd repro
 ```
 
-## Try Python (optional)
+## 2. Find a failure
 
-With Python 3.8 or later, run the bookings example from the repository root. It uses only the standard library.
+<Example
+  js={"npm ci --ignore-scripts --prefix examples/gallery\nrepro scan examples/gallery"}
+  python={"repro scan examples/bookings --run \"python main.py\""}
+/>
 
-```sh
-repro reduce examples/bookings --run "python main.py" --out ../bookings-repro
-python ../bookings-repro/main.py
-```
-
-The voucher lookup returns `None`. The reduced script should raise the same `AttributeError` when `total()` reads `.percent`. See [Python](/docs/python) for tests and server errors.
-
-## 2. Scan the TypeScript project
-
-```sh
-npm ci --ignore-scripts --prefix examples/gallery
-repro scan examples/gallery
-```
+<ForLanguage lang="js">
 
 Repro finds the checks the project already has, runs each one in a copy and lists every failure:
 
@@ -38,7 +29,17 @@ Repro finds the checks the project already has, runs each one in a copy and list
 
 In a terminal it then asks which ones to reduce. To choose without being asked, add `--all` or `--pick 1`.
 
+</ForLanguage>
+
+<ForLanguage lang="python">
+
+The [bookings example](https://github.com/Mantitup-Org/repro/tree/main/examples/bookings) needs Python 3.8 or later. The script uses only the standard library. When prompted, choose the number beside `[python main.py]`. You may also see a test failure. Install pytest if you want to run the bookings tests.
+
+</ForLanguage>
+
 ## 3. Read the result
+
+<ForLanguage lang="js">
 
 Each failure gets its own folder beside the project, in `gallery-repro`:
 
@@ -58,26 +59,61 @@ import { formatDate } from "./dates";
 export function formatDay(): string { throw 0; }
 ```
 
+</ForLanguage>
+
+<ForLanguage lang="python">
+
+The voucher lookup returns `None`. The reduced script still raises the same exception when `total()` reads `.percent`.
+
+```text
+AttributeError: 'NoneType' object has no attribute 'percent'
+```
+
+The original run went from 11 files and 172 lines to one file and 54 lines in about 58 seconds.
+
+</ForLanguage>
+
 ## 4. Check it like a maintainer
 
-The README in the folder lists the exact commands. For this one:
+<ForLanguage lang="js">
 
-```sh
-cd gallery-repro/1-ts2724
-npm ci --ignore-scripts
-npx tsc --noEmit --pretty false --noUnusedLocals false --noUnusedParameters false -p tsconfig.json
-```
+From the repository root, enter the compiler failure folder and run the check from its README.
+
+</ForLanguage>
+
+<ForLanguage lang="python">
+
+Open a terminal in the crash folder printed by Repro and run the reduced script.
+
+</ForLanguage>
+
+<Example
+  js={"cd gallery-repro/1-ts2724\nnpm ci --ignore-scripts\nnpx tsc --noEmit --pretty false --noUnusedLocals false --noUnusedParameters false -p tsconfig.json"}
+  python={"python main.py"}
+/>
 
 ## When you know the failure
 
 If you already know which failure you want, use `reduce` and name it:
 
-```sh
-repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro
-```
+<Example
+  js={"repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro"}
+  python={"repro reduce examples/bookings --run \"python main.py\" --out ../bookings-repro"}
+/>
 
 ## Next steps
 
 - [All scan options](/docs/scan)
-- [The kinds of failure](/docs/typescript-errors)
+- [Runtime errors](/docs/runtime-errors) and [failing tests](/docs/failing-tests)
+- [Errors in a running server](/docs/crash)
 - [Share a reproduction](/guides/share-a-reproduction)
+
+<ForLanguage lang="python">
+
+## Python in Repro Pro
+
+Share the reduced folder privately and open **Python playground** to edit a copy in your browser. Choose **Run** to check whether the original failure still appears. The browser includes the Python standard library, pytest and mypy, and gets the other packages of the reproduction before it runs. The code itself cannot access the network. A failed request of a Flask, Django or FastAPI app runs there too, with the saved answers of its APIs and database.
+
+Use **Environment matrix** to compare local runs, or check Python 3.11 and 3.14 on Linux, Windows and macOS with GitHub Actions. For a regression test, review the pytest or unittest draft before adding it to your project.
+
+</ForLanguage>

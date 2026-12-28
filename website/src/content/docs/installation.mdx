@@ -4,8 +4,14 @@ Install Repro from npm. It is a single program, and it reads your project with t
 
 - **Node.js 18 or later.** Repro has been tested most with Node.js 24.
 - **The project's dependencies, installed.** Repro uses the packages in the project's own `node_modules`, or in its virtual environment.
-- **Python 3.8 or later**, only for [Python projects](/docs/python).
+- **Python 3.8 or later**, only for Python projects.
 - **Optional Pro commands** use `curl`. Local reductions work without an account.
+
+## Python environments
+
+Repro first looks for `.venv` or another virtual environment in the project or a parent folder in the same repository. It then tries the active environment and finally `python` on your path. The first line of output shows the version.
+
+Commands such as `uv run main.py` and `poetry run pytest` work if the project has a virtual environment. Repro then runs `main.py` with that environment directly.
 
 ## Run it without installing
 

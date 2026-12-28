@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Callout } from "@/components/ui/callout";
 import { CodeBlock } from "@/components/ui/code-block";
 import { Command } from "@/components/ui/command";
+import { Example, ForLanguage } from "./example";
 
 /** A fenced code block arrives as `<pre><code class="language-sh">`. */
 function Pre({ children }: { children?: ReactNode }) {
@@ -50,4 +51,6 @@ export const mdxComponents: MDXComponents = {
   Badge,
   Callout,
   Command,
+  Example,
+  ForLanguage,
 };

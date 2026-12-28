@@ -67,7 +67,7 @@ npx @mantitup/repro api reduce 1 --out ../my-repro
 
 - Node.js 18 or later
 - The project's own dependencies, already installed
-- Python 3.8 or later, for [Python projects](https://repro.mantitup.tech/docs/python)
+- Python 3.8 or later, for [Python projects](https://repro.mantitup.tech/docs/quick-start?lang=python)
 
 There are builds for Windows, macOS and Linux, on x64 and arm64. npm downloads only the one for your computer, as an optional dependency, so do not install with `--omit=optional`.
 

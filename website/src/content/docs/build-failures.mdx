@@ -1,6 +1,7 @@
-```sh
-repro reduce ./my-app --build "npm run build" --out ../my-app-repro
-```
+<Example
+  js={"repro reduce ./my-app --build \"npm run build\" --out ../my-app-repro"}
+  python={"repro reduce ./my-app --build \"mypy .\" --out ../my-app-repro"}
+/>
 
 `--build` keeps a failing build. A candidate counts as the same failure when the build prints the same error line. By default this is the first error the build prints. To keep a later one, give its number with `--pick`, counting the errors in the order the build prints them.
 
@@ -14,9 +15,12 @@ For other failures, a candidate that shows a new error is rejected. Builds are t
 
 Every candidate runs the whole build. Raise `--timeout` if one build takes longer than 60 seconds, and `--time-limit` if the whole search needs more than 10 minutes.
 
-```sh
-repro reduce ./my-app --build "npm run build" --timeout 180 --time-limit 1800 --out ../my-app-repro
-```
+<Example
+  js={"repro reduce ./my-app --build \"npm run build\" --timeout 180 --time-limit 1800 --out ../my-app-repro"}
+  python={"repro reduce ./my-app --build \"mypy .\" --timeout 180 --time-limit 1800 --out ../my-app-repro"}
+/>
+
+<ForLanguage lang="js">
 
 ## Next.js
 
@@ -37,6 +41,8 @@ The [gallery example](https://github.com/Mantitup-Org/repro/tree/main/examples/g
 ```
 
 Repro reduced it from **7 files and 70 lines to 4 files and 12 lines**, and removed `nanoid` and `typescript`.
+
+</ForLanguage>
 
 <Callout type="warning" title="This runs your code">
   Builds run the project's scripts and plugins with your permissions. See [Safety and privacy](/docs/safety).
