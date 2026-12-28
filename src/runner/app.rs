@@ -14,6 +14,7 @@ pub struct App {
     tree: Tree,
     output: Receiver<(usize, Vec<u8>)>,
     printed: Vec<u8>,
+    stopped: bool,
 }
 
 impl App {
@@ -28,6 +29,7 @@ impl App {
             tree,
             output,
             printed: Vec::new(),
+            stopped: false,
         })
     }
 
@@ -49,13 +51,23 @@ impl App {
     pub fn is_running(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(None))
     }
-}
 
-impl Drop for App {
-    fn drop(&mut self) {
+    /// Stop it and all it started. Processes it started can take a moment
+    /// longer to end.
+    pub fn stop(&mut self) {
+        // Later, its process id can belong to another program.
+        if std::mem::replace(&mut self.stopped, true) {
+            return;
+        }
         super::tree::kill_descendants(&self.child);
         let _ = self.child.kill();
         self.tree.kill();
         let _ = self.child.wait();
+    }
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
