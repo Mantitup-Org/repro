@@ -251,7 +251,7 @@ With `reduce`, choose exactly one failure:
 | `--run "<command>"` | An uncaught error from a command, such as `node src/index.js` or `python main.py`: the same error message, thrown by a function with the same name. |
 | `--run "<command>" --wrong "<text>"` | Wrong output from a command that does not fail: the same line with the wrong text. Other numbers in the line may change. |
 | `--run "<command>" --request "<request>"` | A wrong API answer: the same request, with the same `--status <code>` or an empty `--empty <field>`. |
-| `--test "<name>"` | A failing Vitest, Jest, pytest or unittest test whose name contains the text: the same test and the same failure message. |
+| `--test "<name>"` | A failing Vitest, Jest, pytest or unittest test whose name contains the text, or the whole line `scan` lists: the same test and the same failure message. |
 | `--build "<command>"` | A failing build, such as `npm run build`, `npx next build` or `mypy .`: the same error line. By default this is the first error the build prints. |
 
 Repro shows the matching failures and asks you to choose one with `--pick` when the choice is unclear. Commands run in the system shell (`cmd` on Windows, `sh` elsewhere), from the top of a copy of the project.

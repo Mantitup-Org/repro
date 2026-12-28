@@ -48,8 +48,8 @@ The failure to keep, one of:
   --run <command> --request <request> --status <code> | --empty <field>
                           A wrong API answer, such as --request \"GET /orders/5\"
                           with --status 500 or --empty customer.email
-  --test <name>           A failing Vitest, Jest, pytest or unittest test, by its name
-                          or part of it
+  --test <name>           A failing Vitest, Jest, pytest or unittest test, by its name,
+                          part of it, or the whole line `scan` lists
   --build <command>       A failing build, such as \"npm run build\" or \"mypy .\"
 
 Options for scan:

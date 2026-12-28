@@ -56,7 +56,7 @@ repro reduce <project> --build "mypy ." --out <folder>
 - `--record` runs the command once with the real API and then uses the same answers offline. Ask the user before this run, because it can create or change real data.
 - `--request` keeps a wrong API answer, with `--status <code>` or `--empty <field>`, such as `--empty customer.email`. It records too.
 - The command must end by itself. For a server, use `repro crash`, below.
-- `--test` takes the test's name or part of it.
+- `--test` takes the test's name or part of it, or the whole line that `scan` lists, such as `test_chat.py > test_reply`.
 - `--record` and `--request` do not work with Python yet. Do not put `PYTHONPATH=` in a command: set it in the shell and add `--env PYTHONPATH`.
 - When several failures match, choose one with `--pick <number>`.
 - For a TypeScript project with several configurations, add `--project tsconfig.app.json`.
