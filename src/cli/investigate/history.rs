@@ -1,5 +1,5 @@
 //! Bisect first-parent history without checking out anything in the user's tree.
-use repro::project::{Files, Workspace};
+use repro::project::{Files, Project, Workspace, built_files, write_files};
 use repro::runner::{self, Limits};
 use repro::typescript::Compiler;
 use std::io;
@@ -41,7 +41,12 @@ pub(super) fn lockfile(root: &Path, revision: &str) -> io::Result<Vec<u8>> {
     Ok(git(root, &["cat-file", "blob", &blob], None)?.into_bytes())
 }
 
-fn snapshot(root: &Path, hash: &str, check: &ReduceOptions) -> io::Result<Workspace> {
+fn snapshot(
+    root: &Path,
+    hash: &str,
+    built: &Files,
+    check: &ReduceOptions,
+) -> io::Result<Workspace> {
     let scratch = Workspace::new(&Files::new())?;
     let index = scratch.path().join("index");
     let work = Workspace::new(&Files::new())?;
@@ -70,6 +75,7 @@ fn snapshot(root: &Path, hash: &str, check: &ReduceOptions) -> io::Result<Worksp
             "",
             Limits::seconds(check.settings.timeout),
         );
+        write_files(work.path(), built)?;
         work.link_packages(&compiler, &[String::new()])?;
     }
     Ok(work)
@@ -107,11 +113,19 @@ pub(super) fn search(
     } else {
         "Using current installed packages for all revisions"
     });
-    let report = observe((&snapshot(root, &bad, check)?, root), check, None)?;
+    // Git does not have the build output of workspace packages. Like the
+    // installed packages, it is the current one in every revision.
+    let mut built = Files::new();
+    if !check.settings.install && root.join("node_modules").is_dir() {
+        let output = built_files(root, &Project::scan(root)?)?;
+        built.extend(output.fixed);
+        built.extend(output.sources);
+    }
+    let report = observe((&snapshot(root, &bad, &built, check)?, root), check, None)?;
     let target = reduce::choose(&report, check)?;
     ui.info(format!("Tracking {target}"));
     let probe = |hash: &str| -> io::Result<bool> {
-        let result = snapshot(root, hash, check)
+        let result = snapshot(root, hash, &built, check)
             .and_then(|work| observe((&work, root), check, Some(target)))
             .and_then(|report| fails(&report, target))
             .map_err(|err| io::Error::other(format!("Cannot classify {hash}: {err}")))?;

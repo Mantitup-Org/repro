@@ -68,12 +68,14 @@ impl Workspace {
         Ok(workspace)
     }
 
-    /// Make the original project's installed packages available here.
+    /// Make the original project's installed packages available here. The
+    /// packages of a workspace lead to their folders in this copy.
     pub fn link_packages(&self, compiler: &Compiler, package_dirs: &[String]) -> io::Result<()> {
         for dir in package_dirs {
             compiler.link_packages(
                 &compiler.root.join(dir).join("node_modules"),
                 &self.dir.join(dir).join("node_modules"),
+                &self.dir,
             )?;
         }
         Ok(())

@@ -4,9 +4,9 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use super::files::{Files, read_into, relative};
+use super::files::{read_into, relative};
 use super::package_manager::PackageManager;
-use super::{Project, looks_like_credentials, package_dirs};
+use super::{Project, looks_like_credentials, package_dirs, packages};
 use crate::python;
 
 /// Folders of installed packages, version control and build output.
@@ -46,23 +46,24 @@ const MAX_FILE: u64 = 4 * 1024 * 1024;
 
 impl Project {
     /// Every file in the project except installed packages, build output,
-    /// links and likely credentials. Manifests, lockfiles and configuration
-    /// are fixed. Everything else may be removed.
+    /// links and likely credentials. The build output of workspace packages is
+    /// read if they run from it. Manifests, lockfiles and configuration are
+    /// fixed. Everything else may be removed.
     pub fn scan(root: &Path) -> io::Result<Self> {
-        let mut project = Project {
-            fixed: Files::new(),
-            sources: Files::new(),
-            package_dirs: Vec::new(),
-            left_out: Vec::new(),
-        };
-        visit(root, root, &mut project)?;
+        let mut project = Project::default();
+        visit(root, root, SKIPPED, &mut project)?;
         project.package_dirs =
             package_dirs(root, project.fixed.keys().chain(project.sources.keys()));
+        let built = packages::built_files(root, &project)?;
+        project.fixed.extend(built.fixed);
+        project.sources.extend(built.sources);
+        project.left_out.extend(built.left_out);
         Ok(project)
     }
 }
 
-fn visit(root: &Path, dir: &Path, project: &mut Project) -> io::Result<()> {
+/// Read `dir`, without the folders named in `skip`.
+pub fn visit(root: &Path, dir: &Path, skip: &[&str], project: &mut Project) -> io::Result<()> {
     let mut entries: Vec<_> = fs::read_dir(dir)?.collect::<io::Result<_>>()?;
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
@@ -74,11 +75,11 @@ fn visit(root: &Path, dir: &Path, project: &mut Project) -> io::Result<()> {
             continue;
         }
         if kind.is_dir() {
-            let skipped = SKIPPED.contains(&name.as_str())
+            let skipped = skip.contains(&name.as_str())
                 || name.ends_with(".egg-info")
                 || python::is_environment(&path);
             if !skipped {
-                visit(root, &path, project)?;
+                visit(root, &path, skip, project)?;
             }
             continue;
         }
