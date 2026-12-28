@@ -53,6 +53,21 @@ impl Server {
         Ok(answer.and_then(|text| text.as_str().map(str::to_owned)))
     }
 
+    /// The file with only one of its tests, and what that test uses. `None` if
+    /// the test cannot be found in it.
+    pub fn isolate(&mut self, text: &[u8], test: &str) -> io::Result<Option<String>> {
+        let Ok(text) = std::str::from_utf8(text) else {
+            return Ok(None);
+        };
+        let request = object([
+            ("task", string("isolate")),
+            ("text", string(text)),
+            ("test", string(test)),
+        ]);
+        let answer = self.ask(&request)?.ok();
+        Ok(answer.and_then(|text| text.as_str().map(str::to_owned)))
+    }
+
     fn ask(&mut self, request: &Value) -> io::Result<Result<Value, String>> {
         // One line: `write` only breaks lines between members.
         let line = request.write("").replace('\n', "");

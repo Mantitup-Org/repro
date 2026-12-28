@@ -63,7 +63,8 @@ pub struct Facts {
     /// Declared without a value, as in `let total;`.
     pub declared: BTreeSet<String>,
     pub assigned: BTreeSet<String>,
-    /// The fewest arguments any call of this name passes.
+    /// The fewest arguments any call of this name passes. In Python, the
+    /// function it is called from and a space come before the name.
     pub calls: BTreeMap<String, usize>,
     /// How many a function of this name takes.
     pub parameters: BTreeMap<String, usize>,

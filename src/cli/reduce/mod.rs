@@ -202,16 +202,9 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         super::ui::duration(elapsed)
     ));
 
-    let alone = alone::smallest_alone(
-        &oracle,
-        &project,
-        &sources,
-        (&target, &known),
-        options.settings.jobs,
-        ui,
-    )?;
+    let alone = alone::test_alone(&oracle, &project, &sources, (&target, &known))?;
     if alone.is_some() {
-        ui.ok("Reduced the test for your project too, where the code stays in its files");
+        ui.ok("Kept the test for your project too, where the code stays in its files");
     }
 
     let mut files = project.fixed.clone();

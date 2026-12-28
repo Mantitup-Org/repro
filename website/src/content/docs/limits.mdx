@@ -2,7 +2,8 @@ Repro is young. These are the limits we know about.
 
 ## Code
 
-- Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions, so a call and its declaration lose a parameter only if one step removes both.
+- Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions.
+- Repro knows how your bug fails, not what the right code would do. When a test finds a wrong value, the calls in it keep their arguments, but a whole step can still go if the bug ignores that step. Run a reduced test on your fixed code before you commit it.
 - Without a TypeScript parser in the project, regular expressions that contain brackets can make blocks harder to find. The result is still checked, so this costs time, not correctness.
 - Every source file must be inside the project folder. In a workspace with several packages, run Repro on the folder that holds them all, and start in the package: `--run "cd packages/app && node index.js"`.
 

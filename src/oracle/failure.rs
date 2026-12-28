@@ -20,6 +20,18 @@ impl Failure {
     pub fn same(&self, other: &Failure) -> bool {
         self.key == other.key
     }
+
+    /// Whether a test found a wrong value, as in `AssertionError: 4 != 2`,
+    /// `assert 4 == 2` or `expect(received).toBe(expected)`.
+    pub fn is_assertion(&self) -> bool {
+        let message = self
+            .text
+            .split_once('\n')
+            .map_or("", |(_, message)| message);
+        ["AssertionError", "assert ", "expect("]
+            .iter()
+            .any(|start| message.starts_with(start))
+    }
 }
 
 impl fmt::Display for Failure {
@@ -71,6 +83,20 @@ mod tests {
             text: key.to_owned(),
             key: key.to_owned(),
         }
+    }
+
+    #[test]
+    fn knows_a_wrong_value_from_an_error() {
+        let found = |message: &str| {
+            let mut failure = failure("a");
+            failure.text = format!("tests/test_a.py > test_a\n{message}");
+            failure.is_assertion()
+        };
+        assert!(found("AssertionError: 4 != 2"));
+        assert!(found("assert 4 == 2"));
+        assert!(found("expect(received).toBe(expected)"));
+        assert!(!found("TypeError: expect( is not a function"));
+        assert!(!found("KeyError: 'coffee'"));
     }
 
     #[test]

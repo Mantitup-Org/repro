@@ -140,6 +140,8 @@ impl Oracle {
     pub fn is_quiet(&self, target: Option<&Failure>) -> bool {
         match &self.kind {
             Kind::Output { .. } => true,
+            // An assertion shows a wrong value, and not where it comes from.
+            Kind::Test { .. } if target.is_some_and(Failure::is_assertion) => true,
             // A Python function that lost its `return` gives `None`, the most
             // common value in errors.
             Kind::Run(_) | Kind::Test { .. } => {

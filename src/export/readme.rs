@@ -87,7 +87,8 @@ Expected failure:
                 f,
                 "\n## For the original project\n\n\
                  The test in this folder holds a copy of the project's code, so it can't notice a \
-                 fix there. This one fails in the same way in the project itself, as `{name}`:\n\n\
+                 fix there. This is the original test without the others in its file. It fails in \
+                 the same way in the project itself, as `{name}`:\n\n\
                  ````python\n{}\n````",
                 text.trim_end()
             )?;
