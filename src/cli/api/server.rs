@@ -132,6 +132,18 @@ impl Server {
     }
 }
 
+impl Drop for Server {
+    /// Stop the app and wait until its port is free, so that it can be started
+    /// again.
+    fn drop(&mut self) {
+        self.app.stop();
+        let end = Instant::now() + Duration::from_secs(2);
+        while self.address.is_open() && Instant::now() < end {
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
 fn free_port() -> io::Result<u16> {
     Ok(TcpListener::bind("127.0.0.1:0")?.local_addr()?.port())
 }
@@ -396,6 +408,26 @@ mod tests {
     use repro::project::{Files, Workspace};
 
     use super::*;
+
+    #[test]
+    fn waits_until_the_port_of_a_stopped_app_is_free() {
+        let port = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = Local::new(port.local_addr().unwrap().port());
+        let mut command = Command::new("node");
+        command.args(["--eval", "setInterval(() => {}, 1000)"]);
+        let server = Server {
+            app: App::start(&mut command).unwrap(),
+            address: address.clone(),
+        };
+        // A process the app started lets go of the port a little later.
+        let late = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(400));
+            drop(port);
+        });
+        drop(server);
+        assert!(!address.is_open());
+        late.join().unwrap();
+    }
 
     #[test]
     fn finds_where_an_app_listens() {
