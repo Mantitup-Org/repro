@@ -643,9 +643,15 @@ pub(super) fn choose<'a>(known: &'a [Failure], options: &ReduceOptions) -> io::R
             .find(|f| f.key == *key)
             .ok_or_else(|| io::Error::other("The failure no longer appears. Run the scan again."));
     }
+    // The whole line people copied from a list wins over a part of a name.
+    let copied = match &options.target {
+        Target::Test(name) => known.iter().any(|f| is_line_of(f, name)),
+        _ => false,
+    };
     let mut matches: Vec<&Failure> = Vec::new();
     for found in known.iter().filter(|f| match &options.target {
         Target::Diagnostic(code) => f.label == *code,
+        Target::Test(name) if copied => is_line_of(f, name),
         Target::Test(name) => f.label.contains(name.as_str()),
         target => counts(target, f),
     }) {
@@ -706,6 +712,17 @@ fn numbered<'a>(found: impl Iterator<Item = &'a Failure>) -> String {
         .zip(found)
         .map(|(n, f)| format!("\n  {n}. {}", first_line(f)))
         .collect()
+}
+
+/// Whether `name` is the test with its file, as Repro lists it
+/// (`test_chat.py > test`) or as pytest does (`test_chat.py::test`).
+fn is_line_of(failure: &Failure, name: &str) -> bool {
+    let file = failure.file.as_deref().unwrap_or_default();
+    first_line(failure) == name
+        || name
+            .strip_prefix(file)
+            .and_then(|rest| rest.strip_prefix("::"))
+            .is_some_and(|rest| rest == failure.label)
 }
 
 fn first_line(failure: &Failure) -> &str {

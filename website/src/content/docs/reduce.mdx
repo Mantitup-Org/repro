@@ -15,7 +15,7 @@ Choose one failure to keep.
 | `--run "<command>"` | An uncaught error from a command: the same message, thrown by a function with the same name. |
 | `--run "<command>" --wrong "<text>"` | [Wrong output](/docs/wrong-output): the same line with the wrong text. |
 | `--run "<command>" --request "<request>"` | [A wrong API answer](/docs/api-errors): the same request with the same `--status` or `--empty` field. |
-| `--test "<name>"` | A failing Vitest or Jest test whose name contains the text: the same test and failure message. |
+| `--test "<name>"` | A failing Vitest or Jest test whose name contains the text, or the whole line `scan` lists: the same test and failure message. |
 | `--build "<command>"` | A failing build: the same error line. By default, the first error the build prints. |
 
 </ForLanguage>
@@ -26,7 +26,7 @@ Choose one failure to keep.
 | --- | --- |
 | `--run "python main.py"` | An uncaught error: the same class and message, raised by a function with the same name. |
 | `--run "python main.py" --wrong "Total: None"` | Wrong output from a command that does not fail. |
-| `--test "<name>"` | One failing pytest or unittest test, with the same message. |
+| `--test "<name>"` | One failing pytest or unittest test whose name contains the text, or the whole line `scan` lists, with the same message. |
 | `--build "mypy ."` | An error of a type checker, linter or other tool: the same error line. |
 
 For a running Python server, use [`repro crash`](/docs/crash) or [`repro api`](/docs/api-requests).

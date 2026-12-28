@@ -243,7 +243,7 @@ fn notices_a_fix(root: &Path, readme: &str, command: &[&str]) {
     }
     fs::write(root.join("test_memory.py"), code).unwrap();
     let passes = || {
-        let mut python = Command::new("python");
+        let mut python = Command::new(*PYTHON);
         python.args(command).current_dir(root);
         python.env("PYTHONDONTWRITEBYTECODE", "1");
         python.output().unwrap().status.success()
@@ -266,6 +266,23 @@ fn a_test_keeps_the_arguments_that_show_the_bug() {
     }
     let readme = reduced.read("README.md");
     notices_a_fix(project.path(), &readme, &["-m", "unittest", "test_memory"]);
+}
+
+#[test]
+fn takes_the_name_of_a_test_as_it_was_printed() {
+    let test = "import unittest\n\n\nclass A(unittest.TestCase):\n    \
+                def test(self):\n        self.assertEqual(1, 2)\n\n    \
+                def test_two(self):\n        self.assertEqual(1, 3)\n";
+    let project = isolated(&[("test_chat.py", test), ("test_more.py", test)]);
+    let several = reduce(project.path(), &["--test", "A.test"]);
+    let text = stderr(&several.output);
+    assert!(text.contains("  1. test_chat.py > A.test\n"), "{text}");
+    for name in ["test_chat.py > A.test", "test_chat.py::A.test"] {
+        let reduced = reduce(project.path(), &["--test", name]);
+        assert!(reduced.output.status.success(), "{name}");
+        let code = reduced.read("test_chat.py");
+        assert!(code.contains("1, 2") && !code.contains("1, 3"), "{code}");
+    }
 }
 
 #[test]
