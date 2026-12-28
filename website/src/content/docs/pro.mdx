@@ -1,0 +1,68 @@
+<Callout>
+  Sharing a bug and creating a team need [Repro Pro](/pricing). Opening a link you were given, commenting on it and joining a team are free.
+</Callout>
+
+## Share
+
+Reduce a bug first, then share the folder Repro wrote. The first time, Repro asks you to connect this computer to your account in the browser.
+
+```sh
+repro share ./my-app-repro/1-ts2724
+✓ Connected as @you
+Files to upload (4, 3.1 KB):
+  README.md  package.json  src/card.ts  src/dates.ts
+Upload these files to Repro Pro? [y/N] y
+✓ Uploaded
+https://repro.mantitup.tech/r/x7k2m9qwb3ta
+```
+
+## Uploads are always explicit
+
+Repro lists every file before anything leaves your computer and waits for a yes. Without a terminal, such as in CI, it refuses unless you pass `--yes`. It never uploads `.env` files, keys, `node_modules`, build output, binary files or anything over 200 KB, and it tells you what it left out. A share holds at most 300 files and 1 MB.
+
+## Expiry and access
+
+```sh
+repro share <folder> --expires 1d      # 1d, 7d (default), 30d or never
+repro share <folder> --only alice,bob  # only these GitHub accounts, signed in
+repro unshare <link>                   # the link stops working now
+```
+
+- **Anyone with the link** is the default. Anyone who receives the link can pass it on.
+- **--only** asks the visitor to sign in with GitHub and checks their account against your list. It remembers the account, not the name: someone who renames theirs keeps access, and whoever takes the old name gets none. Everyone else sees the same "not found" page as for a wrong link.
+- An expired or removed link also shows "not found".
+
+## Manage your shares
+
+Open [your workspace](/app) to copy or revoke links, review comments and disconnect devices. Each account can upload 20 reproductions in a rolling hour. Revoking a link blocks access immediately. It still counts toward that hour's allowance. Thirty days after a link expires or is revoked, its files and comments are deleted for good. Links set to never expire are kept until you revoke them.
+
+## Turn a bug into a regression test
+
+In [your workspace](/app), choose **Create test** on a reproduction you shared. Repro writes a test file for your own project, using Vitest, Jest or the test runner built into Node.js. For a Python project it uses pytest or unittest.
+
+- For a type error, a crash or a build error, the test runs the command that showed the bug and checks that this error is gone.
+- If the bug was a failing test, you get the smallest version of that test in its own file. When Repro moved a Python project's code into the test, there is no draft: that copy would stay broken after your fix. Keep the test you already have.
+- It fails while the bug is there. Check that first, then fix the bug and commit both together.
+- For a Python test, Repro 0.6.0 and later also write the smallest version that calls the code in your project. You then get that one, even if the reduced folder holds a copy of the code.
+- For a failed request of a Python app, the test starts your app and sends the request again. Copy `repro_api.py` and `repro-api.json` from the reproduction into your project for it.
+- Your tests stay in the workspace until you delete them, also after the link has expired or was revoked.
+
+## Work on bugs as a team
+
+Create a team in [your workspace](/app?view=teams) and invite people by their GitHub username. They see the invitation in their own workspace after signing in. They don't need Pro.
+
+- Choose **Add to team** on a reproduction. Every member can then open it, also when the link is limited with --only.
+- The team's bug history shows who shared each bug, its comments, and whether it is open or fixed. Any member can mark a bug as fixed.
+- Admins can also invite and remove members, and take bugs out. Only the owner can choose admins or delete the team.
+- A team has up to 20 people, including open invitations. An invitation lasts 14 days.
+- When a link ends, its files are deleted after 30 days as usual. The title, the dates and the status stay in the history until someone takes the bug out.
+
+## Priority support
+
+Write to us under [Support](/app/support) in your workspace. We answer these requests before other support mail, and the answer appears on the same page.
+
+## What the person who opens the link can do
+
+- Read every file, with the failure output recorded when you shared.
+- Download the whole project as a zip.
+- Leave comments, after signing in with GitHub.

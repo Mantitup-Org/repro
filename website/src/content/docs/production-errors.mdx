@@ -1,0 +1,62 @@
+<Callout>
+  The list of errors in your workspace needs [Repro Pro](/pricing). Catching errors on your own computer and [`repro crash`](/docs/crash) are free.
+</Callout>
+
+## Connect a Node.js app
+
+1. Open [Production errors](/app/errors), enter your app name and choose **Create key**.
+2. Copy the key immediately. It appears only once. Set it as `REPRO_KEY` in your app's runtime environment. Keep it out of source control.
+3. Install the package and preload the reporter when starting Node.js. Replace `src/server.js` with your entry point.
+
+```sh
+npm install @mantitup/repro
+node --require @mantitup/repro/catch src/server.js
+```
+
+Failed requests and uncaught errors appear in your workspace with the message, frequency and time of the most recent occurrence. Cloudflare Workers are unsupported.
+
+## Connect a Python app
+
+Create a key as above, with **Python server** chosen, and set it as `REPRO_KEY` where the app runs. Then save one file in your project and commit it:
+
+```sh
+curl -o repro_catch.py https://repro.mantitup.tech/pro-static/repro_catch.py
+```
+
+Import it first in the file that starts the app, such as `main.py`, `wsgi.py` or `asgi.py`:
+
+```python
+import repro_catch
+```
+
+- It needs no packages and works with Python 3.8 or later. Each error is saved in `.repro/crashes` where the app runs. Without a key nothing is sent.
+- It catches errors that end the program or a thread, and those logged with their traceback. Django, Flask, FastAPI, aiohttp, Tornado, Celery and their servers do that for every request or job that fails.
+- For an error that your code handles, call `repro_catch.report(error)`.
+- It sends the message, function, route, status and count. It only sends what a request contained if you [turn on replays](#replay).
+- It also saves the answers of APIs that the app asked with `requests`, `urllib`, `httpx` or `aiohttp`, and those of PostgreSQL, MySQL and SQLite databases, also through SQLAlchemy or Django. The values in a query are saved as short fingerprints. Rows are saved as they are, except for passwords and tokens.
+
+## Connect a website
+
+On [Production errors](/app/errors), choose **Website, in the browser** and enter your website's address. Add the script shown under the app to your pages. Errors in your visitors' browsers then appear with the kind of page, the browser and the last steps before them. These errors can't be replayed yet. See [what is caught and sent](/docs/browser-errors).
+
+## Investigate a failure
+
+Open an error and check the function and route. Follow a matching reproduction to inspect an earlier example. Repro uses the first line of the error to find possible matches, so confirm that the two failures have the same cause.
+
+<h2 id="replay">Replay a failed request locally</h2>
+
+This works for Node.js and Python servers. To capture replay data for future errors, set `REPRO_SEND=replay` and restart the app. This also sends the failed request and the recorded answers of APIs and of the database: PostgreSQL, and for Python also MySQL and SQLite. Passwords, tokens and cookies are replaced, but other personal data can remain. Only enable replay for data you can share.
+
+For an error with replay data, copy the command shown under the error. Run it from the matching project directory while signed in to the CLI. Use the ID from your own report.
+
+```sh
+npx @mantitup/repro crash . 4f1c09a2be --out ../repro-4f1c09a2be
+```
+
+Repro starts the app with the command it was running with, sends it the same request and gives it the same answers. If the app uses another database, such as MongoDB or Redis, give it one for tests, such as with `--env DATABASE_URL`. If it has to be started in another way, add `--run "python -m uvicorn main:app"`.
+
+Review the reduced project, verify the failure and [share the folder](/docs/pro) if you need a second opinion.
+
+## Track a fix
+
+Choose **Resolve** after deploying a fix. If the error returns, it reopens automatically. You can also choose **Open again**. Each of up to five connected apps keeps its 50 most recent errors for 30 days after their last occurrence.

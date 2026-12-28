@@ -1,0 +1,42 @@
+<Callout>
+  Downloading the input and comparing the reports needs [Repro Pro](/pricing).
+</Callout>
+
+## Prepare one input
+
+Open a Pro share with a [playground](/docs/playground). Expand **Environment matrix** and select **Download input** and **Download runner**. Put `repro-input.json` and the runner together in an empty directory. The runner is `repro-matrix.mjs` for TypeScript and `repro_matrix.py` for Python.
+
+The input contains the original shared source and diagnostic. Keep it private. Playground edits are excluded. To compare a different version, create another share and export its own input.
+
+## Run TypeScript on each machine
+
+Use Node.js 22 or later. Copy the same two files to each machine without editing or reformatting the JSON. From the directory containing both files, run
+
+```sh
+npm install --ignore-scripts typescript@5.9.3
+node repro-matrix.mjs
+```
+
+Save each result JSON before switching Node versions. Keep the compiler version fixed to isolate differences between systems. You can also [run six environments on GitHub Actions](/docs/github-actions).
+
+The runner type-checks in memory using the playground settings. It uses the machine you run it on. It does not emulate other systems, install your project's dependencies or execute the uploaded scripts.
+
+## Run Python on each machine
+
+Use Python 3.8 or later. In the directory with both files, run
+
+```sh
+python repro_matrix.py
+```
+
+Run it once with each Python version you want to compare. Unlike the TypeScript runner, it **runs the code** of the reproduction. It first installs the recorded packages in a temporary folder, which it deletes afterwards. Only use it for code you trust. If the packages can't be installed, there is no result. For a project locked with uv, Poetry, PDM or Pipenv, it installs that tool in the same temporary folder and uses the locked versions.
+
+## Compare reports
+
+Return to the original share. Under **Import a matrix report or individual result files**, select up to 32 individual JSON files at a time, each at most 4 KB.
+
+- Each row identifies the OS, the architecture and the versions of Node.js and TypeScript, or of Python and its tool. A later import for the same environment replaces its row.
+- For TypeScript, a match requires the recorded path, diagnostic code and first line of the message. For Python, it requires the same kind of error and message from the same function. A different error can still be present when the target disappears.
+- An input mismatch leaves the previous results intact. Check that you used the exact original bytes, including whitespace and line endings.
+
+Individual results omit source and diagnostic text. The fingerprint catches accidental input changes. Only rely on reports from machines you trust. Imported results stay in the current tab, so keep your files for later comparisons.

@@ -1,4 +1,5 @@
 import type { ContentGroup } from "@/types/content";
+import { workspaceTools } from "@/data/workspace";
 
 /**
  * The documentation, in reading order. Each item needs a file with the same
@@ -33,6 +34,21 @@ export const docs: ContentGroup[] = [
         title: "Use with AI agents",
         description: "A prompt and a skill that let a coding agent run Repro for you.",
       },
+    ],
+  },
+  {
+    title: "Repro Pro",
+    items: [
+      {
+        slug: "pro",
+        title: "Sharing and teams",
+        description: "Share a reproduction, manage access and work with your team.",
+      },
+      ...workspaceTools.map(({ slug, title, summary }) => ({
+        slug,
+        title: slug === "playground" ? "Playground" : title,
+        description: summary,
+      })),
     ],
   },
   {

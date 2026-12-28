@@ -1,0 +1,29 @@
+<Callout>
+  Comparing two uploads needs [Repro Pro](/pricing).
+</Callout>
+
+## Choose two versions
+
+Open [Time Machine](/app/time-machine) in your workspace. You need two distinct active uploads that you own. The picker shows your 100 most recent active uploads.
+
+1. Reduce the same failure before and after a change. Keep the command and dependencies consistent when possible.
+2. Review and share each folder separately. See [how to create a share](/docs/pro).
+3. Select **Earlier version** and **Later version**, then **Compare uploads**. Repro places the older upload first even if you picked it second.
+
+The order follows upload time. If you uploaded an older commit last, check the filenames and timestamps before interpreting the comparison.
+
+## Read the comparison
+
+Start with **Recorded output**. Compare the diagnostic codes, paths and messages. Then select a changed path to read the numbered lines from both copies. Unchanged paths are omitted.
+
+- **Same error, fewer files.** Replay the smaller version to confirm it still demonstrates the bug.
+- **Same code, different message.** Check which value or type now causes the failure.
+- **Added or removed path.** Check whether an import changed or the reducer simply dropped an unused file.
+
+For example, if `src/money.ts` appears in the later upload and `cart.ts` now calls `formatMoney`, inspect the return type before changing the caller. Try the idea in the [playground](/docs/playground).
+
+## If a version disappears
+
+Expired and revoked uploads cannot be compared. A team history entry can retain a title after its source disappears. Choose another active pair or share the local copies again if you still have them.
+
+Time Machine compares reduced snapshots. Use [Regression Finder](/docs/bisect) to locate the first failing Git commit.
