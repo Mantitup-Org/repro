@@ -1,8 +1,9 @@
 Run Regression Finder at the root of a trusted Git repository. Choose a commit where your check passed with `--good`. Repro uses `HEAD` as the failing commit unless you set `--bad`.
 
-```sh
-repro bisect . --good HEAD~20 --test "discount code"
-```
+<Example
+  js={"repro bisect . --good HEAD~20 --test \"discount code\""}
+  python={"repro bisect . --good HEAD~20 --test \"test_a_week_is_cheaper\""}
+/>
 
 Replace `HEAD~20` with a known passing revision and the test name with one in your project. You can also track a [compiler error, crash or build failure](/docs/reduce).
 
@@ -12,12 +13,16 @@ Repro checks each revision twice in a temporary folder. It searches the first-pa
 
 Choose a range with one transition from passing to failing. If the bug went away and came back, narrow the range. A different failure, a missing test or inconsistent results can stop the search.
 
+<ForLanguage lang="js">
+
 ## Check the packages too
 
-By default, Repro uses the same installed packages for all commits. If the lockfile changed, run with `--install` to run `npm ci --ignore-scripts` for each revision. This can download packages.
+By default, Repro uses the same installed packages for all commits. For npm projects, if the lockfile changed, run with `--install` to run `npm ci --ignore-scripts` for each revision. This can download packages.
 
 ```sh
 repro bisect . --good v1.2.0 --bad v1.3.0 --test "discount code" --install
 ```
+
+</ForLanguage>
 
 Historical checks can run code from earlier revisions with your permissions. Review [safety and privacy](/docs/safety) before running them.

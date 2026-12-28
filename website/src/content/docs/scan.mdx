@@ -1,19 +1,31 @@
-```text
-repro scan <project> [--all | --pick 1,3] [--out <folder>] [options]
-```
+`repro scan` finds the checks a project already has and runs each one in a copy of the project.
 
-`repro scan` finds the checks a project already has and runs each one in a copy of the project:
+<Example
+  js={"repro scan examples/gallery --all"}
+  python={'repro scan examples/bookings --run "python main.py" --all'}
+/>
 
-- the TypeScript compiler, for `tsconfig.json` and every configuration it references
+**Usage** `repro scan <project> [--all | --pick 1,3] [--out <folder>] [options]`
+
+<ForLanguage lang="js">
+
+Repro checks the following tools when it finds them in your project.
+
+- The TypeScript compiler, for `tsconfig.json` and every configuration it references
 - Vitest or Jest, if the project uses one
-- the `build` script in `package.json`
-- pytest or unittest, and mypy if it is configured, in [Python projects](/docs/python)
+- The `build` script in `package.json`
 
-It lists every failure with a number. In a terminal, it then asks which ones to reduce. Each one gets its own folder, such as `gallery-repro/1-ts2724` and `gallery-repro/2-build`.
+The gallery example writes to `gallery-repro/1-ts2724` and `gallery-repro/2-build`.
 
-```sh
-repro scan examples/gallery --all
-```
+</ForLanguage>
+
+<ForLanguage lang="python">
+
+Repro detects pytest or unittest and runs mypy when configured. Install pytest to run the bookings tests. The `--run` option also checks the crash in `main.py`.
+
+</ForLanguage>
+
+Each failure gets a number and its own output folder. Omit `--all` to choose which failures to reduce in your terminal.
 
 ## Options
 
@@ -31,9 +43,10 @@ repro scan examples/gallery --all
 
 Repro never starts the `start` or `dev` script by itself, because a server keeps running until it is stopped. To look for a crash in a script, name the command:
 
-```sh
-repro scan ./my-app --run "node scripts/seed.js"
-```
+<Example
+  js={"repro scan ./my-app --run \"node scripts/seed.js\""}
+  python={"repro scan ./my-app --run \"python main.py\""}
+/>
 
 ## In scripts and CI
 

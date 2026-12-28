@@ -1,12 +1,15 @@
-```sh
-repro reduce ./my-app --run "node src/index.js" --out ../my-app-repro
-```
+<Example
+  js={"repro reduce ./my-app --run \"node src/index.js\" --out ../my-app-repro"}
+  python={"repro reduce ./my-app --run \"python main.py\" --out ../my-app-repro"}
+/>
 
 `--run` keeps an uncaught error from a command. A candidate counts as the same failure when Node.js or Python prints the same error message, thrown by a function with the same name. File paths and line numbers may change.
 
-The command runs in the system shell, `cmd` on Windows and `sh` elsewhere, from the top of a copy of the project. It can be anything that ends up running Node.js or [Python](/docs/python), such as `node src/index.js`, `npx tsx src/main.ts`, `npm run seed` or `python main.py`.
+The command runs in the system shell, `cmd` on Windows and `sh` elsewhere, from the top of a copy of the project. It can be anything that ends up running Node.js or Python, such as `node src/index.js`, `npx tsx src/main.ts`, `npm run seed` or `python main.py`.
 
 ## Example
+
+<ForLanguage lang="js">
 
 The [orders example](https://github.com/Mantitup-Org/repro/tree/main/examples/orders) is plain Node.js with no packages. It crashes in `discountFor`:
 
@@ -25,13 +28,32 @@ Repro reduced it from **7 files and 97 lines to 1 file and 20 lines** in about 1
 
 If the crash depends on the answers of an API, add [`--record`](/docs/api-errors). If the command does not crash but prints something wrong, add [`--wrong`](/docs/wrong-output).
 
+</ForLanguage>
+
+<ForLanguage lang="python">
+
+The [bookings example](https://github.com/Mantitup-Org/repro/tree/main/examples/bookings) has two bugs. One stops the program:
+
+```text
+AttributeError: 'NoneType' object has no attribute 'percent'
+```
+
+```sh
+repro reduce examples/bookings --run "python main.py" --out ../bookings-repro
+```
+
+Repro reduced it from **11 files and 172 lines to 1 file and 54 lines** in about 58 seconds. The other is a failing pytest test, which went to **1 file and 37 lines**.
+
+</ForLanguage>
+
 ## With scan
 
 `scan` never starts a command on its own, because a `start` or `dev` script usually runs a server that never stops. Name the commands to try:
 
-```sh
-repro scan ./my-app --run "node src/index.js" --run "node scripts/import.js"
-```
+<Example
+  js={"repro scan ./my-app --run \"node src/index.js\" --run \"node scripts/import.js\""}
+  python={"repro scan ./my-app --run \"python main.py\" --run \"python scripts/import_data.py\""}
+/>
 
 <Callout type="warning" title="This runs your code">
   `--run` runs the project's code with your permissions, many times. Use it only on code you trust, or inside a sandbox. See [Safety and privacy](/docs/safety).

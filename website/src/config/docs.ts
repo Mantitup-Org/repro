@@ -126,16 +126,6 @@ export const docs: ContentGroup[] = [
     ],
   },
   {
-    title: "Languages",
-    items: [
-      {
-        slug: "python",
-        title: "Python",
-        description: "Reduce Python crashes, failing pytest or unittest tests and mypy errors. Try fixes in the Pro playground.",
-      },
-    ],
-  },
-  {
     title: "Concepts",
     items: [
       {

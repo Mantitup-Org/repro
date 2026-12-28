@@ -1,4 +1,4 @@
-A reproduction with 40 packages is slow to install and hard to trust. After the code is small, Repro tries removing each dependency from `package.json`, and keeps the removal if the failure stays the same.
+A reproduction with 40 packages is slow to install and hard to trust. After the code is small, Repro tries removing each dependency from the project manifest, and keeps the removal if the failure stays the same.
 
 ## How it checks
 
@@ -26,18 +26,29 @@ The exported README lists the packages that were removed.
 | --- | --- |
 | `package-lock.json` | Removed, and the lockfile is pruned |
 | none | Removed from `package.json` |
-| `requirements*.txt`, `pyproject.toml` | Removed. See [Python](/docs/python#packages) |
+| `requirements*.txt`, `pyproject.toml` | Removed when the project has no unsupported lockfile |
 | `uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock` | Kept as they are |
 | pnpm, Yarn or Bun | Kept as they are, because Repro cannot update those lockfiles yet |
 
+## Python packages
+
+Once the code is small, Repro tries removing each dependency from `requirements*.txt` files and `pyproject.toml`. A package that is no longer listed is hidden from the copy, together with the packages only it used, so code that still needs it fails.
+
+Projects with a `uv.lock`, `poetry.lock`, `pdm.lock` or `Pipfile.lock` keep their dependencies, because Repro cannot update those lockfiles yet.
+
+With `--install`, the final check creates a new virtual environment and runs `pip install` in it. This uses the network, and can run the build scripts of packages. It works for requirements files and `pyproject.toml`, but not for the lockfiles above.
+
+If your own project is installed with `pip install -e .`, Repro makes sure that the copy is imported, and not your original files. If a run still loads code from the original project, that run does not count.
+
 ## Keep them all
 
-To leave `package.json` and the lockfile as they are:
+Use `--keep-dependencies` to keep the original manifests and lockfiles.
 
-```sh
-repro reduce ./my-app --diagnostic TS2322 --keep-dependencies --out ../my-app-repro
-```
+<Example
+  js={"repro reduce ./my-app --diagnostic TS2322 --keep-dependencies --out ../my-app-repro"}
+  python={"repro reduce ./my-app --run \"python main.py\" --keep-dependencies --out ../my-app-repro"}
+/>
 
-## Prove the lockfile is enough
+## Verify a clean install
 
 Without `--install`, the clean check reuses the packages already installed in your project. With it, Repro runs a fresh `npm ci --ignore-scripts` in the clean folder, or for Python `pip install` in a new virtual environment. This uses the network.
