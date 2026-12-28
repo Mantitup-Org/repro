@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import type { ContentGroup } from "@/types/content";
 import { cn } from "@/lib/cn";
 import { contentLabels } from "@/data/ui";
-import { ProDocsNav } from "./pro-docs-link";
 
 /** The sidebar list of one collection. The first page is also its home. */
 export function ContentNav({ basePath, groups }: { basePath: string; groups: ContentGroup[] }) {
@@ -27,6 +26,10 @@ export function ContentNav({ basePath, groups }: { basePath: string; groups: Con
                 <li key={item.slug}>
                   <Link
                     href={href}
+                    onClick={(event) => {
+                      const menu = event.currentTarget.closest("details");
+                      if (menu) menu.open = false;
+                    }}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "block rounded-md px-3 py-1.5 text-label transition-colors",
@@ -43,7 +46,6 @@ export function ContentNav({ basePath, groups }: { basePath: string; groups: Con
           </ul>
         </div>
       ))}
-      {basePath === "/docs" && <ProDocsNav />}
     </nav>
   );
 }

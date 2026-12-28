@@ -1,0 +1,39 @@
+<Callout>
+  Downloading the workflow and importing its results needs [Repro Pro](/pricing).
+</Callout>
+
+## Set up a private workflow
+
+Use this workflow to check one shared bug across Linux, Windows and macOS, each with Node.js 24 and 26, or with Python 3.11 and 3.14. GitHub runs the jobs using your repository's Actions minutes.
+
+Use a trusted private repository with Actions enabled. Inspect the exported source for secrets before committing. Anyone who can read the repository can see the input in Git history, even after the share expires or you delete the file.
+
+1. Open **Environment matrix** on an eligible Pro share and [download the input and runner](/docs/environment-matrix).
+2. Expand **Run on GitHub Actions**. Leave the automatic option unchecked for manual runs, or enable it before downloading for weekly and change-triggered checks.
+3. Select **Download workflow**. Review all three files and commit them to the default branch at these paths.
+
+```text
+.repro/repro-input.json
+.repro/repro-matrix.mjs
+.github/workflows/repro-matrix.yml
+```
+
+For Python the runner is `.repro/repro_matrix.py`, and the workflow runs the code of the reproduction. It gets no secrets of the repository besides `REPRO_TOKEN`, and that only in the last step.
+
+Keep the input byte-for-byte identical. If Git changes line endings, compare the checked-out file with the download before running again.
+
+## Send results to the share automatically
+
+Choose **Create token** on the share. In your private repository, go to **Settings → Secrets and variables → Actions** and save the token as a repository secret named `REPRO_TOKEN`. Each run can now add results to this share. Keep the token out of Git. You can replace it or disable it on the share. Repro keeps the ten most recent runs.
+
+## Start a run
+
+In GitHub, open **Actions**, choose **Repro matrix** and select **Run workflow**. The automatic template also schedules Mondays at 06:17 UTC and runs on pushes to `main` that change any of the three files. Check the branch filter if you use another branch.
+
+The workflow checks the committed snapshot. To test a new upload, replace the input and use the corresponding share for import.
+
+## Import a report manually
+
+Review the job summary, then download and unzip the **repro-results** artifact within seven days. On the original share, import `repro-matrix.json` by itself. This replaces the current table.
+
+Expect six rows. A missing environment means its result is unavailable. Inspect that job's log before drawing conclusions about the bug. If import fails, check for duplicate environments, changed input or individual result files selected alongside the combined report.

@@ -1,0 +1,51 @@
+<Callout>
+  Editing and running a shared bug in the browser needs [Repro Pro](/pricing).
+</Callout>
+
+## Open a shared bug
+
+Sign in with a Pro account that can read the share. Open the reproduction link or choose an active upload from **Reproductions** in your workspace. Select **Try a fix** under **TypeScript playground** or **Python playground**.
+
+To create your own example, first [reduce a TypeScript error](/docs/typescript-errors) or a failure of a [Python project](/docs/quick-start?lang=python). Review the reduced folder for private files and secrets. Replace `teammate` with the GitHub username you want to grant access to.
+
+```sh
+repro login
+repro share ./shop-repro --only teammate
+```
+
+Follow the browser prompt to authorize the CLI and review the upload before confirming. A viewer with Free access can read an authorized share. Editing requires Pro, and either a recorded TypeScript diagnostic whose file is present or a reduced Python project.
+
+## Check a TypeScript change
+
+1. Choose **Check types** before editing. Compare the reported errors with the recorded file, code and message.
+2. Select the file in the editor. Change one expression at a time.
+3. Run **Check types** again. Look at the original diagnostic and the remaining error count separately.
+4. Use **Reset all files** to restore the uploaded versions.
+
+For example, assigning a formatted price to a number produces TS2322.
+
+```ts
+const sum = 240
+const formatMoney = (cents: number) => (cents / 100).toFixed(2)
+const total: number = formatMoney(sum)
+```
+
+Change the last line to `const total: number = sum`. The amount stays numeric. Format it only when displaying it. Moving the line alone can still reproduce the same diagnostic.
+
+## Run a Python change
+
+Choose **Run**. The browser runs the recorded command on your edited files and says whether the same error is still there. The first run downloads Python, which takes a few seconds. It covers crashes, wrong output, tests with pytest or unittest, and mypy.
+
+- The code runs on your own computer inside the browser, closed off from Repro, from your account and from the network.
+- It has the standard library, pytest and mypy. Other packages of the reproduction come from PyPI, or from Pyodide if they need a build for browsers, such as NumPy and pandas. They are installed before the code runs. After that nothing can reach the network.
+- A failed request of a Flask, Django, FastAPI, aiohttp, Tornado or other app runs here too. The app starts, gets the saved request, and the saved answers stand in for its APIs and its PostgreSQL, MySQL or SQLite database. This needs a reproduction made with Repro 0.7.0 or later.
+- Some packages have no build for a browser, or only a newer version. If they have compiled parts, those are left out, and code that needs them fails. The page says what was changed. If that matters for the bug, use the [environment matrix](/docs/environment-matrix) or download the project.
+- `psycopg2`, `psycopg` and `mysqlclient` can't open a connection in a browser. Repro does that part for them, so their timing and `COPY` are not the same.
+- Other programs can't be started, and a thread runs to its end before the code goes on. Scripts with `asyncio` work in Chrome and Edge.
+- The Python version is the browser's own, shown next to the result. Newer versions word some errors differently, and Repro allows for that.
+
+## What the type check covers
+
+The browser checks types using strict TypeScript and ES2022. It reads the included source and standard declarations, ignores project settings and installed packages, and never executes project scripts. Missing dependencies or different compiler settings can change the result.
+
+Edits stay in the tab. Reloading or leaving discards them. Copy a useful change into your project and run the original check locally. The download and the [environment matrix](/docs/environment-matrix) use the unchanged upload.
