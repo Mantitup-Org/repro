@@ -166,7 +166,33 @@ function outline(parser, file) {
 // single link for the whole directory would let them reach the original.
 // Scoped packages get their own links, so that each can be hidden. Program
 // launchers in .bin are recreated, so that they start the linked packages.
-function link(from, to) {
+//
+// The packages of a workspace are links to folders of the project. Here they
+// lead to the same folders of the copy. Otherwise code that was removed from
+// the copy would still run. A package that the manifest takes from a folder
+// outside the project is left out: nobody else could install it.
+function link(from, to, project, copy) {
+  const root = fs.realpathSync(project);
+  let manifest = {};
+  try {
+    manifest = JSON.parse(fs.readFileSync(path.join(from, "..", "package.json"), "utf8"));
+  } catch {
+    // Without one, every package comes from a registry.
+  }
+  const wanted = { ...manifest.devDependencies, ...manifest.optionalDependencies, ...manifest.dependencies };
+  const add = (name) => {
+    const real = fs.realpathSync(path.join(from, name));
+    let target = real;
+    if (!real.split(path.sep).includes("node_modules")) {
+      const inside = path.relative(root, real);
+      if (inside !== ".." && !inside.startsWith(`..${path.sep}`) && !path.isAbsolute(inside)) {
+        target = path.join(copy, inside);
+      } else if (/^(workspace|file|link|portal):/.test(wanted[name])) {
+        return;
+      }
+    }
+    fs.symlinkSync(target, path.join(to, name), "junction");
+  };
   fs.mkdirSync(to, { recursive: true });
   for (const name of fs.readdirSync(from)) {
     const target = path.join(from, name);
@@ -176,10 +202,10 @@ function link(from, to) {
     } else if (name.startsWith("@")) {
       fs.mkdirSync(path.join(to, name), { recursive: true });
       for (const child of fs.readdirSync(target)) {
-        fs.symlinkSync(fs.realpathSync(path.join(target, child)), path.join(to, name, child), "junction");
+        add(`${name}/${child}`);
       }
     } else if (!name.startsWith(".")) {
-      fs.symlinkSync(fs.realpathSync(target), path.join(to, name), "junction");
+      add(name);
     }
   }
 }
@@ -350,7 +376,7 @@ async function serve(checkArgs) {
 }
 
 if (task === "link") {
-  link(root, args[0]);
+  link(root, ...args);
 } else if (task === "packages") {
   console.log(packages(root).join("\n"));
 } else if (task === "configs") {

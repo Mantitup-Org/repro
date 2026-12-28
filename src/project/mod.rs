@@ -3,6 +3,7 @@
 mod dependencies;
 mod files;
 mod package_manager;
+mod packages;
 mod scan;
 mod workspace;
 
@@ -13,12 +14,14 @@ use std::path::Path;
 pub use dependencies::{Dependency, Manifests, PackageGraph, declared, prune_lock};
 pub use files::{Files, canonical, count_lines, write_files};
 pub use package_manager::PackageManager;
+pub use packages::{Outside, built_files, installed_above, outside_package};
 pub use workspace::Workspace;
 
 use crate::typescript::Compiler;
 use files::{read_into, relative};
 
 /// The parts of a project that take part in a check.
+#[derive(Default)]
 pub struct Project {
     /// Configuration, manifests and lockfile. These are never reduced.
     pub fixed: Files,

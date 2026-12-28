@@ -178,6 +178,19 @@ fn run_checks(
         ui.info(format!("Running {}…", plan.name));
         match oracle.check(workspace.path())? {
             Check::Report(failures) => {
+                let target = match &plan.kind {
+                    Kind::TypeScript => Target::Diagnostic(String::new()),
+                    Kind::Run(line) => Target::Run(line.clone()),
+                    Kind::Build(line) => Target::Build(line.clone()),
+                    _ => Target::Test(String::new()),
+                };
+                if let Some(problem) =
+                    reduce::outside(root, project, (&target, &plan.config), &failures)
+                {
+                    incomplete = true;
+                    ui.warn(format!("{} could not finish. {problem}", plan.name));
+                    continue;
+                }
                 let mut new = 0;
                 for failure in failures {
                     if !found

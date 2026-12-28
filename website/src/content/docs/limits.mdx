@@ -4,7 +4,7 @@ Repro is young. These are the limits we know about.
 
 - Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions, so a call and its declaration lose a parameter only if one step removes both.
 - Without a TypeScript parser in the project, regular expressions that contain brackets can make blocks harder to find. The result is still checked, so this costs time, not correctness.
-- Every source file must be inside the project folder.
+- Every source file must be inside the project folder. In a workspace with several packages, run Repro on the folder that holds them all, and start in the package: `--run "cd packages/app && node index.js"`.
 
 ## Failures
 
@@ -19,6 +19,7 @@ Repro is young. These are the limits we know about.
 ## Projects
 
 - Dependencies are only removed for projects with an npm lockfile or none. pnpm, Yarn and Bun projects keep theirs, and so do Python projects with a `uv.lock`, `poetry.lock`, `pdm.lock` or `Pipfile.lock`.
+- A workspace with several packages keeps all its dependencies.
 - `--install` needs an npm lockfile, or for Python a requirements file or `pyproject.toml`.
 - Python supports [capturing server errors](/docs/crash?lang=python) and [reducing saved requests](/docs/api-requests?lang=python). The `--record` and `--request` flags and `repro dependencies` require Node.js.
 - Repro can capture errors from a running Django app. The Django test runner and Python notebooks are unsupported.

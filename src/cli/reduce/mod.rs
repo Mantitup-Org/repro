@@ -15,7 +15,7 @@ use repro::oracle::api::{Expected, MISSED, RECORDING_NAME, Recording};
 use repro::oracle::{Check, Failure, Kind, Oracle, Runner, TestRunner};
 use repro::project::{
     Files, Manifests, PackageGraph, PackageManager, Project, Workspace, canonical, count_lines,
-    declared, prune_lock,
+    declared, installed_above, outside_package, prune_lock,
 };
 use repro::python::{self, INSTALLERS, Python, manifest};
 use repro::runner::{self, Limits};
@@ -112,7 +112,20 @@ pub fn run(options: &ReduceOptions, ui: &Ui) -> io::Result<()> {
         "Two runs agree · {}",
         count(matching, noun(&options.target))
     ));
-    let mut target = choose(&known, options)?.clone();
+    let chosen = choose(&known, options);
+    let suspects = match &chosen {
+        Ok(failure) => std::slice::from_ref(*failure),
+        Err(_) => &known[..],
+    };
+    if let Some(problem) = outside(
+        &root,
+        &project,
+        (&options.target, &options.config),
+        suspects,
+    ) {
+        return Err(io::Error::other(problem));
+    }
+    let mut target = chosen?.clone();
     if let Some(crash) = options.crash.as_ref().filter(|c| !c.is_same(&target.text)) {
         return Err(io::Error::other(format!(
             "It fails here too, but with another error:\n  {}\n  In the running app it was: {}",
@@ -388,6 +401,15 @@ pub(super) fn open_project(options: &ReduceOptions, home: &Path) -> io::Result<O
             ];
             for (name, hint) in required {
                 if !root.join(name).is_file() {
+                    if name != options.config
+                        && let Some(found) = installed_above(&root, "typescript")
+                        && let Some(folder) = found.ancestors().nth(2)
+                    {
+                        return Err(io::Error::other(format!(
+                            "TypeScript is installed outside the project folder. {}",
+                            run_above(&root, folder, (&options.target, &options.config))
+                        )));
+                    }
                     return Err(io::Error::other(format!(
                         "Cannot find {name} in {}. {hint}",
                         root.display()
@@ -413,7 +435,20 @@ pub(super) fn open_project(options: &ReduceOptions, home: &Path) -> io::Result<O
             };
             let runner = match node {
                 Some(Ok(runner)) => runner,
-                Some(Err(err)) if !python::is_project(&home) => return Err(err),
+                Some(Err(err)) if !python::is_project(&home) => {
+                    let above = ["vitest", "jest"]
+                        .iter()
+                        .find_map(|name| installed_above(&root, name));
+                    return Err(
+                        match above.as_deref().and_then(|dir| dir.ancestors().nth(2)) {
+                            Some(folder) => io::Error::other(format!(
+                                "The test runner is installed outside the project folder. {}",
+                                run_above(&root, folder, (&options.target, &options.config))
+                            )),
+                            None => err,
+                        },
+                    );
+                }
                 _ => {
                     let found = Arc::new(Python::find(&home)?);
                     let files = Project::scan(&root)?.sources;
@@ -512,6 +547,42 @@ fn must_end(reason: &str) -> &'static str {
         }
         false => "",
     }
+}
+
+/// Why none of `failures` is the one of the original project: a package it
+/// uses is outside its folder, so the copies do not have it.
+pub(super) fn outside(
+    root: &Path,
+    project: &Project,
+    check: (&Target, &str),
+    failures: &[Failure],
+) -> Option<String> {
+    let (failure, found) = failures.iter().find_map(|failure| {
+        let found = outside_package(root, &project.package_dirs, &failure.text)?;
+        Some((failure, found))
+    })?;
+    Some(format!(
+        "The project uses {}, which is outside its folder. Repro only copies the folder, so there \
+         it fails with another error:\n  {}\n  {}",
+        found.name,
+        first_line(failure),
+        run_above(root, &found.folder, check)
+    ))
+}
+
+/// How to do the same from `folder`, which holds the project at `root`.
+fn run_above(root: &Path, folder: &Path, (target, config): (&Target, &str)) -> String {
+    let place = root.strip_prefix(folder).unwrap_or(root);
+    let place = place.to_string_lossy().replace('\\', "/");
+    let how = match target {
+        Target::Run(line) | Target::Output { line, .. } => {
+            format!(" with --run \"cd {place} && {line}\"")
+        }
+        Target::Build(line) => format!(" with --build \"cd {place} && {line}\""),
+        Target::Diagnostic(_) => format!(" with --project {place}/{config}"),
+        Target::Request { .. } | Target::Test(_) => String::new(),
+    };
+    format!("Run Repro on {}{how}.", folder.display())
 }
 
 /// Two runs on unchanged code must agree before any result can be trusted.
@@ -763,6 +834,13 @@ fn dependency_plan(
     };
     if options.settings.keep_dependencies || !project.package_dirs.iter().any(String::is_empty) {
         return Err(None);
+    }
+    // The root's manifest does not say what the other packages need.
+    if Value::parse(&String::from_utf8_lossy(manifest)).is_ok_and(|m| m.get("workspaces").is_some())
+    {
+        return Err(Some(
+            "Kept every dependency: the project is a workspace with several packages.".to_owned(),
+        ));
     }
     match manager {
         None => Ok(()),

@@ -133,9 +133,11 @@ impl Compiler {
             .map_err(|reason| io::Error::other(format!("Cannot list installed packages: {reason}")))
     }
 
-    /// Make the packages in `from` available in the new directory `to`.
-    pub fn link_packages(&self, from: &Path, to: &Path) -> io::Result<()> {
-        let outcome = self.helper("link", from, &[to.to_owned()])?;
+    /// Make the packages in `from` available in the new directory `to`, which
+    /// is in `copy`, a copy of the project.
+    pub fn link_packages(&self, from: &Path, to: &Path, copy: &Path) -> io::Result<()> {
+        let folders = [to.to_owned(), self.root.clone(), copy.to_owned()];
+        let outcome = self.helper("link", from, &folders)?;
         outcome
             .success()
             .map(drop)

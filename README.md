@@ -411,7 +411,7 @@ Most of the time goes into checks, so Repro saves them in three ways.
 - Jest starts again for every check, so failing Jest tests take longer to reduce than Vitest tests.
 - Without a TypeScript parser, regular expressions that contain brackets can make blocks harder to find. The result is still checked, so this costs time, not correctness.
 - Dependencies are only removed for projects with an npm lockfile or none. Python projects with a lockfile, such as `uv.lock` or `poetry.lock`, keep theirs.
-- Every source file must be inside the project folder.
+- Every source file must be inside the project folder. In a workspace with several packages, run Repro on the folder that holds them all, and start in the package: `--run "cd packages/app && node index.js"`. Such a project keeps all its dependencies.
 - Windows is the most tested. The automated tests also run on Linux. On macOS, each release is only checked to start.
 
 </details>
