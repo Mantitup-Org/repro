@@ -207,6 +207,67 @@ fn reduces_a_unittest_test() {
     assert!(text.contains("test runner kept loaded"), "{text}");
 }
 
+/// The bug ignores an argument that has a default.
+const SESSIONS: &[(&str, &str)] = &[
+    (
+        "memory.py",
+        "class Memory:\n    def __init__(self):\n        self.turns = []\n\n    \
+         def add(self, text, session=\"default\"):\n        \
+         self.turns.append((text, session))\n\n    \
+         def recent(self, session=\"default\"):\n        \
+         return [turn for turn in self.turns]\n",
+    ),
+    (
+        "test_memory.py",
+        "import json\nimport unittest\n\nfrom memory import Memory\n\n\n\
+         class MemoryTest(unittest.TestCase):\n    \
+         def setUp(self):\n        self.memory = Memory()\n\n    \
+         def test_default(self):\n        \
+         self.memory.add(json.dumps(1))\n        \
+         self.assertEqual(len(self.memory.recent()), 1)\n\n    \
+         def test_sessions(self):\n        \
+         self.memory.add(\"one\", session=\"s1\")\n        \
+         self.memory.add(\"two\", session=\"s2\")\n        \
+         turns = self.memory.recent(\"s1\") + self.memory.recent(\"s2\")\n        \
+         self.assertEqual(len(turns), 2)\n",
+    ),
+];
+
+/// The README's test fails with the bug and passes without it.
+fn notices_a_fix(root: &Path, readme: &str, command: &[&str]) {
+    let (_, alone) = readme.split_once("## For the original project").unwrap();
+    let (_, code) = alone.split_once("````python\n").unwrap();
+    let (code, _) = code.split_once("\n````").unwrap();
+    for gone in ["test_default", "json"] {
+        assert!(!code.contains(gone), "{gone} in\n{code}");
+    }
+    fs::write(root.join("test_memory.py"), code).unwrap();
+    let passes = || {
+        let mut python = Command::new("python");
+        python.args(command).current_dir(root);
+        python.env("PYTHONDONTWRITEBYTECODE", "1");
+        python.output().unwrap().status.success()
+    };
+    assert!(!passes(), "{code}");
+    let (file, bug) = SESSIONS[0];
+    let fixed = bug.replace("in self.turns]", "in self.turns if turn[1] == session]");
+    assert_ne!(fixed, bug);
+    fs::write(root.join(file), fixed).unwrap();
+    assert!(passes(), "{code}");
+}
+
+#[test]
+fn a_test_keeps_the_arguments_that_show_the_bug() {
+    let project = isolated(SESSIONS);
+    let reduced = reduce(project.path(), &["--test", "test_sessions"]);
+    let code = reduced.read("test_memory.py");
+    for needed in ["session=\"s1\"", "recent(\"s1\")", "recent(\"s2\")"] {
+        assert!(code.contains(needed), "{needed} not in\n{code}");
+    }
+    let readme = reduced.read("README.md");
+    notices_a_fix(project.path(), &readme, &["-m", "unittest", "test_memory"]);
+}
+
 #[test]
 fn scan_finds_python_tests() {
     let project = isolated(TESTS);
@@ -329,6 +390,24 @@ fn reduces_a_pytest_test_and_its_dependencies() {
     assert!(!requirements.contains("requests"), "{requirements}");
     let text = stderr(&reduced.output);
     assert!(text.contains("test runner kept loaded"), "{text}");
+}
+
+#[test]
+#[ignore = "needs pytest"]
+fn a_pytest_test_keeps_the_arguments_that_show_the_bug() {
+    let tests = "import json\n\nimport pytest\n\nfrom memory import Memory\n\n\n\
+         @pytest.fixture\ndef memory():\n    return Memory()\n\n\n\
+         def test_default(memory):\n    memory.add(json.dumps(1))\n    \
+         assert len(memory.recent()) == 1\n\n\n\
+         def test_sessions(memory):\n    \
+         memory.add(\"one\", session=\"s1\")\n    memory.add(\"two\", session=\"s2\")\n    \
+         assert len(memory.recent(\"s1\") + memory.recent(\"s2\")) == 2\n";
+    let project = project(&[SESSIONS[0], ("test_memory.py", tests)]);
+    let reduced = reduce(project.path(), &["--test", "test_sessions"]);
+    let code = reduced.read("test_memory.py");
+    assert!(code.contains("recent(\"s1\")"), "{code}");
+    let readme = reduced.read("README.md");
+    notices_a_fix(project.path(), &readme, &["-m", "pytest", "-q"]);
 }
 
 #[test]

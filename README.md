@@ -297,7 +297,7 @@ repro reduce examples/bookings --run "python main.py" --out ../bookings-repro
 repro reduce examples/bookings --test "a_week_is_cheaper" --out ../bookings-test-repro
 ```
 
-Repro uses the project's own virtual environment, reads the code with that Python's parser, and keeps the same exception from the same function, or the same failing pytest or unittest test. [The bookings example](examples/bookings) crashes when it looks up a voucher. Repro reduced it from **11 files to 1** and from **172 lines to 54** in about 58 seconds. The failing test needs pytest and went to **37 lines** in about 45 seconds.
+Repro uses the project's own virtual environment, reads the code with that Python's parser, and keeps the same exception from the same function, or the same failing pytest or unittest test. [The bookings example](examples/bookings) crashes when it looks up a voucher. Repro reduced it from **11 files to 1** and from **172 lines to 54** in about 58 seconds. The failing test needs pytest and went to **36 lines** in about 45 seconds.
 
 Unused packages are removed from requirements files and `pyproject.toml`. When Repro moves your code into a test, the README of the reproduction also has the smallest test that works in the project itself. `repro crash` reduces [errors in a running app](#errors-in-a-running-app), and gives a Python app the saved answers of PostgreSQL, MySQL and SQLite. `--record`, `--request` and `repro dependencies` still need Node.js code. [More about Python](https://repro.mantitup.tech/docs/quick-start?lang=python).
 
@@ -404,7 +404,8 @@ Most of the time goes into checks, so Repro saves them in three ways.
 
 <br>
 
-- Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions, so a call and its declaration lose a parameter only if one step removes both.
+- Code is only removed, or replaced with a stub body. Repro does not rename, inline or rewrite expressions.
+- Repro knows how your bug fails, not what the right code would do. When a test finds a wrong value, the calls in it keep their arguments, but a whole step can still go if the bug ignores that step. Run a reduced test on your fixed code before you commit it.
 - `--record` saves API answers from HTTP requests in Node.js that are the same on every run, and those of a PostgreSQL database. For a Python app, `repro crash` replays APIs, PostgreSQL, MySQL and SQLite. Other databases, WebSockets and HTTP/2 are not supported.
 - Uncaught errors are read from the output of Node.js and Python. Errors in a browser can be [reported](https://repro.mantitup.tech/docs/browser-errors), but not reproduced yet.
 - Turbopack, which `next build` uses by default since Next.js 16, refuses packages that are linked from outside the project, so it fails in Repro's copies with `Could not find the Next.js package`. Use `npx next build --webpack` instead.

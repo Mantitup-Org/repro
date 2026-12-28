@@ -405,7 +405,9 @@ def find_facts(source):
                 spread = any(isinstance(a, ast.Starred) for a in child.args) or any(k.arg is None for k in child.keywords)
                 if name and not spread:
                     count = len(child.args) + len(child.keywords)
-                    calls[name] = min(count, calls.get(name, count))
+                    # Another function may call it without what matters here.
+                    place = scope + " " + name
+                    calls[place] = min(count, calls.get(place, count))
             elif isinstance(child, ast.Attribute) and isinstance(child.ctx, ast.Store):
                 facts["fields"].add(child.attr)
             visit(child, inner, class_body)
@@ -533,6 +535,160 @@ def merge(files):
     return "\n\n".join(parts) + "\n"
 
 
+class CannotIsolate(Exception):
+    pass
+
+
+# Methods and functions that a test runner calls by itself.
+CALLED = re.compile(r"_?(async)?_?(setup|teardown)|pytest|load_tests$|runtest$|__", re.IGNORECASE)
+
+
+def mentions(node):
+    """Every word a piece of code could use to reach something by its name.
+    Fixtures are parameters, and `patch("shop.total")` has a name in a text."""
+    words = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.Name):
+            words.add(child.id)
+        elif isinstance(child, ast.Attribute):
+            words.add(child.attr)
+        elif isinstance(child, ast.arg):
+            words.add(child.arg)
+        elif isinstance(child, (ast.Global, ast.Nonlocal)):
+            words.update(child.names)
+        elif isinstance(child, ast.Constant) and isinstance(child.value, str):
+            words.update(re.findall(r"\w+", child.value))
+    return words
+
+
+def has_tests(node):
+    return isinstance(node, ast.ClassDef) and any(
+        isinstance(item, FUNCTIONS) and item.name.startswith("test") or has_tests(item) for item in node.body
+    )
+
+
+def is_test(node):
+    return isinstance(node, FUNCTIONS) and node.name.startswith("test") or has_tests(node)
+
+
+class Unit:
+    """A statement of a file or a test class, or one name that it imports."""
+
+    def __init__(self, node, body, path, alias=None):
+        self.node, self.body, self.alias = node, body, alias
+        self.names, self.fixed = set(), False
+        self.words = set() if alias else mentions(node)
+        if alias:
+            self.names = {alias.asname or alias.name.split(".")[0]}
+            self.fixed = alias.name == "*" or getattr(node, "module", "") == "__future__"
+        elif isinstance(node, FUNCTIONS + (ast.ClassDef,)):
+            self.names = {node.name}
+            self.path = path + [node.name]
+            fixture = all((dotted(getattr(d, "func", d)) or "").endswith("fixture") for d in node.decorator_list)
+            automatic = any(k.arg == "autouse" for d in node.decorator_list for k in getattr(d, "keywords", []))
+            self.fixed = CALLED.match(node.name) or automatic or not fixture and not is_test(node)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and not path:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            self.names = {target.id for target in targets if isinstance(target, ast.Name)}
+            self.fixed = len(self.names) < len(targets)
+        else:
+            self.fixed = True
+
+
+def isolate(text, test):
+    """The file with one of its tests. Only other tests and what nothing else
+    uses are left out. A failure cannot tell which steps of a test the right
+    code would need, so the test itself stays as it is."""
+    source = Source(text)
+    wanted = re.split(r"::|\.", test.partition("[")[0])
+    units = []
+
+    def collect(node, path):
+        for item in node.body:
+            if isinstance(item, (ast.Import, ast.ImportFrom)) and not path:
+                units.extend(Unit(item, node.body, path, alias) for alias in item.names)
+            elif not is_main_block(item):
+                unit = Unit(item, node.body, path)
+                units.append(unit)
+                if has_tests(item):
+                    # What a class holds counts only if that part stays.
+                    unit.words = set().union(*map(mentions, item.bases + item.decorator_list), *map(mentions, item.keywords))
+                    collect(item, unit.path)
+
+    collect(source.tree, [])
+    chosen = [unit for unit in units if getattr(unit, "path", None) and wanted[:len(unit.path)] == unit.path]
+    if len(chosen) < max(1, len(wanted) - 1) or not is_test(chosen[-1].node):
+        raise CannotIsolate("the test is not at the top of the file")
+    # A test can come from a class this one builds on.
+    inherited = [unit for unit in units if len(chosen) < len(wanted) and wanted[-1] in unit.names]
+    holders = {id(unit.node.body): unit for unit in units if has_tests(unit.node)}
+    kept, words = set(), set()
+
+    def keep(wanted):
+        """These, and everything they use. A class comes before its parts."""
+        waiting = list(wanted)
+        while waiting:
+            unit = waiting.pop(0)
+            holder = holders.get(id(unit.body))
+            if unit in kept or holder and holder not in kept:
+                continue
+            kept.add(unit)
+            words.update(unit.words)
+            waiting += [
+                other for other in units
+                if other not in kept and (other.fixed or other in inherited or other.names & words)
+            ]
+
+    keep(chosen)
+    keep(unit for unit in units if unit.fixed)
+    # Nobody uses these by name, so they may be there for what they do. A test
+    # that passes its own module on could use any of them.
+    whole = words & {"__name__", "globals", "modules"}
+    keep([
+        unit for unit in units
+        if not is_test(unit.node) and (whole or not any(unit.names & by.words for by in units if by is not unit))
+    ])
+
+    edits = []
+    for unit in units:
+        node, holder = unit.node, holders.get(id(unit.body))
+        if unit in kept or holder and holder not in kept:
+            continue
+        if unit.alias:
+            left = [written(other.alias) for other in units if other.node is node and other in kept]
+            if unit.alias is not next(a for a in node.names if written(a) not in left):
+                continue
+            if left:
+                head = "import " if isinstance(node, ast.Import) else "from " + base_name(node) + " import "
+                edits.append((source.start(node), source.end(node), head + ", ".join(left)))
+                continue
+        start, end = source.row(source.start(node)), source.row(source.end(node))
+        before = source.data[source.starts[start]:source.start(node)]
+        after = source.data[source.end_of_line(node):source.starts[end + 1]]
+        # Something else is on the same line.
+        if before.strip() or after.strip():
+            continue
+        while start and source.lines[start - 1].startswith(before.decode() + "#"):
+            start -= 1
+        end += 1
+        # The empty lines on one side are enough, and none may start a block.
+        above = start
+        while end < len(source.lines) and not source.lines[end].strip():
+            line = source.lines[above - 1].strip() if above else ""
+            if line and not line.endswith(":"):
+                break
+            above, end = max(above - (not line), 0), end + 1
+        edits.append((source.starts[start], min(source.starts[end], len(source.data)), ""))
+    data, at = [], 0
+    for start, end, new in sorted(edits):
+        data += [source.data[at:start], new.encode()]
+        at = end
+    data.append(source.data[at:])
+    result = b"".join(data).decode().strip("\r\n") + "\n"
+    ast.parse(result)
+    return result
+
+
 def normal(name):
     return re.sub(r"[-_.]+", "-", name).lower()
 
@@ -618,12 +774,14 @@ def serve():
             request = json.loads(line.decode())
             if request["task"] == "outline":
                 answer, code = outline(request["text"]), 0
+            elif request["task"] == "isolate":
+                answer, code = isolate(request["text"], request["test"]), 0
             else:
                 answer, code = merge(request["files"]), 0
             answer = json.dumps(answer)
         except SyntaxError as error:
             answer, code = "{} on line {}".format(error.msg, error.lineno), 65
-        except (CannotMerge, ValueError) as error:
+        except (CannotMerge, CannotIsolate, ValueError) as error:
             answer, code = str(error), 65
         except Exception as error:
             answer, code = "{}: {}".format(type(error).__name__, error), 70

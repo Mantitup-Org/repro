@@ -1,33 +1,29 @@
-//! The smallest test for the original project.
+//! The failing test for the original project.
 //!
 //! Repro often moves the code a test calls into the test. That is best for a
 //! folder to share, but such a test keeps failing after a fix in the project.
-//! Here the same test is reduced again while all other files stay as they are.
+//! This is the same test with its imports, and without the other tests.
+//!
+//! It is not searched for the smallest version. A call that lost an argument
+//! can fail with the same message for another reason, and only the fixed code
+//! could tell. A test that fails after the fix is worse than a longer one.
 
 use std::collections::BTreeSet;
 use std::io;
-use std::time::Duration;
 
-use repro::oracle::{Failure, Kind, Oracle};
-use repro::project::{Files, Project, Workspace, count_lines};
-use repro::shrink::{Trials, shrink};
-
-use super::super::ui::{Progress, Ui};
-
-/// It runs after the search, and only the test gets smaller.
-const TIME_LIMIT: Duration = Duration::from_secs(60);
+use repro::oracle::{Failure, Kind, Oracle, Verdict};
+use repro::project::{Files, Project, Workspace};
 
 /// The name and the text of the test, if `reduced` holds code that was moved
 /// into it.
-pub fn smallest_alone(
+pub fn test_alone(
     oracle: &Oracle,
     project: &Project,
     reduced: &Files,
     (target, known): (&Failure, &[Failure]),
-    jobs: usize,
-    ui: &Ui,
 ) -> io::Result<Option<(String, String)>> {
-    let (Some(_), Kind::Test { .. }, Some(name)) = (&oracle.python, &oracle.kind, &target.file)
+    let (Some(python), Kind::Test { .. }, Some(name)) =
+        (&oracle.python, &oracle.kind, &target.file)
     else {
         return Ok(None);
     };
@@ -39,25 +35,16 @@ pub fn smallest_alone(
     if !has_moved_code(&before, after) {
         return Ok(None);
     }
-    let test = Files::from([(name.clone(), before)]);
-    let mut workspaces = Vec::new();
-    for _ in 0..jobs {
-        let mut workspace = Workspace::new(&fixed)?;
-        workspace.link_packages(&oracle.compiler, &project.package_dirs)?;
-        workspace.set_sources(&test)?;
-        workspaces.push(workspace);
-    }
-    let focus = oracle.focus(target, &test);
-    let mut trials = Trials::new(oracle, workspaces, (target, known), focus, TIME_LIMIT);
-    trials.start_servers(&test)?;
-    let mut progress = Progress::new(ui, test.len(), count_lines(&test));
-    let mut trials = trials.on_trial(move |count, files, accepted| {
-        let size = (files.len(), count_lines(files));
-        progress.update(count, accepted.then_some(size));
-    });
-    let smallest = shrink(&mut trials, test)?;
-    let text = String::from_utf8_lossy(&smallest[name]).into_owned();
-    Ok(Some((name.clone(), text)))
+    let mut server = python.server(oracle.compiler.limits);
+    let Some(text) = server.isolate(&before, &target.label)? else {
+        return Ok(None);
+    };
+    let mut workspace = Workspace::new(&fixed)?;
+    workspace.link_packages(&oracle.compiler, &project.package_dirs)?;
+    workspace.set_sources(&Files::from([(name.clone(), text.as_bytes().into())]))?;
+    let check = oracle.check(workspace.path())?;
+    let fails = matches!(oracle.judge(&check, target, known), Verdict::Match);
+    Ok(fails.then(|| (name.clone(), text)))
 }
 
 /// Whether the reduced test defines a name that the original did not.

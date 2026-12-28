@@ -43,7 +43,7 @@ In [your workspace](/app), choose **Create test** on a reproduction you shared. 
 - For a type error, a crash or a build error, the test runs the command that showed the bug and checks that this error is gone.
 - If the bug was a failing test, you get the smallest version of that test in its own file. When Repro moved a Python project's code into the test, there is no draft: that copy would stay broken after your fix. Keep the test you already have.
 - It fails while the bug is there. Check that first, then fix the bug and commit both together.
-- For a Python test, Repro 0.6.0 and later also write the smallest version that calls the code in your project. You then get that one, even if the reduced folder holds a copy of the code.
+- For a Python test, Repro 0.6.0 and later also write a version that calls the code in your project. You then get that one, even if the reduced folder holds a copy of the code. Since 0.7.2 it is your original test without the other tests, so it keeps everything it checks.
 - For a failed request of a Python app, the test starts your app and sends the request again. Copy `repro_api.py` and `repro-api.json` from the reproduction into your project for it.
 - Your tests stay in the workspace until you delete them, also after the link has expired or was revoked.
 

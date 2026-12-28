@@ -7,7 +7,8 @@
 //!
 //! - a function that returned a value is still there, but returns nothing;
 //! - a field is still read, but no object sets it any more;
-//! - a call passes fewer arguments than before, and the function still takes them;
+//! - a call passes fewer arguments than before, and the function still takes them,
+//!   or the call is in a test: what a test passes says what it wants to show;
 //! - a variable is still there, but nothing is assigned to it any more.
 //!
 //! This reads words and brackets, not syntax. Where it is wrong, the result
@@ -57,9 +58,11 @@ impl Values {
         let lost = |name: &&String| self.fields.contains(*name) && !facts.fields.contains(*name);
         let unset =
             |name: &&String| self.assigned.contains(*name) && !facts.assigned.contains(*name);
-        let short = |name: &str, passed: usize| {
-            self.calls.get(name).is_some_and(|&before| {
-                passed < before && passed < *facts.parameters.get(name).unwrap_or(&before)
+        let short = |call: &str, passed: usize| {
+            self.calls.get(call).is_some_and(|&before| {
+                // With a place before its name, it is one of a few known calls.
+                let takes = facts.parameters.get(call).unwrap_or(&before);
+                passed < before && (call.contains(' ') || passed < *takes)
             })
         };
         let unanswered = |name: &String| !sets(facts, name);
@@ -95,7 +98,10 @@ fn read(facts: &mut Facts, text: &str) {
     let tokens = tokens(text);
     let word = |i: usize| tokens.get(i).map_or("", |token| token.text);
     let openers = openers(&tokens);
+    // The tests around a token, each with its end and its name.
+    let mut tests: Vec<(usize, &str)> = Vec::new();
     for (i, token) in tokens.iter().enumerate() {
+        tests.pop_if(|(end, _)| *end <= i);
         let before = if i == 0 { "" } else { word(i - 1) };
         let after = word(i + 1);
         let name = token.text;
@@ -106,6 +112,9 @@ fn read(facts: &mut Facts, text: &str) {
                 Some(false) => false,
                 None => facts.silent.insert(header),
             };
+            if let (Some(test), Some(end)) = (test_name(&tokens, &openers, i), openers[i]) {
+                tests.push((end, test));
+            }
         }
         if !is_name(name) {
             continue;
@@ -117,7 +126,10 @@ fn read(facts: &mut Facts, text: &str) {
             if before == "function" || (before != "." && word(end + 1) == "{") {
                 facts.parameters.insert(name.to_owned(), count);
             } else {
-                facts.call(name, count);
+                match tests.last() {
+                    Some((_, test)) => facts.call(&format!("{test} {name}"), count),
+                    None => facts.call(name, count),
+                }
             }
         }
         // `const name = (a, b) =>`, also after `async`.
@@ -258,6 +270,20 @@ fn openers(tokens: &[Token]) -> Vec<Option<usize>> {
     partner
 }
 
+/// The name of the test whose body opens here, as in `test("adds", () => {`.
+fn test_name<'a>(tokens: &[Token<'a>], partner: &[Option<usize>], open: usize) -> Option<&'a str> {
+    let mut name = header_start(tokens, partner, open);
+    // The function can start on the line after the name.
+    if name > 1 && tokens[name - 1].text == "," {
+        name -= 2;
+    }
+    if name < 2 || tokens[name - 1].text != "(" || !tokens[name].text.starts_with(['"', '\'']) {
+        return None;
+    }
+    let called = (0..name - 1).rfind(|&i| tokens[i].starts_line)?;
+    matches!(tokens[called].text, "test" | "it").then_some(tokens[name].text)
+}
+
 /// How many items a list from `open` to `close` has.
 fn items(tokens: &[Token], partner: &[Option<usize>], open: usize, close: usize) -> usize {
     let mut count = 0;
@@ -282,6 +308,15 @@ fn items(tokens: &[Token], partner: &[Option<usize>], open: usize, close: usize)
 /// The words on the line before a `{`, such as `function total(items)`. If
 /// the parameters take several lines, from the first of those.
 fn header(tokens: &[Token], partner: &[Option<usize>], open: usize) -> String {
+    tokens[header_start(tokens, partner, open)..open]
+        .iter()
+        .map(|token| token.text)
+        .filter(|text| !matches!(*text, "export" | "default"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn header_start(tokens: &[Token], partner: &[Option<usize>], open: usize) -> usize {
     let mut start = open;
     while start > 0 && !tokens[start].starts_line {
         let before = start - 1;
@@ -291,12 +326,7 @@ fn header(tokens: &[Token], partner: &[Option<usize>], open: usize) -> String {
             _ => before,
         };
     }
-    tokens[start..open]
-        .iter()
-        .map(|token| token.text)
-        .filter(|text| !matches!(*text, "export" | "default"))
-        .collect::<Vec<_>>()
-        .join(" ")
+    start
 }
 
 /// Whether the block always returns a value (`true`) or throws (`false`), as
@@ -417,6 +447,34 @@ print(cost(2, [3, 4]), half(1), parseInt('2'));";
             .replace("cost(2, [3, 4])", "cost(2)")
             .replace("price, [a, b]", "price");
         assert!(!missing(code, &both));
+    }
+
+    #[test]
+    fn a_test_keeps_what_it_passes() {
+        let code = "function turns(session) {
+  return all;
+}
+test('one session', () => {
+  const seen = [1].map((x) => { return turns('s1'); });
+  expect(turns('s2')).toBe(1);
+});
+it(
+  'everything',
+  () => {
+    turns('s3', 1);
+  },
+);
+turns();";
+        // JavaScript ignores what a function does not take, so this still runs.
+        let taken = code.replace("turns(session)", "turns()");
+        assert!(!missing(code, &taken));
+        assert!(missing(code, &taken.replace("turns('s2')", "turns()")));
+        assert!(missing(code, &taken.replace("turns('s1')", "turns()")));
+        assert!(missing(code, &taken.replace("'s3', 1", "'s3'")));
+        assert!(!missing(
+            code,
+            &taken.replace("  expect(turns('s2')).toBe(1);\n", "")
+        ));
     }
 
     #[test]
