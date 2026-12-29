@@ -1,25 +1,89 @@
-import { ArrowDownIcon, CheckIcon } from "@solar-icons/react/linear";
+import { useEffect, useState } from "react";
+import { ArrowDownIcon, CheckIcon, InfoCircleIcon } from "@solar-icons/react/linear";
 
 import { PlanSketch } from "@/components/illustrations/pricing";
 import { usePro } from "@/components/layout/plan";
 import { Button, buttonClasses, ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
+import { refreshPricing } from "@/lib/pricing";
 import type { Plan } from "@/types/pricing";
 import { compareId } from "./comparison";
+
+function ProPrice({ plan }: { plan: Extract<Plan, { id: "pro" }> }) {
+  const [inr, selectInr] = useState(false);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      if (document.hidden) return;
+      await refreshPricing(inr);
+      if (active) setLoading(false);
+    };
+    if (inr) void refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [inr]);
+
+  const estimate = plan.open && inr && plan.inrEstimate;
+  const waiting = plan.open && inr && !estimate;
+  const pending = waiting && loading;
+  const unavailable = waiting && !loading;
+  const note = estimate ? `India estimate for ${plan.status}. Final amount at checkout.`
+    : pending ? "Checking the INR price…" : unavailable ? "INR estimate unavailable. Showing USD." : "";
+  const label = estimate ? `≈ ${estimate} / month` : plan.status;
+  return (
+    <div className="max-w-[72%]">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-headline-mobile">{plan.name}</h2>
+        {plan.open && (
+          <div role="group" aria-label="Display currency" className="inline-flex rounded-full border border-border-strong p-0.5">
+            {["USD", "INR"].map((code) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={inr === (code === "INR")}
+                className="rounded-full px-3 py-1 text-label text-muted hover:text-ink aria-pressed:bg-ink aria-pressed:text-panel"
+                onClick={() => {
+                  const next = code === "INR";
+                  if (next === inr) return;
+                  setLoading(next);
+                  selectInr(next);
+                }}
+              >{code}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="@container mt-3 short:mt-2">
+        <p
+          aria-live="polite"
+          aria-atomic="true"
+          title={note || undefined}
+          className="flex min-h-12 items-center gap-2 font-display text-[clamp(1rem,10cqi,2rem)] leading-tight font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]"
+        >
+          <span className={label.length > 18 ? "text-[clamp(1rem,7cqi,1.5rem)]" : undefined}>{label}</span>
+          {pending && <span aria-hidden className="size-3.5 shrink-0 rounded-full border-2 border-border-strong border-t-ink motion-safe:animate-spin" />}
+          {unavailable && <InfoCircleIcon aria-hidden size={18} className="shrink-0 text-warning-ink" />}
+          {note && <span className="sr-only">{note}</span>}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function PlanCard({ plan }: { plan: Plan }) {
   const subscribed = usePro();
   const pro = plan.id === "pro";
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-panel dark:bg-linear-to-b dark:from-surface dark:to-panel dark:to-50%">
-      <div className="relative px-5 py-6 sm:px-7 lg:px-9 short:py-4">
+    <article className="flex h-full flex-col overflow-hidden md:row-span-3 md:grid md:grid-rows-subgrid md:gap-0 rounded-xl border border-border bg-panel dark:bg-linear-to-b dark:from-surface dark:to-panel dark:to-50%">
+      <div className="relative flex flex-col justify-center px-5 py-6 sm:px-7 lg:px-9 short:py-4">
         {pro ? (
-          <>
-            <h2 className="text-headline-mobile">{plan.name}</h2>
-            <p className="mt-3 flex min-h-12 max-w-[72%] items-center sm:min-h-14 short:mt-2 short:min-h-12">
-              <span className="font-display text-[clamp(21px,6.5vw,32px)] font-semibold tracking-tight md:text-[clamp(25px,3.25vw,2.125*var(--card-unit))]">{plan.status}</span>
-            </p>
-          </>
+          <ProPrice plan={plan} />
         ) : (
           // Match the Pro heading line, gap and price row at the current card scale.
           <h2 className="flex items-center text-headline-mobile md:h-[calc(1.3*var(--text-headline-mobile)+17*var(--spacing))] md:text-[clamp(3.75rem,7vw,4.5*var(--card-unit))] md:tracking-[-0.035em] short:h-[calc(1.3*var(--text-headline-mobile)+14*var(--spacing))] short:text-[length:calc(4*var(--card-unit))]">{plan.name}</h2>
@@ -65,7 +129,7 @@ function PlanCard({ plan }: { plan: Plan }) {
 export function Plans({ plans, compareLabel }: { plans: Plan[]; compareLabel: string }) {
   return (
     <Container>
-      <div className="card-scale mx-auto grid max-w-[480px] gap-5 md:max-w-[calc(60*var(--card-unit))] md:grid-cols-2 lg:gap-6">
+      <div className="card-scale mx-auto grid max-w-[480px] gap-5 md:max-w-[calc(60*var(--card-unit))] md:grid-cols-2 md:gap-y-0 lg:gap-x-6">
         {plans.map((plan) => (
           <PlanCard key={plan.id} plan={plan} />
         ))}
