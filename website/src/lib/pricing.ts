@@ -14,7 +14,8 @@ const loading: PricingState = { status: "loading" };
 
 // Kept outside React, so the answer survives moving between pages.
 let state: PricingState = loading;
-let request: Promise<void> | undefined;
+let request: { inr: boolean; pending: Promise<void> } | undefined;
+let fetchedAt = 0;
 const listeners = new Set<() => void>();
 
 function set(next: PricingState) {
@@ -22,20 +23,38 @@ function set(next: PricingState) {
   listeners.forEach((listener) => listener());
 }
 
-/** Fetch the content once. Later calls reuse the answer, unless it failed. */
+/** Preload USD only. A background refresh must not leave an expired conversion on screen. */
 export function loadPricing() {
+  if (request || (state.status === "ready" && Date.now() - fetchedAt < 60_000)) return;
+  return refreshPricing(false);
+}
+
+export function refreshPricing(inr: boolean) {
+  if (request?.inr === inr) return request.pending;
   if (state.status === "failed") set(loading);
-  request ??= fetch(endpoint)
+  const url = inr ? endpoint + "?currency=INR" : endpoint;
+  const pending = fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15_000) })
     .then((res) => {
       if (!res.ok) throw new Error(`${endpoint} answered ${res.status}`);
       return res.json();
     })
-    .then((content: PricingContent) => set({ status: "ready", content }))
+    .then((content: PricingContent) => {
+      if (request?.pending !== pending) return;
+      fetchedAt = Date.now();
+      set({ status: "ready", content });
+    })
     .catch(() => {
-      request = undefined;
-      set({ status: "failed" });
+      if (request?.pending !== pending) return;
+      if (state.status !== "ready") return set({ status: "failed" });
+      const plans = state.content.plans.map((plan) =>
+        plan.id === "pro" ? { ...plan, inrEstimate: null } : plan);
+      set({ status: "ready", content: { ...state.content, plans } });
+    })
+    .finally(() => {
+      if (request?.pending === pending) request = undefined;
     });
-  return request;
+  request = { inr, pending };
+  return pending;
 }
 
 function subscribe(listener: () => void) {
