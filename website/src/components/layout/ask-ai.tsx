@@ -8,7 +8,7 @@ import { fill } from "@/lib/format";
 export function AskAi() {
   return (
     <div className="mt-10">
-      <h2 id="ask-ai" className="font-mono text-code font-normal uppercase text-subtle">{askAi.title}</h2>
+      <h2 id="ask-ai" className="font-mono text-code font-normal uppercase text-muted">{askAi.title}</h2>
       <ul aria-labelledby="ask-ai" className="mt-4 flex flex-wrap gap-2">
         {askAi.assistants.map(({ name, logo, chat }) => {
           const label = fill(askAi.label, { name });

@@ -19,6 +19,8 @@ The site is a static export: `npm run build` writes every page to `out/`, and a 
 
 [wrangler.jsonc](wrangler.jsonc) holds the Worker's settings: the custom domain, how paths map to `.html` files, and the 404 page. [public/_headers](public/_headers) sets the cache headers.
 
+Cloudflare builds and deploys the site on every push to `main`, so merging a pull request puts it live. To deploy by hand instead:
+
 ```sh
 npx wrangler login   # once
 npm run deploy       # build, then upload out/
@@ -42,7 +44,7 @@ Docs and guides are MDX files, listed in a config file that sets their order, ti
 
 3. Add its search title and description to `src/config/search.ts`. Without them, search results and link previews show the title and description of the sidebar.
 
-The sidebar, the previous and next links, the link preview (`/og/...png`), `llms.txt`, `llms-full.txt` and the sitemap update by themselves. The dates in the sitemap come from Git, so build a release from a full clone. A new section of the sidebar is a new group in the same file.
+The sidebar, the previous and next links, the link preview (`/og/...png`), `llms.txt`, `llms-full.txt` and the sitemap update by themselves. The dates in the sitemap come from Git, so a build needs the full history. Cloudflare starts from a shallow clone, and `next.config.ts` fetches the rest there. A new section of the sidebar is a new group in the same file.
 
 In MDX you can use Markdown, GitHub tables, fenced code blocks with a language and these components without importing them:
 
