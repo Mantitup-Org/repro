@@ -10,7 +10,7 @@ export const guides: ContentGroup[] = [
     items: [
       {
         slug: "first-reduction",
-        title: "Your first reduction",
+        title: "Reduce a TypeScript error (TS2322)",
         description: "Shrink the shop example from 55 lines to 18 and keep the same TypeScript error.",
         tag: "TypeScript",
       },
@@ -25,6 +25,12 @@ export const guides: ContentGroup[] = [
         title: "Create a minimal reproducible example",
         description: "Learn what a maintainer needs, how to cut a bug down by hand and how to do it automatically.",
         tag: "Basics",
+      },
+      {
+        slug: "test-case-reduction-tools",
+        title: "Choose a test case reduction tool",
+        description: "Compare the tools for a failing project, a compiler input or a bug you can show in a browser.",
+        tag: "Workflow",
       },
     ],
   },
@@ -53,6 +59,12 @@ export const guides: ContentGroup[] = [
         slug: "vitest-test",
         title: "A failing Vitest test",
         description: "Keep the failing discount test and remove the four passing tests.",
+        tag: "Tests",
+      },
+      {
+        slug: "pytest-failure",
+        title: "A failing pytest test with fixtures",
+        description: "Reduce a weekly discount failure from 11 Python files to one and replay the same assertion.",
         tag: "Tests",
       },
       {

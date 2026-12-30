@@ -38,6 +38,9 @@ export function metadataOf(path: string, type: "website" | "article" = "website"
   };
 }
 
+const softwareId = absolute("/#software");
+const npmPackage = "https://www.npmjs.com/package/@mantitup/repro";
+
 const organization = {
   "@type": "Organization",
   "@id": absolute("/#organization"),
@@ -60,15 +63,17 @@ export const homeData = () => [
   website,
   {
     "@type": "SoftwareApplication",
-    "@id": absolute("/#software"),
+    "@id": softwareId,
     name: site.name,
+    alternateName: "Repro by Mantitup",
+    identifier: "@mantitup/repro",
     description: pageAt("/").description,
     url: absolute("/"),
     image: absolute("/repro-share-light.png"),
     applicationCategory: "DeveloperApplication",
     operatingSystem: "Windows, macOS, Linux",
     softwareRequirements: "Node.js 18 or later",
-    downloadUrl: "https://www.npmjs.com/package/@mantitup/repro",
+    downloadUrl: npmPackage,
     installUrl: absolute("/install"),
     softwareHelp: absolute("/docs"),
     license: "https://www.gnu.org/licenses/agpl-3.0.html",
@@ -76,7 +81,7 @@ export const homeData = () => [
     // The command-line program. Repro Pro is a separate subscription.
     offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
     publisher: { "@id": organization["@id"] },
-    sameAs: [site.repository],
+    sameAs: [site.repository, npmPackage],
   },
 ];
 
@@ -97,6 +102,7 @@ export function articleData(page: PublicPage, heading: string) {
   const dates = datesOf(page.sources);
   return {
     "@type": "TechArticle",
+    about: { "@id": softwareId },
     "@id": absolute(`${page.path}#article`),
     headline: heading,
     alternativeHeadline: page.title === heading ? undefined : page.title,

@@ -10,11 +10,12 @@ import Link from "next/link";
 
 import { GuideSketches } from "@/components/illustrations/background";
 import { Capture, Export, Reduce } from "@/components/illustrations/process";
+import { FilesArt } from "@/components/illustrations/results";
 import { Container } from "@/components/ui/container";
 import { Eyebrow, UnderlinedTitle } from "@/components/ui/section-heading";
 import { guidesPage } from "@/data/pages";
 import { cn } from "@/lib/cn";
-import { hrefFor } from "@/lib/content";
+import { canonicalFor } from "@/lib/content";
 import { guidesCollection } from "@/lib/collections";
 import { metadataOf } from "@/lib/seo";
 import type { ContentItem } from "@/types/content";
@@ -25,6 +26,7 @@ const starterArt: Record<string, typeof Reduce> = {
   "first-reduction": Reduce,
   "share-a-reproduction": Export,
   "minimal-reproducible-example": Capture,
+  "test-case-reduction-tools": FilesArt,
 };
 
 const bugIcons: Record<string, typeof BugIcon> = {
@@ -51,7 +53,7 @@ function StarterGuide({ item }: { item: ContentItem }) {
   const Art = starterArt[item.slug];
   return (
     <Link
-      href={hrefFor(guidesCollection, item)}
+      href={canonicalFor(guidesCollection, item)}
       className="group relative grid h-full grid-cols-[1fr_auto] items-center gap-x-3 overflow-hidden rounded-xl border border-border bg-panel p-5 transition-colors hover:border-accent focus-visible:border-accent sm:p-6 lg:grid-rows-[auto_1fr] lg:gap-x-5 lg:p-7"
     >
       <div>
@@ -71,7 +73,7 @@ function StarterGuide({ item }: { item: ContentItem }) {
       {Art && (
         <div aria-hidden className="relative col-start-2 row-start-1 w-16 text-ink-soft sm:w-20 lg:row-end-3 lg:w-28 xl:w-32">
           <div className="absolute -inset-14 bg-[radial-gradient(var(--color-border-strong)_1px,transparent_1px)] bg-[size:14px_14px] opacity-65 [mask-image:radial-gradient(ellipse,black,transparent_72%)]" />
-          <div className="relative motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:rotate-3">
+          <div className="relative [&>svg]:h-auto [&>svg]:w-full motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:rotate-3">
             <Art />
           </div>
         </div>
@@ -84,7 +86,7 @@ function BugGuide({ item }: { item: ContentItem }) {
   const Icon = bugIcons[item.tag ?? ""] ?? BugIcon;
   return (
     <Link
-      href={hrefFor(guidesCollection, item)}
+      href={canonicalFor(guidesCollection, item)}
       className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-5 sm:grid-cols-[8.5rem_1fr_auto] lg:grid-cols-[9rem_18rem_1fr_auto] lg:gap-x-6 lg:py-6"
     >
       <span className="flex items-center gap-2.5 font-mono text-code text-muted sm:row-start-1 sm:row-end-3 lg:row-end-2">

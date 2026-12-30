@@ -2,7 +2,7 @@ import { AltArrowLeftIcon, AltArrowRightIcon } from "@solar-icons/react/linear";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { hrefFor, neighbours } from "@/lib/content";
+import { canonicalFor, neighbours } from "@/lib/content";
 import type { Collection } from "@/types/content";
 import { cn } from "@/lib/cn";
 import { contentLabels } from "@/data/ui";
@@ -18,7 +18,7 @@ export function Pager({ collection, slug }: { collection: Collection; slug: stri
     >
       {previous ? (
         <PagerLink
-          href={hrefFor(collection, previous)}
+          href={canonicalFor(collection, previous)}
           label={contentLabels.previous}
           title={previous.title}
           direction="previous"
@@ -30,7 +30,7 @@ export function Pager({ collection, slug }: { collection: Collection; slug: stri
       )}
       {next && (
         <PagerLink
-          href={hrefFor(collection, next)}
+          href={canonicalFor(collection, next)}
           label={contentLabels.next}
           title={next.title}
           direction="next"

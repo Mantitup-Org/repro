@@ -8,9 +8,9 @@
  */
 export const search: Record<string, { title: string; description: string }> = {
   "/": {
-    title: "Repro: shrink a bug to a minimal reproduction",
+    title: "Repro by Mantitup | Minimal reproduction CLI",
     description:
-      "Open-source CLI that shrinks a JavaScript, TypeScript or Python project to the few lines that still show your bug, then checks them in a clean folder.",
+      "Create a minimal reproducible example from a failing JavaScript, TypeScript or Python project. Repro runs locally and checks the failure twice.",
   },
   "/install": {
     title: "Install Repro on Windows, macOS or Linux",
@@ -205,7 +205,7 @@ export const search: Record<string, { title: string; description: string }> = {
   },
 
   "/guides/first-reduction": {
-    title: "Reduce a TypeScript error step by step",
+    title: "Create a minimal TypeScript reproduction for TS2322",
     description:
       "Shrink a small shop project from 55 lines to 18 while the same TS2322 error stays, then check the result the way a maintainer would.",
   },
@@ -218,6 +218,16 @@ export const search: Record<string, { title: string; description: string }> = {
     title: "How to create a minimal reproducible example",
     description:
       "What makes a minimal reproducible example useful, how to cut one down by hand, and how to do it automatically for JavaScript, TypeScript and Python.",
+  },
+  "/guides/test-case-reduction-tools": {
+    title: "Test case reduction tools and when to use them",
+    description:
+      "Compare Repro, Picire, JS Delta and C-Vise by the input you need to shrink, the failure you want to keep and how you plan to share it.",
+  },
+  "/guides/pytest-failure": {
+    title: "Minimize a failing pytest test with fixtures",
+    description:
+      "Turn a Python project with 11 source files into one pytest file. Run the original test, reduce its fixtures and check the same assertion in a clean folder.",
   },
   "/guides/react-type-error": {
     title: "Isolate a TypeScript error in a React app",

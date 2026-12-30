@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import type { ContentGroup } from "@/types/content";
+import type { Collection } from "@/types/content";
+import { canonicalFor } from "@/lib/content";
 import { cn } from "@/lib/cn";
 import { contentLabels } from "@/data/ui";
 
-/** The sidebar list of one collection. The first page is also its home. */
-export function ContentNav({ basePath, groups }: { basePath: string; groups: ContentGroup[] }) {
+/** Link to the preferred URL while keeping old bookmarks highlighted. */
+export function ContentNav({ basePath, home, groups }: Omit<Collection, "load">) {
   const pathname = usePathname();
-  const first = groups[0]?.items[0]?.slug;
   return (
     <nav aria-label={contentLabels.pages} className="space-y-7">
       {groups.map((group) => (
@@ -20,8 +20,8 @@ export function ContentNav({ basePath, groups }: { basePath: string; groups: Con
           </h2>
           <ul className="space-y-px">
             {group.items.map((item) => {
-              const href = `${basePath}/${item.slug}`;
-              const active = pathname === href || (pathname === basePath && item.slug === first);
+              const href = canonicalFor({ basePath, home }, item);
+              const active = pathname === href || pathname === `${basePath}/${item.slug}`;
               return (
                 <li key={item.slug}>
                   <Link
