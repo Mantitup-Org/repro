@@ -2,12 +2,9 @@ import type { Metadata } from "next";
 
 import { LongPageSketches } from "@/components/illustrations/background";
 import { Pricing } from "@/components/pricing/pricing";
-import { pricingMeta } from "@/data/pricing";
+import { metadataOf } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  ...pricingMeta,
-  alternates: { canonical: "/pricing" },
-};
+export const metadata: Metadata = metadataOf("/pricing");
 
 export default function PricingPage() {
   return (

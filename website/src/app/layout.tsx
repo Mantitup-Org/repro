@@ -26,10 +26,11 @@ const shareImage = {
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: {
-    default: `${site.name} : ${site.tagline}`,
+    default: `${site.name}: ${site.tagline}`,
     template: `%s · ${site.name}`,
   },
   description: site.description,
+  authors: [{ name: "The Repro contributors", url: "/humans.txt" }],
   openGraph: { siteName: site.name, type: "website", images: [shareImage] },
   twitter: { card: "summary_large_image", images: [shareImage] },
 };

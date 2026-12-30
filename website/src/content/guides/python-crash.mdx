@@ -1,0 +1,75 @@
+The bookings example is a small Python program that prints the invoices of a hotel. It crashes on one booking. In this guide you turn 11 files into one script that still crashes the same way.
+
+## 1. See the crash
+
+The program itself needs no packages. Run it from a clone of [the repository](https://github.com/Mantitup-Org/repro).
+
+```sh
+cd examples/bookings
+python main.py
+cd ../..
+```
+
+```text
+  File "bookings/prices.py", line 23, in total
+    percent = vouchers.find(booking.voucher).percent
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'percent'
+```
+
+An `AttributeError` on `'NoneType'` means that something returned `None` where the code expected an object. The traceback shows where it was used, not why it was `None`.
+
+## 2. Reduce it
+
+Give the command that crashes. It runs from the top of a copy of the project.
+
+```sh
+repro reduce examples/bookings --run "python main.py" --out ../bookings-repro
+```
+
+Repro keeps the same message, raised in a function with the same name, `total`. If a change makes the program crash somewhere else, or with another message, it is undone.
+
+## 3. Read the result
+
+The project went from **11 files and 172 lines to 1 file and about 55 lines** in under a minute. The modules were merged into `main.py`, and `pytest` and `requests` were removed from `requirements.txt`. These are the lines that matter:
+
+```python
+BOOKINGS = [
+    Booking("B-103", LINUS, "suite", date(2026, 3, 9), date(2026, 3, 16), voucher="LOYAL15"),
+]
+
+VOUCHERS = [
+]
+
+def find(code):
+    for voucher in VOUCHERS:
+        if voucher.code == code and voucher.active:
+            return voucher
+
+def total(booking):
+    if booking.voucher:
+        percent = find(booking.voucher).percent
+    return price
+```
+
+One booking is left, and its voucher is `LOYAL15`. The list of vouchers is empty, so the crash does not need any of them: `find` returns `None` for a code it does not know, and `total` never checks for that. In the original project the voucher is written `LOYAL-15`.
+
+## 4. Check it
+
+```sh
+cd ../bookings-repro
+python main.py
+```
+
+You should see the same `AttributeError`. The README in the folder lists the command, the expected error and the Python version.
+
+## Your own programs
+
+- The command can be anything that runs Python: `python -m app.jobs`, `uv run main.py` or a script with arguments.
+- Repro uses the project's virtual environment if there is one. See [Python environments](/docs/installation).
+- If the script reads environment variables, pass them with `--env NAME`.
+- For a failing test, use `--test` with [pytest or unittest](/docs/failing-tests). For a Flask, Django or FastAPI app that keeps running, use [`repro crash`](/docs/crash).
+
+<Callout type="warning">
+  `--run` runs the program many times with your permissions. Do not use it on a script that deletes data or sends messages.
+</Callout>

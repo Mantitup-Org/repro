@@ -16,6 +16,11 @@ export function hrefFor(collection: Collection, item: ContentItem): string {
   return `${collection.basePath}/${item.slug}`;
 }
 
+/** The one address of a page for search engines. The home of a collection has two. */
+export function canonicalFor(collection: Collection, item: ContentItem): string {
+  return item.slug === collection.home ? collection.basePath : hrefFor(collection, item);
+}
+
 /** The pages before and after `slug`, in reading order. */
 export function neighbours(
   collection: Collection,

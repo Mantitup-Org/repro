@@ -18,15 +18,21 @@ import { Container } from "@/components/ui/container";
 import { Eyebrow, UnderlinedTitle } from "@/components/ui/section-heading";
 import { caseStudyPage } from "@/data/case-study";
 import { paper } from "@/data/paper";
+import { JsonLd } from "@/components/seo/json-ld";
+import { pageAt } from "@/lib/pages";
+import { articleData, breadcrumbs, metadataOf } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  ...caseStudyPage.meta,
-  alternates: { canonical: "/case-study" },
-};
+export const metadata: Metadata = metadataOf("/case-study", "article");
 
 export default function CaseStudyPage() {
   return (
     <>
+      <JsonLd
+        data={[
+          articleData(pageAt("/case-study"), caseStudyPage.title),
+          breadcrumbs({ name: caseStudyPage.eyebrow, path: "/case-study" }),
+        ]}
+      />
       <div className="relative isolate pt-10 text-center sm:pt-14 lg:pt-16">
         <CaseStudySketches />
         <Container>

@@ -1,0 +1,67 @@
+A minimal reproducible example is the smallest project that still shows your bug on someone else's computer. It is also called a minimal reproduction, a repro or an MRE. Many maintainers ask for one first, because they can only fix a bug they can run.
+
+## What makes a good one
+
+- **Minimal.** Everything the bug does not need is gone: other features, styling, packages and data.
+- **Complete.** Everything it does need is there, including the configuration and a lockfile or a list of requirements.
+- **Reproducible.** Someone else can run one or two commands and see the same failure.
+- **The same bug.** It fails with the same message, in the same place, as your real project. This is the part that goes wrong most often.
+
+## Make one by hand
+
+1. **Write down the failure.** Copy the exact command and the exact error, such as `TS2322` or `AttributeError`. You will compare every step with it.
+2. **Make sure it fails every time.** Run it twice. A failure that comes and goes cannot be cut down, because you can't tell what a change did.
+3. **Work on a copy.** Commit your work first, or copy the folder.
+4. **Remove the largest thing you can.** Start with whole folders and pages, then files, then functions, then lines.
+5. **Run the command after every change.** If the same error is still there, keep the change. If it is gone or different, undo it.
+6. **Remove the packages** that nothing imports anymore, and install again.
+7. **Try it in a clean folder.** Copy the result somewhere else, install it from the lockfile and run the command one last time.
+
+<Callout type="tip" title="Cut down, don't rewrite">
+  A new example written from memory is quicker, but it can fail for another reason or not fail at all. Removing code from the real project keeps the detail that matters, even if you don't know yet what it is. See [Why Repro](/docs/why-repro).
+</Callout>
+
+## Make one automatically
+
+Steps 4 to 7 are the slow part, and a computer can do them. Repro runs your check after every change, keeps the change only if the failure is the same, and tests the result twice in a clean folder. Your project stays as it is.
+
+<Example
+  js={"npx @mantitup/repro scan ./my-app"}
+  python={"npx @mantitup/repro scan ./my-app --run \"python main.py\""}
+/>
+
+`scan` lists the failures it finds and asks which one to keep. If you already know the failure, name it with [`reduce`](/docs/reduce):
+
+| Your bug | Option |
+| --- | --- |
+| [A TypeScript error](/docs/typescript-errors) | `--diagnostic TS2322` |
+| [A crash in Node.js or Python](/docs/runtime-errors) | `--run "python main.py"` |
+| [A failing test](/docs/failing-tests) | `--test "discount code"` |
+| [A failing build](/docs/build-failures) | `--build "npm run build"` |
+| [Wrong output without an error](/docs/wrong-output) | `--run "node src/index.js" --wrong "NaN"` |
+
+These are results from the examples in the repository:
+
+| Example | Before | After | Time |
+| --- | --- | --- | --- |
+| TypeScript error in a React app | 13 files, 240 lines | 1 file, 30 lines | 25 s |
+| Uncaught error in Node.js | 7 files, 97 lines | 1 file, 20 lines | 12 s |
+| Failing Vitest test | 7 files, 122 lines | 1 file, 32 lines | 75 s |
+| Failing Vite build | 7 files, 70 lines | 4 files, 12 lines | 100 s |
+
+This way of working is known as test-case reduction or delta debugging. [The paper](/case-study/paper) explains how Repro does it.
+
+## When it is hard to reproduce
+
+- **It only fails with real API answers.** [Record them once](/docs/api-errors), then work offline.
+- **It only happens in a running server.** [Catch the request](/docs/crash) that failed and replay it.
+- **It used to work.** [Find the commit](/docs/bisect) or the [npm update](/docs/dependency-detective) that broke it.
+- **Nothing prints an error,** as with a broken layout. Write a test that fails because of the bug, then reduce that test.
+
+## Before you send it
+
+- Read every file that is left, and remove private names, addresses and keys.
+- Give the commands to run, the error you see and what you expected.
+- Name the versions of the language, the tools and the operating system.
+
+[Share a reproduction](/guides/share-a-reproduction) has the full checklist and shows how to write the issue.

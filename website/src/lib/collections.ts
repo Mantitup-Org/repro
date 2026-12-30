@@ -4,6 +4,7 @@ import type { Collection } from "@/types/content";
 
 export const docsCollection: Collection = {
   basePath: "/docs",
+  home: "introduction",
   groups: docs,
   load: (slug) => import(`@/content/docs/${slug}.mdx`),
 };

@@ -79,7 +79,11 @@ function Closing({ closing }: { closing: PricingContent["closing"] }) {
 function Placeholder() {
   return (
     <div>
+      <h1 className="sr-only">{pricingStatus.heading}</h1>
       <p role="status" className="sr-only">{pricingStatus.loading}</p>
+      <noscript>
+        <p className="mx-auto max-w-reading px-gutter pt-10 text-center">{pricingStatus.withoutScripts}</p>
+      </noscript>
       <div aria-hidden className="motion-safe:animate-pulse">
         <div className="relative isolate">
           <PricingSketches />

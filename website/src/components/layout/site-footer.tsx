@@ -8,6 +8,7 @@ import { fill } from "@/lib/format";
 import { FooterSketches } from "@/components/illustrations/background";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
+import { AskAi } from "./ask-ai";
 import { ProTag } from "./plan";
 import { PolicyLinks } from "./policy-links";
 import { BackToTop } from "./back-to-top";
@@ -38,6 +39,7 @@ export function SiteFooter() {
                 {footer.github.label}
               </ButtonLink>
             </div>
+            <AskAi />
           </div>
 
           <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4">

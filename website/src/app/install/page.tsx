@@ -9,11 +9,9 @@ import { Callout } from "@/components/ui/callout";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import { Eyebrow } from "@/components/ui/section-heading";
+import { metadataOf } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  ...installPage.meta,
-  alternates: { canonical: "/install" },
-};
+export const metadata: Metadata = metadataOf("/install");
 
 export default function InstallPage() {
   return (

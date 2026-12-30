@@ -4,20 +4,26 @@ import Link from "next/link";
 
 import { PaperNavigation, PrintPaper } from "@/components/case-study/paper-navigation";
 import { proseClasses } from "@/components/content/content-page";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Container } from "@/components/ui/container";
 import { UnderlinedTitle } from "@/components/ui/section-heading";
 import Content from "@/content/paper.mdx";
 import { paper } from "@/data/paper";
 import { cn } from "@/lib/cn";
+import { pageAt } from "@/lib/pages";
+import { articleData, breadcrumbs, metadataOf } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  ...paper.meta,
-  alternates: { canonical: paper.href },
-};
+export const metadata: Metadata = metadataOf(paper.href, "article");
 
 export default function PaperPage() {
   return (
     <Container className="pt-6 pb-16 lg:pt-10 lg:pb-24">
+      <JsonLd
+        data={[
+          articleData(pageAt(paper.href), paper.title),
+          breadcrumbs({ name: "Case study", path: "/case-study" }, { name: paper.eyebrow, path: paper.href }),
+        ]}
+      />
       <div className="mb-9 flex items-center justify-between gap-3 border-b border-border-strong pb-3 lg:mb-12 print:hidden">
         <Link href="/case-study" className="inline-flex min-h-11 items-center gap-2 text-label text-ink-soft hover:text-accent-ink">
           <ArrowLeftIcon size={17} aria-hidden />

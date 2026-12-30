@@ -2,8 +2,12 @@ import { PenIcon } from "@solar-icons/react/linear";
 import { notFound } from "next/navigation";
 
 import { site } from "@/config/site";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Eyebrow } from "@/components/ui/section-heading";
-import { findItem, groupOf } from "@/lib/content";
+import { canonicalFor, findItem, groupOf } from "@/lib/content";
+import { pageAt } from "@/lib/pages";
+import { articleData, breadcrumbs } from "@/lib/seo";
+import { docsCollection } from "@/lib/collections";
 import type { Collection } from "@/types/content";
 import { Pager } from "./pager";
 import { contentLabels } from "@/data/ui";
@@ -27,8 +31,16 @@ export async function ContentPage({ collection, slug }: { collection: Collection
   if (!item) notFound();
   const { default: Content } = await collection.load(slug);
   const source = `${site.repository}/blob/main/website/src/content${collection.basePath}/${slug}.mdx`;
+  const page = pageAt(canonicalFor(collection, item));
+  const index = { name: collection === docsCollection ? "Docs" : "Guides", path: collection.basePath };
   return (
     <article>
+      <JsonLd
+        data={[
+          articleData(page, item.title),
+          breadcrumbs(index, ...(page.path === index.path ? [] : [{ name: item.title, path: page.path }])),
+        ]}
+      />
       <header className="max-w-reading border-b border-border pb-8">
         <Eyebrow>{groupOf(collection, slug)?.title}</Eyebrow>
         <h1 className="mt-4 text-display-mobile sm:text-display">

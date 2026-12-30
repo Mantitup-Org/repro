@@ -17,6 +17,8 @@ export interface ContentGroup {
 /** A collection of MDX pages under one URL, such as `/docs`. */
 export interface Collection {
   basePath: string;
+  /** The slug of the page that is also shown at `basePath` itself. Search engines get that address. */
+  home?: string;
   groups: ContentGroup[];
   load: (slug: string) => Promise<{ default: ComponentType }>;
 }

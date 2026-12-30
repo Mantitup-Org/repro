@@ -12,6 +12,9 @@
   "keywords": [
     "reproduction",
     "minimal reproduction",
+    "minimal reproducible example",
+    "test case reduction",
+    "debugging",
     "bug report",
     "typescript",
     "javascript",
