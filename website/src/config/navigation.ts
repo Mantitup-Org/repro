@@ -37,7 +37,7 @@ export const footerGroups: FooterGroup[] = [
     links: [
       { title: "Docs", href: "/docs" },
       { title: "Guides", href: "/guides" },
-      { title: "Make a minimal example", href: "/guides/minimal-reproducible-example" },
+      { title: "Minimal examples", href: "/guides/minimal-reproducible-example" },
       { title: "Case study", href: "/case-study" },
       { title: "How it works", href: "/docs/how-it-works" },
       { title: "AI agents", href: "/docs/ai-agents" },

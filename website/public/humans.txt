@@ -1,0 +1,26 @@
+/* TEAM */
+Repro is made by Mantitup and its contributors.
+
+Ankan Dalui
+GitHub: https://github.com/techistad
+
+Saikat Tanti
+GitHub: https://github.com/saikattanti
+
+Everyone who contributed: https://github.com/Mantitup-Org/repro/graphs/contributors
+
+/* THANKS */
+Everyone who reports a bug with an example that runs.
+
+/* SITE */
+Address: https://repro.mantitup.tech
+Language: English
+Built with: Next.js, React, Tailwind CSS and MDX, served by Cloudflare
+The program: Rust
+Fonts: Manrope and Poppins
+Icons: Solar, and Lobe Icons for the AI logos
+Source: https://github.com/Mantitup-Org/repro
+
+/* CONTACT */
+Questions and bugs: https://github.com/Mantitup-Org/repro/issues
+Join in: https://repro.mantitup.tech/docs/contributing

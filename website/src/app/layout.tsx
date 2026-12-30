@@ -30,6 +30,7 @@ export const metadata: Metadata = {
     template: `%s · ${site.name}`,
   },
   description: site.description,
+  authors: [{ name: "The Repro contributors", url: "/humans.txt" }],
   openGraph: { siteName: site.name, type: "website", images: [shareImage] },
   twitter: { card: "summary_large_image", images: [shareImage] },
 };

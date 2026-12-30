@@ -21,6 +21,7 @@ export function GET() {
     `> ${site.description}`,
     `Install it with \`npm install --global @mantitup/repro\`, or run it once with \`npx @mantitup/repro scan .\`. It runs on your computer and reduces a copy of your project. Source: ${site.repository}`,
     `If you are a coding agent, start with the [skill](https://raw.githubusercontent.com/Mantitup-Org/repro/main/agents/skills/repro/SKILL.md). It has the flags, exit codes and time limits.`,
+    `All of these pages in one file: ${new URL("/llms-full.txt", site.url)}`,
     ...docs.map((group) => section(docsCollection, group.title, group)),
     ...guides.map((group) => section(guidesCollection, `Guides: ${group.title}`, group)),
     `## Optional\n\n${[["Install", "/install"], ["Pricing", "/pricing"], ["Case study", "/case-study"], ["Paper", "/case-study/paper"]].map(([title, path]) => link(title, path)).join("\n")}`,
