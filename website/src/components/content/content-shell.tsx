@@ -16,7 +16,7 @@ export function ContentShell({
   label: string;
   children: ReactNode;
 }) {
-  const nav = <ContentNav basePath={collection.basePath} groups={collection.groups} />;
+  const nav = <ContentNav basePath={collection.basePath} home={collection.home} groups={collection.groups} />;
   return (
     <Container className="max-w-[72.5rem] lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-14">
       <aside className="sticky top-(--header-height) hidden h-[calc(100vh-var(--header-height))] transition-[top,height] duration-300 ease-out motion-reduce:transition-none header-hidden:top-0 header-hidden:h-screen overflow-y-auto scrollbar-subtle border-r border-border py-10 pr-6 lg:block">

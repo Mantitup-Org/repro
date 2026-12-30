@@ -12,13 +12,9 @@ export function groupOf(collection: Collection, slug: string): ContentGroup | un
   return collection.groups.find((group) => group.items.some((item) => item.slug === slug));
 }
 
-export function hrefFor(collection: Collection, item: ContentItem): string {
-  return `${collection.basePath}/${item.slug}`;
-}
-
 /** The one address of a page for search engines. The home of a collection has two. */
-export function canonicalFor(collection: Collection, item: ContentItem): string {
-  return item.slug === collection.home ? collection.basePath : hrefFor(collection, item);
+export function canonicalFor(collection: Pick<Collection, "basePath" | "home">, item: ContentItem): string {
+  return item.slug === collection.home ? collection.basePath : `${collection.basePath}/${item.slug}`;
 }
 
 /** The pages before and after `slug`, in reading order. */
