@@ -34,7 +34,7 @@ export const askAi = {
   title: "Ask AI about us",
   note: "Opens a chat about Repro. The question is copied too, so you can paste it if the box is empty.",
   label: "Ask {name} about Repro",
-  question: `Read ${site.url}/llms.txt and tell me what Repro is, how it turns a big bug into a small reproduction, and when I should use it.`,
+  question: `Read ${site.url} and tell me what Repro is, how it turns a big bug into a small reproduction, and when I should use it.`,
   assistants: [
     { name: "ChatGPT", logo: "openai", chat: "https://chatgpt.com/?q=" },
     { name: "Claude", logo: "claude", chat: "https://claude.ai/new?q=" },
