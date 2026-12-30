@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "check:search": "node scripts/check-search.mjs",
     "preview": "next build && wrangler dev",
     "deploy": "next build && wrangler deploy",
     "typecheck": "tsc --noEmit"

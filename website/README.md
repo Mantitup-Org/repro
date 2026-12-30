@@ -9,6 +9,7 @@ cd website
 npm install
 npm run dev        # http://localhost:3000
 npm run build      # every page as static files in out/, and a type check
+npm run check:search  # check the built HTML, sitemap, previews and agent files offline
 npm run preview    # the built site in Cloudflare's runtime, at http://localhost:8787
 npm run typecheck
 ```
