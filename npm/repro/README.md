@@ -75,6 +75,8 @@ There are builds for Windows, macOS and Linux, on x64 and arm64. npm downloads o
 
 - [Quick start](https://repro.mantitup.tech/docs/quick-start)
 - [Documentation](https://repro.mantitup.tech/docs)
+- [How to create a minimal reproducible example](https://repro.mantitup.tech/guides/minimal-reproducible-example)
+- [Guides for TypeScript, React, Node.js, Python, Vitest, Vite and Next.js bugs](https://repro.mantitup.tech/guides)
 - [Source code and issues](https://github.com/Mantitup-Org/repro)
 
 Repro is free software under the [GNU AGPL v3.0](https://github.com/Mantitup-Org/repro/blob/main/LICENSE).

@@ -15,7 +15,7 @@ checks the result in a clean folder and hands you a folder a maintainer can run 
 [![Written in Rust](https://img.shields.io/badge/written%20in-Rust-17171a)](Cargo.toml)
 [![Website](https://img.shields.io/badge/docs-repro.mantitup.tech-f5a100)](https://repro.mantitup.tech)
 
-[**Website**](https://repro.mantitup.tech) · [**Docs**](https://repro.mantitup.tech/docs) · [**Quick start**](#quick-start) · [**How it works**](#how-it-works) · [**Contributing**](CONTRIBUTING.md)
+[**Website**](https://repro.mantitup.tech) · [**Docs**](https://repro.mantitup.tech/docs) · [**Guides**](#guides) · [**Quick start**](#quick-start) · [**How it works**](#how-it-works) · [**Contributing**](CONTRIBUTING.md)
 
 </div>
 
@@ -51,6 +51,7 @@ Point Repro at a project and choose one failure: a **compiler error**, an **unca
 - [Use it on your project](#use-it-on-your-project)
 - [Python projects](#python-projects)
 - [Free investigation tools](#free-investigation-tools)
+- [Guides](#guides)
 - [How it works](#how-it-works)
 - [Safety and privacy](#safety-and-privacy)
 - [Contributing](#contributing)
@@ -58,7 +59,7 @@ Point Repro at a project and choose one failure: a **compiler error**, an **unca
 
 ## Why Repro
 
-A small example only helps if it fails the way your project does. Repro never writes new code: it takes yours away until only the failure is left, and proves it at every step.
+Many maintainers ask for a [minimal reproducible example](https://repro.mantitup.tech/guides/minimal-reproducible-example) before they look at a bug. A small example only helps if it fails the way your project does. Repro never writes new code: it takes yours away until only the failure is left, and proves it at every step.
 
 | | Written from scratch | Reduced by Repro |
 | --- | --- | --- |
@@ -357,6 +358,24 @@ Configure a stdio client with the installed executable and an absolute path to o
 ```
 
 Call `repro_scan` with no arguments, then `repro_reduce` with `{"pick":1}` in the same session. Repro checks the selection again before exporting to a new `repro-export-*` folder beside the project. If a check cannot finish or the selected number identifies a different failure, scan again. The client cannot supply shell commands, change directories or request an install. Detected checks can run project scripts with your permissions. Check output is returned to the client and can include private details.
+
+## Guides
+
+Each guide takes one bug from its first error to a small project you can share. Most use the projects in [examples/](examples), so you can follow along.
+
+| Guide | What you do |
+| --- | --- |
+| [Create a minimal reproducible example](https://repro.mantitup.tech/guides/minimal-reproducible-example) | Learn what a maintainer needs, then make one by hand or with Repro |
+| [Your first reduction](https://repro.mantitup.tech/guides/first-reduction) | Shrink a TypeScript error from 55 lines to 18 |
+| [A type error in a React app](https://repro.mantitup.tech/guides/react-type-error) | Go from 13 files to 1 |
+| [A crash in a Node.js script](https://repro.mantitup.tech/guides/node-crash) | Isolate `Cannot read properties of undefined` |
+| [An exception in a Python program](https://repro.mantitup.tech/guides/python-crash) | Isolate `'NoneType' object has no attribute` |
+| [A failing Vitest test](https://repro.mantitup.tech/guides/vitest-test) | Keep one failing test out of five |
+| [A Vite build error](https://repro.mantitup.tech/guides/vite-build) | Find the export that is missing |
+| [A Next.js build error](https://repro.mantitup.tech/guides/nextjs-build) | Reduce a build that fails after an upgrade |
+| [Share a reproduction](https://repro.mantitup.tech/guides/share-a-reproduction) | Check it for private details and write the issue |
+
+[The case study](https://repro.mantitup.tech/case-study) shows how Repro did on 57 bugs planted in a copy of its own website, and [the paper](https://repro.mantitup.tech/case-study/paper) explains the method.
 
 ## How it works
 

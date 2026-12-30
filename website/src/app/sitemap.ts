@@ -1,16 +1,17 @@
 import type { MetadataRoute } from "next";
 
 import { site } from "@/config/site";
-import { allItems, hrefFor } from "@/lib/content";
-import { docsCollection, guidesCollection } from "@/lib/collections";
+import { datesOf } from "@/lib/history";
+import { publicPages } from "@/lib/pages";
 
 /** Written once at build time, as the static export requires. */
 export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const pages = ["/", "/install", "/pricing", "/privacy", "/terms", "/payment-policy", "/docs", "/guides", "/case-study", "/case-study/paper"];
-  for (const collection of [docsCollection, guidesCollection]) {
-    for (const item of allItems(collection)) pages.push(hrefFor(collection, item));
-  }
-  return pages.map((path) => ({ url: new URL(path, site.url).toString() }));
+  const url = (path: string) => new URL(path, site.url).toString();
+  return [
+    ...publicPages.map(({ path, sources }) => ({ url: url(path), lastModified: datesOf(sources)?.modified })),
+    // The Pro app serves these on the same domain.
+    ...["/privacy", "/terms", "/payment-policy"].map((path) => ({ url: url(path) })),
+  ];
 }

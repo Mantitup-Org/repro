@@ -48,7 +48,8 @@ export function ExampleLanguageProvider({ children }: { children: ReactNode }) {
 }
 
 export function ForLanguage({ lang, children }: { lang: Language; children: ReactNode }) {
-  return useContext(LanguageContext).language === lang ? children : null;
+  // Both languages are in the page, so search engines can read the one that is not chosen.
+  return <div className={useContext(LanguageContext).language === lang ? "contents" : "hidden"}>{children}</div>;
 }
 
 const choices = [

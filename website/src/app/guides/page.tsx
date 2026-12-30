@@ -9,23 +9,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { GuideSketches } from "@/components/illustrations/background";
-import { Export, Reduce } from "@/components/illustrations/process";
+import { Capture, Export, Reduce } from "@/components/illustrations/process";
 import { Container } from "@/components/ui/container";
 import { Eyebrow, UnderlinedTitle } from "@/components/ui/section-heading";
 import { guidesPage } from "@/data/pages";
 import { cn } from "@/lib/cn";
 import { hrefFor } from "@/lib/content";
 import { guidesCollection } from "@/lib/collections";
+import { metadataOf } from "@/lib/seo";
 import type { ContentItem } from "@/types/content";
 
-export const metadata: Metadata = {
-  ...guidesPage.meta,
-  alternates: { canonical: "/guides" },
-};
+export const metadata: Metadata = metadataOf("/guides");
 
 const starterArt: Record<string, typeof Reduce> = {
   "first-reduction": Reduce,
   "share-a-reproduction": Export,
+  "minimal-reproducible-example": Capture,
 };
 
 const bugIcons: Record<string, typeof BugIcon> = {
@@ -126,7 +125,8 @@ export default function GuidesIndex() {
                 starter ? "card-scale grid gap-4 md:grid-cols-2 lg:gap-6" : "divide-y divide-border-strong border-y border-border-strong",
               )}>
                 {group.items.map((item) => (
-                  <li key={item.slug}>
+                  // An odd last card fills its row.
+                  <li key={item.slug} className={starter ? "md:last:odd:col-span-2" : undefined}>
                     <Guide item={item} />
                   </li>
                 ))}

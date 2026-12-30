@@ -10,10 +10,15 @@ import { Safety } from "@/components/home/safety";
 import { TerminalPreview } from "@/components/home/terminal-preview";
 import { Tools } from "@/components/home/tools";
 import { SectionSketch } from "@/components/illustrations/background";
+import { JsonLd } from "@/components/seo/json-ld";
+import { homeData, metadataOf } from "@/lib/seo";
+
+export const metadata = metadataOf("/");
 
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={homeData()} />
       <Hero />
       <TerminalPreview />
       <Features />

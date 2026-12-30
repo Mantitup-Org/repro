@@ -10,7 +10,7 @@ const frame = {
   className: "h-full w-full",
 } as const;
 
-function Capture() {
+export function Capture() {
   return (
     <svg {...frame}>
       <g transform="rotate(-6 40 36)">

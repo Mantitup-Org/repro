@@ -20,6 +20,12 @@ export const guides: ContentGroup[] = [
         description: "Verify the reduced project and write an issue a maintainer can reproduce.",
         tag: "Workflow",
       },
+      {
+        slug: "minimal-reproducible-example",
+        title: "Create a minimal reproducible example",
+        description: "Learn what a maintainer needs, how to cut a bug down by hand and how to do it automatically.",
+        tag: "Basics",
+      },
     ],
   },
   {
@@ -35,6 +41,12 @@ export const guides: ContentGroup[] = [
         slug: "node-crash",
         title: "A crash in a Node.js script",
         description: "Isolate a missing coupon that causes a TypeError in a 20-line script.",
+        tag: "Runtime",
+      },
+      {
+        slug: "python-crash",
+        title: "An exception in a Python program",
+        description: "Follow an AttributeError on None from 11 files to a single script.",
         tag: "Runtime",
       },
       {

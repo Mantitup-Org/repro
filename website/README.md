@@ -40,7 +40,9 @@ Docs and guides are MDX files, listed in a config file that sets their order, ti
 
 2. Create `src/content/docs/watch-mode.mdx`. Start with the text; the title and description come from the config.
 
-The sidebar, the previous and next links, the metadata and the sitemap update by themselves. A new section of the sidebar is a new group in the same file.
+3. Add its search title and description to `src/config/search.ts`. Without them, search results and link previews show the title and description of the sidebar.
+
+The sidebar, the previous and next links, the link preview (`/og/...png`), `llms.txt` and the sitemap update by themselves. The dates in the sitemap come from Git, so build a release from a full clone. A new section of the sidebar is a new group in the same file.
 
 In MDX you can use Markdown, GitHub tables, fenced code blocks with a language and these components without importing them:
 
