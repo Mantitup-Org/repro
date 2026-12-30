@@ -41,7 +41,7 @@ pytest stays loaded between checks, and the project's modules are loaded again e
 
 ## Example
 
-Install pytest to try the failing weekly rate test in the bookings project. Repro reduced it to one file and 36 lines.
+Follow the [pytest fixture walkthrough](/guides/pytest-failure) to isolate a missing weekly discount and check the assertion in a single Python file.
 
 ```sh
 repro reduce examples/bookings --test "test_a_week_is_cheaper" --out ../bookings-test-repro

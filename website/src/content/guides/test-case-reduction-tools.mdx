@@ -1,0 +1,31 @@
+Choose a test case reducer by asking two questions. What can the tool delete? How will it know that the same bug survived? A compiler input, a failing application and a browser demo need different checks.
+
+## Which tool fits the failure?
+
+| Starting point | Tool to try | What to check |
+| --- | --- | --- |
+| A JavaScript, TypeScript or Python project with a repeatable failure | [Repro by Mantitup](/docs/quick-start) | Select a diagnostic, failing test or command. Check the reduced folder in a clean environment. |
+| One JavaScript file that breaks a tool processing it | [JS Delta](https://github.com/wala/jsdelta) | Supply a predicate that detects the tool's misbehavior on a smaller file. |
+| A text input with a failure you can detect in a script | [Picire](https://github.com/renatahodovan/picire) | Write a test for the property to preserve, then try parallel delta debugging. |
+| C or C++ code that crashes a compiler | [C-Vise](https://github.com/marxin/cvise) | Use an interestingness test that recognizes the compiler behavior. |
+| An interactive front-end problem you can recreate in a starter | [StackBlitz](https://developer.stackblitz.com/guides/integration/bug-reproductions) | Share the runnable project and the interaction that triggers the problem. This is a way to demonstrate a bug, not an automatic reducer. |
+
+This is a task comparison by Repro's publisher. We have not run a speed contest between these tools.
+
+## Why checking the exit code can mislead you
+
+Suppose TypeScript fails because a cart total is a string. You remove a module and the compiler still exits with an error. Now it complains about a missing import. A check that accepts any failure would keep the deletion.
+
+In the [shop walkthrough](/guides/first-reduction), run this from the repository root after installing the example's dependencies.
+
+```sh
+repro reduce examples/shop --diagnostic TS2322 --out ../shop-repro
+```
+
+Compare the diagnostic code, file and message. The line number can move as code disappears. For Python, compare the test name and assertion instead. The [pytest fixture example](/guides/pytest-failure) shows how the same assertion can survive even when a useful clue disappears.
+
+## When should you reduce by hand?
+
+If a few lines already show the bug, start with [Stack Overflow's example checklist](https://stackoverflow.com/help/minimal-reproducible-example). For a layout bug, capture the interaction or write a failing test first. For a flaky failure, stabilize the inputs before trying to delete code. See [Repro's limits](/docs/limits).
+
+A reducer can find a smaller example without finding the smallest possible one. To understand how Repro makes that tradeoff, read [how it works](/docs/how-it-works) and the [evaluation on 57 planted bugs](/case-study/paper). Those results describe a controlled experiment on one website.

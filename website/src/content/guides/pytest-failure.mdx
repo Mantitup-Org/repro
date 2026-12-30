@@ -1,0 +1,46 @@
+Running `pytest -k` selects a test. To give a maintainer a smaller project, you also need to isolate its fixtures and the code they call. Repro can do that locally when the same test fails consistently.
+
+## What should stay the same?
+
+In the [bookings example](https://github.com/Mantitup-Org/repro/tree/c6ddc47/examples/bookings), seven nights at 8,900 cents cost 62,300 cents. A weekly discount of 10% should bring the bill down to 56,070. The test gets the full price.
+
+The test uses a `week` fixture from `tests/conftest.py`, which in turn uses a `guest` fixture. Copying the test alone gives a missing fixture error. That loses the original failure.
+
+## Run the original test
+
+Start in the root of a [Repro checkout](https://github.com/Mantitup-Org/repro) with the [CLI installed](/install). For the same example, use commit `c6ddc47`. Activate a Python virtual environment. Only pytest is needed for this test.
+
+```sh
+python -m pip install pytest
+cd examples/bookings
+python -m pytest -q -k test_a_week_is_cheaper
+```
+
+Look for the assertion below. A collection error or an import error means the test never reached the price calculation.
+
+```text
+AssertionError: assert 62300 == 56070
+```
+
+## Reduce the project
+
+From the same bookings directory, give Repro the test name and a new output folder outside the project.
+
+```sh
+repro reduce . --test test_a_week_is_cheaper --out ../../bookings-repro
+```
+
+In one Windows run with Repro 0.7.2, Python 3.14.2 and pytest 9.2.0, the project went from **11 Python files and 172 lines to one Python file and 33 lines**. Repro removed the unused `requests` requirement. It replayed the failure twice in a clean folder using the installed packages. The run did not test a fresh package install.
+
+## Check the reduced file
+
+```sh
+cd ../../bookings-repro
+python -m pytest tests/test_prices.py::TestDiscounts::test_a_week_is_cheaper
+```
+
+Expect pytest to exit with a failure. Check the test name and both numbers in the assertion. The exact line count can change across runs.
+
+There is a subtle trap here. In the [original price calculation](https://github.com/Mantitup-Org/repro/blob/c6ddc47/examples/bookings/bookings/prices.py), the weekly discount runs only when `booking.nights > 7`. For a seven-night booking, that branch never executes. Our reduced file dropped the entire branch and still failed in the same way.
+
+Use the small file to demonstrate the symptom. Go back to the original condition to investigate the fix. Check the files for private values before you [share the reproduction](/guides/share-a-reproduction). For parameterized cases or multiple matching tests, see [failing tests](/docs/failing-tests?lang=python).

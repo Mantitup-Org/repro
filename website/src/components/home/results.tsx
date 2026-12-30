@@ -118,6 +118,9 @@ export function Results() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-body-sm text-muted sm:px-6">
             <span>{resultsSection.footnote}</span>
+            <a href="/guides/pytest-failure" className="text-label text-ink hover:text-accent-ink">
+              Try a pytest reduction
+            </a>
             <a
               href={`${site.repository}/tree/main/examples`}
               target="_blank"
