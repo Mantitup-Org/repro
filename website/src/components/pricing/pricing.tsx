@@ -84,7 +84,7 @@ function Placeholder() {
       <noscript>
         <p className="mx-auto max-w-reading px-gutter pt-10 text-center">{pricingStatus.withoutScripts}</p>
       </noscript>
-      <div aria-hidden className="motion-safe:animate-pulse">
+      <div aria-hidden className="motion-safe:animate-pulse noscript:hidden">
         <div className="relative isolate">
           <PricingSketches />
           <Container className={introClasses}>

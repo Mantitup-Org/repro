@@ -31,12 +31,12 @@ const pagesOf = (collection: Collection, section: string) =>
 /** Every page that this repository serves, once. The sitemap, link previews and llms.txt follow it. */
 export const publicPages: PublicPage[] = [
   page("/", site.name, ["src/app/page.tsx", "src/components/home/", "src/data/hero.ts"], { title: site.name, description: site.description }),
-  page("/install", "Install", ["src/data/install.ts", "src/components/install/"], installPage.meta),
+  page("/install", "Install", ["src/data/install.ts", "src/data/pages.ts", "src/components/install/"], installPage.meta),
   page("/pricing", "Pricing", ["src/data/pricing.ts", "src/components/pricing/"], pricingMeta),
   ...pagesOf(docsCollection, "Docs"),
-  page("/guides", "Guides", ["src/config/guides.ts"], guidesPage.meta),
+  page("/guides", "Guides", ["src/config/guides.ts", "src/data/pages.ts"], guidesPage.meta),
   ...pagesOf(guidesCollection, "Guide"),
-  page("/case-study", "Case study", ["src/data/case-study.ts"], caseStudyPage.meta),
+  page("/case-study", "Case study", ["src/data/case-study.ts", "src/data/examples.ts"], caseStudyPage.meta),
   page(paper.href, "Technical report", ["src/content/paper.mdx", "src/data/paper.ts"], paper.meta),
 ];
 
